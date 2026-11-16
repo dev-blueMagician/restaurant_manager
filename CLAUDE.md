@@ -36,6 +36,10 @@ past decisions, and none of its code is reused.
 
 ## Toolchain (already installed)
 
+These notes are for the original development PC. README.md, "Setting up another PC", covers another PC,
+including one without internet: copy `C:\Qt` (about 5.5 GB, with the fixes below already in it), install Git
+for Windows, and bring the repository with its `.git` folder or as a `git bundle`.
+
 - Qt 5.12.12, MinGW 7.3 64-bit: `C:\Qt\5.12.12\mingw73_64`
 - Compiler: `C:\Qt\Tools\mingw730_64\bin`
 - Neither is on PATH. Prepend both `bin` folders in each shell that builds. In Git Bash:

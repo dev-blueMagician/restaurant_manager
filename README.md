@@ -57,6 +57,44 @@ mingw32-make check TESTARGS="-o result.txt,txt"
 Programs go to `build/bin`, and each test program writes its results to `build/tests/<test>/result.txt`.
 CLAUDE.md explains the quirks of the Qt install on the development PC.
 
+## Setting up another PC, including one without internet
+
+The build downloads nothing: Monocypher is in the repository, and SQLite comes with Qt. Once the PC has the three
+things below, everything works offline: building, testing, running the app, issuing development licence keys and
+making the release. Get them while you are online, or copy them from the existing development PC.
+
+1. **Qt 5.12.12 with MinGW 7.3, 64-bit, in `C:\Qt`.** Either:
+   - **Copy `C:\Qt` from the existing development PC** to `C:\Qt` on the new one (about 5.5 GB: Qt is
+     `5.12.12\mingw73_64`, and the compiler is `Tools\mingw730_64`). It already has the two hand fixes
+     described in CLAUDE.md: `bin\qt.conf` and the edited `mkspecs\qconfig.pri`. It is many small files, so zip
+     it, copy the zip, and unzip it there; that is much quicker.
+   - **Or install it** with Qt's offline installer for 5.12.12 (`qt-opensource-windows-x86-5.12.12.exe`, from
+     the Qt download archive), choosing "MinGW 7.3.0 64-bit" and the MinGW 7.3.0 64-bit tool. A normal install
+     shouldn't need the hand fixes.
+
+   Keep it at `C:\Qt`: the commands here and in CLAUDE.md, and the defaults of `tools\package.ps1`, use that
+   path. Elsewhere, change the `PATH` line above and pass `-Qt` and `-MinGW` to `package.ps1`.
+2. **Git for Windows**, which also gives Git Bash for the commands above. The development PC has Git 2.54.
+3. **The repository.** Without internet, GitHub can't be reached, so bring it on a USB stick. Either:
+   - copy the project folder with its hidden `.git` folder (`build` and `dist` can be left out), or
+   - make one file with `git bundle create restaurant_manager.bundle --all` and run
+     `git clone restaurant_manager.bundle restaurant_manager` on the new PC.
+
+   Push the new commits when you are online again.
+
+PowerShell 5.1, which `tools\package.ps1` uses, comes with Windows. Python, CMake, Visual Studio and Qt Creator
+aren't needed; any text editor works.
+
+Then build and run the tests as above. Every test should pass: the tests use their own key pair, so they don't
+need a licence. To run the app itself, the new PC needs its own licence key, because the key is tied to the
+machine code. Start `build\bin\RMKeygen.exe`, choose **Open key file...**, and pick
+`RMKeygen\vendor_private.key` from the repository. Then issue a key for the machine code that the app shows,
+using the passphrase in [RMKeygen/README.md](RMKeygen/README.md). Set `RESTAURANT_DATA_DIR` to a scratch folder
+so test data stays apart, as described below.
+
+Claude Code needs an internet connection, so on an offline PC changes are made by hand. CLAUDE.md,
+docs/REQUIREMENTS.md and this README hold what is needed to pick the work up again.
+
 ## Running a development build
 
 The data folder is `%APPDATA%\RestaurantManager`, unless the `RESTAURANT_DATA_DIR` environment variable names
