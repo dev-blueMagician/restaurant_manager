@@ -1,0 +1,29 @@
+# Build output. Build in build/ (see CLAUDE.md) or in a folder outside the repository.
+/build/
+/build-*/
+/lib/
+/bin/
+*.o
+*.a
+*.exe
+*.dll
+Makefile
+Makefile.Debug
+Makefile.Release
+object_script.*
+.qmake.stash
+*.pro.user*
+*.autosave
+
+# Vendor secrets: the private key file and the key generator's log are never committed (FR-L5).
+vendor_private.key
+*.rmvk
+issued_keys.csv
+
+# Local app data, if RESTAURANT_DATA_DIR points inside the repository
+restaurant.db
+restaurant.db-journal
+licence.key
+restaurant.log*
+restaurant.lock
+ui.ini

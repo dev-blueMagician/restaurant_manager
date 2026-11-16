@@ -1,0 +1,163 @@
+#include "mainwindow.h"
+
+#include "error.h"
+#include "homepage.h"
+#include "placeholderpage.h"
+#include "services.h"
+#include "settingspage.h"
+#include "uihelpers.h"
+
+#include <QCloseEvent>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QPushButton>
+#include <QSettings>
+#include <QShortcut>
+#include <QStackedWidget>
+#include <QVBoxLayout>
+
+namespace rm {
+
+MainWindow::MainWindow(Services &services, QWidget *parent)
+    : QMainWindow(parent)
+    , m_services(services)
+{
+    setObjectName(QStringLiteral("mainWindow"));
+    setMinimumSize(960, 600);
+
+    QWidget *central = new QWidget;
+    QVBoxLayout *outer = new QVBoxLayout(central);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+
+    // Header: restaurant name on the left; who is signed in and the Lock button on the right.
+    QWidget *header = new QWidget;
+    header->setObjectName(QStringLiteral("header"));
+    header->setAutoFillBackground(true);
+    QPalette headerPalette = header->palette();
+    headerPalette.setColor(QPalette::Window, headerPalette.color(QPalette::Window).darker(108));
+    header->setPalette(headerPalette);
+    QHBoxLayout *headerLayout = new QHBoxLayout(header);
+    m_restaurant = ui::headingLabel(QString());
+    m_restaurant->setObjectName(QStringLiteral("headerRestaurant"));
+    headerLayout->addWidget(m_restaurant);
+    headerLayout->addStretch(1);
+    m_user = ui::plainLabel();
+    headerLayout->addWidget(m_user);
+    QPushButton *lockButton = new QPushButton(tr("&Lock"));
+    lockButton->setObjectName(QStringLiteral("lockButton"));
+    lockButton->setToolTip(tr("Lock the screen (Ctrl+L)"));
+    lockButton->setAutoDefault(false);
+    headerLayout->addWidget(lockButton);
+    outer->addWidget(header);
+
+    QHBoxLayout *body = new QHBoxLayout;
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(0);
+    m_navigation = new QListWidget;
+    m_navigation->setObjectName(QStringLiteral("navigation"));
+    m_navigation->setFixedWidth(200);
+    QFont navFont = m_navigation->font();
+    navFont.setPointSizeF(navFont.pointSizeF() * 1.15);
+    m_navigation->setFont(navFont);
+    m_pages = new QStackedWidget;
+    m_pages->setObjectName(QStringLiteral("pages"));
+    body->addWidget(m_navigation);
+    body->addWidget(m_pages, 1);
+    outer->addLayout(body, 1);
+    setCentralWidget(central);
+
+    // The pages, in the order of the Page enum.
+    const QString names[PageCount] = {
+        tr("Home"),      tr("Daily sales"), tr("Ingredients & stock"), tr("Recipes & menu"), tr("Suppliers"),
+        tr("Purchasing"), tr("Finance"),     tr("Reports"),             tr("Settings"),
+    };
+    const int buildSteps[PageCount] = { 0, 4, 2, 4, 3, 3, 5, 6, 0 };
+
+    SettingsPage *settingsPage = nullptr;
+    for (int i = 0; i < PageCount; ++i) {
+        m_navigation->addItem(names[i]);
+        QWidget *page = nullptr;
+        if (i == PageHome) {
+            page = new HomePage(services);
+        } else if (i == PageSettings) {
+            settingsPage = new SettingsPage(services);
+            page = settingsPage;
+        } else {
+            page = new PlaceholderPage(names[i], buildSteps[i]);
+        }
+        m_pages->addWidget(page);
+
+        // Ctrl+1 to Ctrl+9 open the pages.
+        QShortcut *shortcut = new QShortcut(QKeySequence(Qt::CTRL + Qt::Key_1 + i), this);
+        connect(shortcut, &QShortcut::activated, this, [this, i]() { showPage(i); });
+    }
+
+    connect(m_navigation, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
+    connect(lockButton, &QPushButton::clicked, this, &MainWindow::lockRequested);
+    connect(settingsPage, &SettingsPage::idleMinutesChanged, this, &MainWindow::idleMinutesChanged);
+    connect(settingsPage, &SettingsPage::accountChanged, this, &MainWindow::refreshHeader);
+
+    showPage(PageHome);
+    refreshHeader();
+    restoreWindowState();
+}
+
+MainWindow::~MainWindow()
+{
+}
+
+void MainWindow::showPage(int page)
+{
+    if (page < 0 || page >= PageCount)
+        return;
+    m_navigation->setCurrentRow(page);
+    m_pages->setCurrentIndex(page);
+}
+
+int MainWindow::currentPage() const
+{
+    return m_pages->currentIndex();
+}
+
+QWidget *MainWindow::page(int page) const
+{
+    return m_pages->widget(page);
+}
+
+void MainWindow::refreshHeader()
+{
+    QString restaurant, username;
+    try {
+        restaurant = m_services.settings().restaurantName();
+        username = m_services.account().username();
+    } catch (const Error &) {
+    }
+    m_restaurant->setText(restaurant);
+    m_user->setText(tr("Signed in as %1").arg(username));
+    setWindowTitle(restaurant.isEmpty() ? tr("Restaurant Manager")
+                                        : tr("%1 - Restaurant Manager").arg(restaurant));
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    saveWindowState();
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::restoreWindowState()
+{
+    QSettings state(m_services.uiStatePath(), QSettings::IniFormat);
+    const QByteArray geometry = state.value(QStringLiteral("mainWindow/geometry")).toByteArray();
+    if (geometry.isEmpty() || !restoreGeometry(geometry))
+        resize(1200, 720);
+}
+
+void MainWindow::saveWindowState()
+{
+    QSettings state(m_services.uiStatePath(), QSettings::IniFormat);
+    state.setValue(QStringLiteral("mainWindow/geometry"), saveGeometry());
+}
+
+} // namespace rm

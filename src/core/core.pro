@@ -1,0 +1,55 @@
+# rmcore: every business rule, the database and the licence code. No Widgets (section 13).
+
+TEMPLATE = lib
+TARGET = rmcore
+CONFIG += staticlib
+QT = core sql
+
+include($$RM_ROOT/common.pri)
+
+DESTDIR = $$RM_BUILD/lib
+INCLUDEPATH += $$PWD $$RM_ROOT/3rdparty/monocypher
+
+HEADERS += \
+    error.h \
+    decimal.h \
+    money.h \
+    units.h \
+    clock.h \
+    datadir.h \
+    csv.h \
+    db/database.h \
+    db/migrations.h \
+    audit.h \
+    settings.h \
+    currencies.h \
+    account.h \
+    services.h \
+    licence/crypto.h \
+    licence/machinecode.h \
+    licence/licence.h \
+    licence/vendorkeyfile.h \
+    licence/issuelog.h \
+    licence/vendorpublickey.h
+
+SOURCES += \
+    decimal.cpp \
+    money.cpp \
+    units.cpp \
+    clock.cpp \
+    datadir.cpp \
+    csv.cpp \
+    db/database.cpp \
+    db/migrations.cpp \
+    audit.cpp \
+    settings.cpp \
+    currencies.cpp \
+    account.cpp \
+    services.cpp \
+    licence/crypto.cpp \
+    licence/machinecode.cpp \
+    licence/licence.cpp \
+    licence/vendorkeyfile.cpp \
+    licence/issuelog.cpp \
+    $$RM_ROOT/3rdparty/monocypher/monocypher.c \
+    $$RM_ROOT/3rdparty/monocypher/monocypher-ed25519.c

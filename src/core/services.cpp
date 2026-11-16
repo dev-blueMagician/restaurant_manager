@@ -1,0 +1,46 @@
+#include "services.h"
+
+#include "db/migrations.h"
+#include "error.h"
+
+#include <QCoreApplication>
+#include <QDir>
+
+namespace rm {
+
+Services::Services(const QString &dataDir, const Clock &clock)
+    : m_dataDir(QDir::cleanPath(dataDir))
+    , m_clock(clock)
+    , m_db(prepareDatabasePath(dataDir))
+    , m_audit(m_db, clock)
+    , m_settings(m_db, m_audit)
+    , m_currencies(m_db)
+    , m_account(m_db, m_audit, m_settings, clock)
+{
+    migrate(m_db);
+}
+
+QString Services::prepareDatabasePath(const QString &dataDir)
+{
+    if (!QDir().mkpath(dataDir))
+        throw Error(QCoreApplication::translate("Services", "The data folder %1 can't be created.")
+                        .arg(QDir::toNativeSeparators(dataDir)));
+    return QDir(dataDir).filePath(QStringLiteral("restaurant.db"));
+}
+
+QString Services::databasePath() const
+{
+    return m_db.path();
+}
+
+QString Services::licenceKeyPath() const
+{
+    return QDir(m_dataDir).filePath(QStringLiteral("licence.key"));
+}
+
+QString Services::uiStatePath() const
+{
+    return QDir(m_dataDir).filePath(QStringLiteral("ui.ini"));
+}
+
+} // namespace rm

@@ -1,0 +1,42 @@
+# rmapp: the screens and dialogs (section 13). No SQL and no business rules here: those are in rmcore.
+# It is a static library so the screen tests can open every screen (NFR-9). src/main builds the program.
+
+TEMPLATE = lib
+TARGET = rmapp
+CONFIG += staticlib
+QT += widgets sql
+
+include($$RM_ROOT/common.pri)
+
+DESTDIR = $$RM_BUILD/lib
+INCLUDEPATH += $$PWD $$RM_ROOT/src/core
+
+HEADERS += \
+    uihelpers.h \
+    application.h \
+    activationdialog.h \
+    firstrundialog.h \
+    signindialog.h \
+    resetpassworddialog.h \
+    accountdialogs.h \
+    lockscreen.h \
+    mainwindow.h \
+    homepage.h \
+    placeholderpage.h \
+    settingspage.h \
+    startup.h
+
+SOURCES += \
+    uihelpers.cpp \
+    application.cpp \
+    activationdialog.cpp \
+    firstrundialog.cpp \
+    signindialog.cpp \
+    resetpassworddialog.cpp \
+    accountdialogs.cpp \
+    lockscreen.cpp \
+    mainwindow.cpp \
+    homepage.cpp \
+    placeholderpage.cpp \
+    settingspage.cpp \
+    startup.cpp

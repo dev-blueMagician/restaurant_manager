@@ -1,0 +1,60 @@
+#ifndef RM_AUDIT_H
+#define RM_AUDIT_H
+
+#include <QDateTime>
+#include <QList>
+#include <QString>
+
+namespace rm {
+
+class Clock;
+class Database;
+
+// The audit log's action names (FR-A6). They are stored as these fixed English codes, and the audit view
+// translates them for display.
+namespace audit {
+const char Activated[] = "activated";
+const char FirstRun[] = "first_run";
+const char SignedIn[] = "signed_in";
+const char SignInFailed[] = "sign_in_failed";
+const char Locked[] = "locked";
+const char Unlocked[] = "unlocked";
+const char PasswordChanged[] = "password_changed";
+const char UsernameChanged[] = "username_changed";
+const char ResetRequested[] = "reset_requested";
+const char PasswordReset[] = "password_reset";
+const char SettingsChanged[] = "settings_changed";
+} // namespace audit
+
+// Writes the audit log (FR-A6). It never records passwords, licence keys or codes.
+class AuditLog
+{
+public:
+    AuditLog(Database &db, const Clock &clock);
+
+    struct Entry
+    {
+        qint64 id;
+        QDateTime at;
+        QString action;
+        QString entity;
+        qint64 entityId;
+        QString details;
+    };
+
+    // Appends an entry. Call it inside the transaction of the change it describes, so both are saved or
+    // neither is.
+    void record(const char *action, const QString &details = QString(), const QString &entity = QString(),
+                qint64 entityId = 0);
+
+    // The newest entries first.
+    QList<Entry> recent(int limit) const;
+
+private:
+    Database &m_db;
+    const Clock &m_clock;
+};
+
+} // namespace rm
+
+#endif
