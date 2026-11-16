@@ -30,7 +30,13 @@
 #include "licence/vendorkeyfile.h"
 #include "lockscreen.h"
 #include "mainwindow.h"
+#include "menu.h"
+#include "recipeeditor.h"
+#include "recipespage.h"
 #include "resetpassworddialog.h"
+#include "sales.h"
+#include "salespage.h"
+#include "stockcount.h"
 #include "services.h"
 #include "settingspage.h"
 #include "signindialog.h"
@@ -38,6 +44,7 @@
 #include "testsupport.h"
 
 #include <QApplication>
+#include <QCalendarWidget>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateEdit>
@@ -176,6 +183,17 @@ private slots:
     void returnScreens();
     void lowStockOrders();
     void priceAlertSetting();
+
+    // Step 4
+    void dishDialog();
+    void prepDialog();
+    void dishesTab();
+    void menuCategoriesTab();
+    void recipesPage();
+    void salesPage();
+    void salesPageClosedDay();
+    void countWarnsWithoutSales();
+    void targetFoodCostSetting();
 
 private:
     void createAccount();
@@ -1359,6 +1377,379 @@ void TestScreens::priceAlertSetting()
     alert->setText(QStringLiteral("0"));
     find<QPushButton>(&page, "savePriceAlert")->click();
     QCOMPARE(m_services->settings().priceAlertBasisPoints(), 250);
+}
+
+// --- Step 4 ---
+
+void TestScreens::dishDialog()
+{
+    createAccount();
+    const qint64 fish = makeIngredient(QStringLiteral("Fish"));
+    m_services->stock().addOpeningStock(fish, localToday(m_clock).addDays(-1), 10 * kKg, 1000, QString()); // 100 per kg
+
+    DishDialog dialog(*m_services, 0);
+    dialog.show();
+    find<QLineEdit>(&dialog, "name")->setText(QStringLiteral("Steamed fish"));
+    chooseText(find<QComboBox>(&dialog, "category"), QStringLiteral("Mains"));
+    find<QLineEdit>(&dialog, "price")->setText(QStringLiteral("100"));
+    // 200 g at 80% yield uses 250 g: NT$ 25 a portion, 25% of the price.
+    dialog.editor()->addLine(ComponentKind::Ingredient, fish, QStringLiteral("0.2"), QStringLiteral("80"));
+    QLabel *costing = find<QLabel>(&dialog, "costing");
+    QVERIFY2(costing->text().contains(QStringLiteral("Cost per portion: NT$ 25")), qPrintable(costing->text()));
+    QVERIFY(costing->text().contains(QStringLiteral("Food cost: 25%")));
+    QVERIFY(costing->text().contains(QStringLiteral("Gross margin: NT$ 75")));
+    QVERIFY(!costing->text().contains(QStringLiteral("Above the target")));
+    find<QLineEdit>(&dialog, "price")->setText(QStringLiteral("50"));
+    QVERIFY(costing->text().contains(QStringLiteral("Above the target of 30%")));
+    find<QLineEdit>(&dialog, "price")->setText(QStringLiteral("100"));
+
+    // A quantity that isn't one is refused, and the dialog stays open.
+    QTableWidget *table = find<QTableWidget>(&dialog, "recipeTable");
+    table->item(0, 1)->setText(QStringLiteral("abc"));
+    find<QPushButton>(&dialog, "save")->click();
+    QVERIFY(dialog.isVisible());
+    QVERIFY(isShown(find<QLabel>(&dialog, "message")));
+    table->item(0, 1)->setText(QStringLiteral("200 g"));
+    QCOMPARE(table->item(0, 4)->text(), QStringLiteral("0.25 kg"));
+    find<QPushButton>(&dialog, "save")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+
+    const Dish saved = m_services->menu().dish(dialog.dishId());
+    QCOMPARE(saved.name, QStringLiteral("Steamed fish"));
+    QCOMPARE(saved.price, 100LL);
+    QCOMPARE(saved.categoryName, QStringLiteral("Mains"));
+    QCOMPARE(saved.lines.size(), 1);
+    QCOMPARE(saved.lines.first().quantity, 200000LL);
+    QCOMPARE(saved.lines.first().yield, 8000);
+
+    // Editing shows the recipe as saved.
+    DishDialog edit(*m_services, saved.id);
+    edit.show();
+    QCOMPARE(edit.editor()->lineCount(), 1);
+    QCOMPARE(find<QTableWidget>(&edit, "recipeTable")->item(0, 1)->text(), QStringLiteral("0.2"));
+    QCOMPARE(find<QTableWidget>(&edit, "recipeTable")->item(0, 3)->text(), QStringLiteral("80"));
+}
+
+void TestScreens::prepDialog()
+{
+    createAccount();
+    const qint64 tomato = makeIngredient(QStringLiteral("Tomatoes"));
+    m_services->stock().addOpeningStock(tomato, localToday(m_clock).addDays(-1), 10 * kKg, 400, QString()); // 40 per kg
+
+    PrepDialog dialog(*m_services, 0);
+    dialog.show();
+    find<QLineEdit>(&dialog, "name")->setText(QStringLiteral("Tomato sauce"));
+    chooseData(find<QComboBox>(&dialog, "baseUnit"), int(BaseUnit::Millilitre));
+    QCOMPARE(find<QComboBox>(&dialog, "displayUnit")->currentText(), QStringLiteral("L"));
+    find<QLineEdit>(&dialog, "batchYield")->setText(QStringLiteral("2"));
+    dialog.editor()->addLine(ComponentKind::Ingredient, tomato, QStringLiteral("1"));
+    QLabel *costing = find<QLabel>(&dialog, "costing");
+    QVERIFY2(costing->text().contains(QStringLiteral("Cost per batch: NT$ 40")), qPrintable(costing->text()));
+    QVERIFY(costing->text().contains(QStringLiteral("Cost per L: NT$ 20")));
+    find<QPushButton>(&dialog, "save")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    const PrepRecipe prep = m_services->menu().prep(dialog.prepId());
+    QCOMPARE(prep.yieldQuantity, 2000000LL);
+    QCOMPARE(prep.displayUnit, QStringLiteral("L"));
+
+    // A dish can use it by volume; 100 ml of a NT$ 40 batch of 2 L is NT$ 2.
+    DishDialog dish(*m_services, 0);
+    dish.show();
+    QComboBox *component = find<QComboBox>(&dish, "component");
+    QVERIFY(component->findText(QStringLiteral("Tomato sauce (prep recipe)")) >= 0);
+    find<QLineEdit>(&dish, "price")->setText(QStringLiteral("20"));
+    dish.editor()->addLine(ComponentKind::Prep, prep.id, QStringLiteral("100 ml"));
+    QVERIFY2(find<QLabel>(&dish, "costing")->text().contains(QStringLiteral("Cost per portion: NT$ 2 ")),
+             qPrintable(find<QLabel>(&dish, "costing")->text()));
+
+    // A prep recipe can't list itself, and how it is measured is fixed once it is used.
+    PrepDialog edit(*m_services, prep.id);
+    edit.show();
+    QCOMPARE(find<QComboBox>(&edit, "component")->findText(QStringLiteral("Tomato sauce (prep recipe)")), -1);
+    QVERIFY(find<QComboBox>(&edit, "baseUnit")->isEnabled());
+    Dish pasta;
+    pasta.name = QStringLiteral("Pasta");
+    pasta.categoryId = m_services->menu().categories().first().id;
+    pasta.price = 200;
+    RecipeLine sauce;
+    sauce.kind = ComponentKind::Prep;
+    sauce.componentId = prep.id;
+    sauce.quantity = 100000;
+    pasta.lines << sauce;
+    m_services->menu().createDish(pasta);
+    PrepDialog used(*m_services, prep.id);
+    used.show();
+    QVERIFY(!find<QComboBox>(&used, "baseUnit")->isEnabled());
+
+    PrepsTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "prepsTable");
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 1), QStringLiteral("2 L"));
+    QCOMPARE(cellText(table, 0, 2), QStringLiteral("NT$ 40"));
+    QCOMPARE(cellText(table, 0, 3), QStringLiteral("NT$ 20 per L"));
+    QCOMPARE(cellText(table, 0, 4), QStringLiteral("1 recipe(s)"));
+    table->selectRow(0);
+    find<QPushButton>(&tab, "deletePrep")->click();
+    QCOMPARE(rowCount(table), 1); // it is used, so it stays
+}
+
+void TestScreens::dishesTab()
+{
+    createAccount();
+    const qint64 fish = makeIngredient(QStringLiteral("Fish"));
+    m_services->stock().addOpeningStock(fish, localToday(m_clock).addDays(-1), 10 * kKg, 1000, QString());
+    const qint64 mains = m_services->menu().categories().at(1).id;
+    auto make = [&](const QString &name, qint64 price, qint64 grams) {
+        Dish d;
+        d.name = name;
+        d.categoryId = mains;
+        d.price = price;
+        if (grams > 0) {
+            RecipeLine line;
+            line.componentId = fish;
+            line.quantity = grams * 1000;
+            d.lines << line;
+        }
+        return m_services->menu().createDish(d);
+    };
+    make(QStringLiteral("Fish soup"), 100, 200);    // 20%
+    make(QStringLiteral("Grilled fish"), 100, 500); // 50%: above the target
+    const qint64 rice = make(QStringLiteral("Rice"), 20, 0);
+
+    DishesTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "dishesTable");
+    QCOMPARE(rowCount(table), 3);
+    QCOMPARE(cellText(table, 0, 0), QStringLiteral("Fish soup"));
+    QCOMPARE(cellText(table, 0, 3), QStringLiteral("NT$ 20"));
+    QCOMPARE(cellText(table, 0, 4), QStringLiteral("20%"));
+    QCOMPARE(cellText(table, 0, 5), QStringLiteral("NT$ 80"));
+    QCOMPARE(cellText(table, 1, 4), QStringLiteral("50%"));
+    QVERIFY(cellText(table, 1, 6).contains(QStringLiteral("Above target")));
+    QVERIFY(table->model()->index(1, 0).data(Qt::BackgroundRole).isValid());
+    QVERIFY(!table->model()->index(0, 0).data(Qt::BackgroundRole).isValid());
+    QCOMPARE(cellText(table, 2, 6), QStringLiteral("No recipe"));
+    QVERIFY2(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("1 above the target food cost of 30%")),
+             qPrintable(find<QLabel>(&tab, "summary")->text()));
+
+    // Filter by category.
+    QComboBox *filter = find<QComboBox>(&tab, "categoryFilter");
+    chooseText(filter, QStringLiteral("Starters"));
+    tab.refresh();
+    QCOMPARE(rowCount(table), 0);
+    chooseData(filter, 0);
+    tab.refresh();
+    QCOMPARE(rowCount(table), 3);
+
+    // Deactivate, then delete a dish that was never sold.
+    QVERIFY(ui::selectId(table, rice));
+    find<QPushButton>(&tab, "toggleDish")->click();
+    QVERIFY(!m_services->menu().dish(rice).active);
+    QCOMPARE(rowCount(table), 2);
+    find<QCheckBox>(&tab, "showInactive")->setChecked(true);
+    QCOMPARE(rowCount(table), 3);
+    QVERIFY(ui::selectId(table, rice));
+    find<QPushButton>(&tab, "deleteDish")->click();
+    QVERIFY(m_messages.last().contains(QStringLiteral("Delete Rice")));
+    QCOMPARE(rowCount(table), 2);
+}
+
+void TestScreens::menuCategoriesTab()
+{
+    createAccount();
+    MenuCategoriesTab tab(*m_services);
+    tab.show();
+    QListWidget *list = find<QListWidget>(&tab, "categories");
+    QCOMPARE(list->count(), 4);
+    QCOMPARE(list->item(0)->text(), QStringLiteral("Starters"));
+
+    find<QLineEdit>(&tab, "name")->setText(QStringLiteral("Specials"));
+    find<QPushButton>(&tab, "add")->click();
+    QCOMPARE(list->count(), 5);
+    QCOMPARE(list->currentItem()->text(), QStringLiteral("Specials"));
+    find<QPushButton>(&tab, "moveUp")->click();
+    QCOMPARE(list->item(3)->text(), QStringLiteral("Specials"));
+    find<QLineEdit>(&tab, "name")->setText(QStringLiteral("Chef's specials"));
+    find<QPushButton>(&tab, "rename")->click();
+    QCOMPARE(list->item(3)->text(), QStringLiteral("Chef's specials"));
+
+    // A category with dishes can only be deactivated.
+    Dish d;
+    d.name = QStringLiteral("Tea");
+    d.categoryId = list->item(4)->data(Qt::UserRole).toLongLong(); // Drinks
+    d.price = 30;
+    m_services->menu().createDish(d);
+    list->setCurrentRow(4);
+    find<QPushButton>(&tab, "delete")->click();
+    QCOMPARE(list->count(), 5);
+    find<QPushButton>(&tab, "toggle")->click();
+    QCOMPARE(list->item(4)->text(), QStringLiteral("Drinks (inactive)"));
+    list->setCurrentRow(3);
+    find<QPushButton>(&tab, "delete")->click();
+    QCOMPARE(list->count(), 4);
+}
+
+void TestScreens::recipesPage()
+{
+    createAccount();
+    RecipesPage page(*m_services);
+    page.show();
+    QCOMPARE(page.tabs()->count(), 3);
+    for (int i = 0; i < page.tabs()->count(); ++i)
+        page.tabs()->setCurrentIndex(i);
+}
+
+void TestScreens::salesPage()
+{
+    createAccount();
+    const QDate today = localToday(m_clock);
+    const qint64 noodles = makeIngredient(QStringLiteral("Noodles"));
+    m_services->stock().addOpeningStock(noodles, today.addDays(-10), 10 * kKg, 1000, QString());
+    Dish soup;
+    soup.name = QStringLiteral("Noodle soup");
+    soup.categoryId = m_services->menu().categories().at(1).id;
+    soup.price = 150;
+    RecipeLine line;
+    line.componentId = noodles;
+    line.quantity = 200000; // 200 g
+    soup.lines << line;
+    const qint64 soupId = m_services->menu().createDish(soup);
+    Dish tea;
+    tea.name = QStringLiteral("Tea");
+    tea.categoryId = m_services->menu().categories().at(3).id;
+    tea.price = 40;
+    const qint64 teaId = m_services->menu().createDish(tea);
+
+    SalesPage page(*m_services);
+    page.show();
+    QCOMPARE(page.date(), today);
+    QTableWidget *table = find<QTableWidget>(&page, "salesTable");
+    QCOMPARE(table->rowCount(), 4); // two category rows and two dishes
+    QCOMPARE(table->item(0, 0)->text(), QStringLiteral("Mains"));
+    QVERIFY(table->item(3, 4)->text().contains(QStringLiteral("No recipe")));
+
+    QVERIFY(page.setQuantity(soupId, QStringLiteral("3")));
+    QVERIFY(page.setQuantity(teaId, QStringLiteral("2")));
+    QVERIFY(page.setPrice(teaId, QStringLiteral("30"))); // a promotion
+    page.setOtherRevenue(QStringLiteral("500"), QStringLiteral("Room hire"));
+    QVERIFY(page.hasChanges());
+    QCOMPARE(page.totalsText(), QStringLiteral("Portions: 5 | Dishes: NT$ 510 | Other: NT$ 500 | Total: NT$ 1,010"));
+
+    // Not a whole number of portions.
+    QVERIFY(page.setQuantity(teaId, QStringLiteral("1.5")));
+    QVERIFY(page.messageText().contains(QStringLiteral("Check the highlighted")));
+    QVERIFY(!page.save());
+    QVERIFY(page.setQuantity(teaId, QStringLiteral("2")));
+    QVERIFY(page.messageText().isEmpty());
+
+    QVERIFY(page.save());
+    QVERIFY(!page.hasChanges());
+    const SalesDay day = m_services->sales().day(today);
+    QVERIFY(day.saved);
+    QCOMPARE(day.total(), 1010LL);
+    QCOMPARE(day.otherNote, QStringLiteral("Room hire"));
+    QCOMPARE(m_services->ingredients().get(noodles).onHand, 10 * kKg - 600000);
+    QVERIFY2(page.messageText().startsWith(QStringLiteral("Saved.")), qPrintable(page.messageText()));
+    QVERIFY2(find<QLabel>(&page, "status")->text().contains(QStringLiteral("Food cost from recipes: NT$ 60")),
+             qPrintable(find<QLabel>(&page, "status")->text()));
+    QCOMPARE(page.calendar()->dateTextFormat(today).fontWeight(), int(QFont::Bold));
+
+    // Leaving a day with unsaved changes asks first.
+    QVERIFY(page.setQuantity(soupId, QStringLiteral("4")));
+    m_answer = false;
+    QVERIFY(!page.goToDate(today.addDays(-3)));
+    QCOMPARE(page.date(), today);
+    QVERIFY(m_messages.last().contains(QStringLiteral("aren't saved")));
+    m_answer = true;
+    QVERIFY(page.goToDate(today.addDays(-3)));
+    QCOMPARE(page.date(), today.addDays(-3));
+    QCOMPARE(m_services->ingredients().get(noodles).onHand, 10 * kKg - 600000); // the 4 was not saved
+
+    // Saving a day three days ago leaves the two days between with nothing entered.
+    QVERIFY(page.setQuantity(soupId, QStringLiteral("1")));
+    QVERIFY(page.save());
+    QCOMPARE(m_services->sales().daysWithoutSales(today.addDays(-3), today.addDays(-1)).size(), 2);
+    if (today.addDays(-1).month() == page.calendar()->monthShown()) {
+        QCOMPARE(page.calendar()->dateTextFormat(today.addDays(-1)).background().color(), QColor(255, 214, 170));
+        QCOMPARE(page.calendar()->dateTextFormat(today.addDays(-1)).fontWeight(), int(QFont::Normal));
+    }
+
+    // Editing a saved day: its quantities are back in the sheet, and changing one redoes the stock.
+    QVERIFY(page.goToDate(today));
+    QCOMPARE(table->item(1, 2)->text(), QStringLiteral("3"));
+    QVERIFY(page.setQuantity(soupId, QStringLiteral("1")));
+    QVERIFY(page.save());
+    QCOMPARE(m_services->ingredients().get(noodles).onHand, 10 * kKg - 400000);
+}
+
+void TestScreens::salesPageClosedDay()
+{
+    createAccount();
+    const QDate today = localToday(m_clock);
+    Dish tea;
+    tea.name = QStringLiteral("Tea");
+    tea.categoryId = m_services->menu().categories().at(3).id;
+    tea.price = 40;
+    const qint64 teaId = m_services->menu().createDish(tea);
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    m_services->stock().addOpeningStock(rice, today.addDays(-5), kKg, 100, QString());
+    const qint64 count = m_services->counts().create(today.addDays(-1), CountScope::All, 0, QString());
+    m_services->counts().post(count);
+
+    SalesPage page(*m_services);
+    page.show();
+    QVERIFY(page.goToDate(today.addDays(-2)));
+    QVERIFY(!find<QPushButton>(&page, "saveSales")->isEnabled());
+    QVERIFY(!page.setQuantity(teaId, QStringLiteral("1")));
+    QVERIFY(find<QLabel>(&page, "status")->text().contains(QStringLiteral("closes this day")));
+    QVERIFY(page.goToDate(today));
+    QVERIFY(find<QPushButton>(&page, "saveSales")->isEnabled());
+    QVERIFY(page.setQuantity(teaId, QStringLiteral("1")));
+}
+
+void TestScreens::countWarnsWithoutSales()
+{
+    createAccount();
+    const QDate today = localToday(m_clock);
+    makeIngredient(QStringLiteral("Rice"));
+    NewCountDialog start(*m_services);
+    start.show();
+    QDateEdit *date = find<QDateEdit>(&start, "date");
+    date->setDate(today.addDays(-1));
+    QLabel *warning = find<QLabel>(&start, "salesWarning");
+    QVERIFY(isShown(warning));
+    QVERIFY(warning->text().contains(QStringLiteral("No sales have been entered")));
+
+    SalesDayInput input;
+    input.date = today.addDays(-1);
+    m_services->sales().save(input);
+    date->setDate(today.addDays(-2));
+    date->setDate(today.addDays(-1));
+    QVERIFY(!isShown(warning));
+
+    const qint64 countId = m_services->counts().create(today, CountScope::All, 0, QString());
+    CountDialog sheet(*m_services, countId);
+    sheet.show();
+    QVERIFY(isShown(find<QLabel>(&sheet, "salesWarning")));
+    find<QPushButton>(&sheet, "post")->click();
+    QVERIFY(m_messages.last().contains(QStringLiteral("No sales have been entered")));
+    QVERIFY(!isShown(find<QLabel>(&sheet, "salesWarning"))); // posted
+}
+
+void TestScreens::targetFoodCostSetting()
+{
+    createAccount();
+    SettingsPage page(*m_services);
+    page.show();
+    QLineEdit *target = find<QLineEdit>(&page, "targetFoodCost");
+    QCOMPARE(target->text(), QStringLiteral("30"));
+    target->setText(QStringLiteral("28.5"));
+    find<QPushButton>(&page, "saveTargetFoodCost")->click();
+    QCOMPARE(m_services->settings().targetFoodCostBasisPoints(), 2850);
+    target->setText(QStringLiteral("abc"));
+    find<QPushButton>(&page, "saveTargetFoodCost")->click();
+    QCOMPARE(m_services->settings().targetFoodCostBasisPoints(), 2850);
 }
 
 int main(int argc, char *argv[])

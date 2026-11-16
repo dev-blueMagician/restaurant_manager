@@ -160,7 +160,8 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   - **Posting a count closes stock up to that day**: no stock movement can then be dated on or before it. Other
     counts for the same day, such as a second location, can still be posted; a count for an earlier day can't.
   - Ingredients left uncounted on a count are left as they are.
-  - The count screen warns if sales for that day haven't been entered yet.
+  - The count screen warns if sales for that day haven't been entered yet: when the count is started, on the
+    count sheet, and when it is posted.
 - **FR-I6** **Low stock.** Ingredients at or below their reorder level are listed, with a suggested quantity to
   order, and counted on the home screen. The suggestion is the reorder quantity, or enough to bring the stock to
   twice the reorder level if none is set. An ingredient with no reorder level is never low. *(Should)* A purchase
@@ -245,6 +246,11 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   history uses its latest catalogue price, and one with neither is flagged "no cost". The recipe screen shows the
   cost, the food cost % (cost ÷ price) and the gross margin as you edit. The dish list highlights dishes above a
   target food cost % (30% by default).
+  - An ingredient "has stock history" once it has a cost basis (a delivery, opening stock or count gain). Its
+    cost is then the average cost, even while none is on hand. The catalogue price used otherwise is the most
+    recent one from any supplier, converted at its own date's rate.
+  - A component is on a recipe once; a prep recipe's measure (weight, volume or pieces) is fixed while other
+    recipes use it. A prep recipe that is used can't be deleted, but it can be deactivated.
 - **FR-R5** A dish without a recipe can still have sales. It deducts no stock and is marked "no recipe".
 - **FR-S1** **Daily sales sheet.** You pick a business date and get a grid of active dishes, grouped by category.
   - Sales are in the home currency, at the prices actually charged. Tax is not recorded separately.
@@ -252,10 +258,17 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
     day, for example for a promotion.
   - The sheet shows each line's revenue and the day's total.
   - An "other revenue" amount with a note covers takings that aren't by dish.
+  - Quantities are whole portions; an empty quantity is none. A dish that has been deactivated still shows on a day
+    it was sold.
 - **FR-S2** **Saving a day** records its sales and, in the same step, the stock used according to the recipes.
+  Each line keeps its food cost as worked out when it was saved. Stock that goes below zero is named in a warning
+  (FR-I7).
 - **FR-S3** **Editing a saved day** is allowed until a stock count closes that date. For each changed line, its old
-  stock movements are reversed exactly and new ones are written using the **current** recipe.
-- **FR-S4** A calendar shows which days have sales entered, so gaps are easy to spot.
+  stock movements are reversed exactly and new ones are written using the **current** recipe. A line whose price
+  alone changed keeps its stock movements. Leaving a day with unsaved changes asks first.
+- **FR-S4** A calendar shows which days have sales entered, so gaps are easy to spot. A gap is a day with nothing
+  saved, from the first day with sales up to yesterday; a day saved with no sales (the restaurant was closed)
+  isn't a gap.
 
 ## 8. Finance
 

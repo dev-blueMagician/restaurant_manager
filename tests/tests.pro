@@ -7,4 +7,5 @@ SUBDIRS = \
     tst_account \
     tst_stock \
     tst_purchasing \
+    tst_sales \
     tst_screens

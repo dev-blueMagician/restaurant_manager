@@ -10,6 +10,8 @@
 #include "stockpage.h"
 #include "supplierspage.h"
 #include "purchasingpage.h"
+#include "recipespage.h"
+#include "salespage.h"
 #include "uihelpers.h"
 
 #include <QMetaObject>
@@ -81,7 +83,7 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         tr("Home"),      tr("Daily sales"), tr("Ingredients & stock"), tr("Recipes & menu"), tr("Suppliers"),
         tr("Purchasing"), tr("Finance"),     tr("Reports"),             tr("Settings"),
     };
-    const int buildSteps[PageCount] = { 0, 4, 2, 4, 3, 3, 5, 6, 0 };
+    const int buildSteps[PageCount] = { 0, 0, 0, 0, 0, 0, 5, 6, 0 };
 
     SettingsPage *settingsPage = nullptr;
     for (int i = 0; i < PageCount; ++i) {
@@ -93,6 +95,10 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             page = new SuppliersPage(services);
         } else if (i == PagePurchasing) {
             page = new PurchasingPage(services);
+        } else if (i == PageDailySales) {
+            page = new SalesPage(services);
+        } else if (i == PageRecipes) {
+            page = new RecipesPage(services);
         } else if (i == PageStock) {
             page = new StockPage(services);
         } else if (i == PageSettings) {

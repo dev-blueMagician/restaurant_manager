@@ -37,6 +37,9 @@ HEADERS += \
     ordersui.h \
     returnsui.h \
     purchasingpage.h \
+    recipeeditor.h \
+    recipespage.h \
+    salespage.h \
     startup.h
 
 SOURCES += \
@@ -65,4 +68,7 @@ SOURCES += \
     ordersui.cpp \
     returnsui.cpp \
     purchasingpage.cpp \
+    recipeeditor.cpp \
+    recipespage.cpp \
+    salespage.cpp \
     startup.cpp

@@ -12,6 +12,7 @@ const int Settings::kMaxIdleLockMinutes;
 const int Settings::kDefaultPriceAlertBasisPoints;
 const int Settings::kMinPriceAlertBasisPoints;
 const int Settings::kMaxPriceAlertBasisPoints;
+const int Settings::kDefaultTargetFoodCostBasisPoints;
 
 Settings::Settings(Database &db, AuditLog &audit)
     : m_db(db)
@@ -76,6 +77,29 @@ void Settings::setPriceAlertBasisPoints(int basisPoints)
     setValue(setting::PriceAlertBasisPoints, QString::number(basisPoints));
     m_audit.record(audit::SettingsChanged,
                    QStringLiteral("Price alert changed from %1 to %2 basis points.").arg(old).arg(basisPoints));
+    transaction.commit();
+}
+
+int Settings::targetFoodCostBasisPoints() const
+{
+    bool ok = false;
+    const int value = this->value(setting::TargetFoodCostBasisPoints).toInt(&ok);
+    if (!ok || value < 1 || value > 10000)
+        return kDefaultTargetFoodCostBasisPoints;
+    return value;
+}
+
+void Settings::setTargetFoodCostBasisPoints(int basisPoints)
+{
+    if (basisPoints < 1 || basisPoints > 10000)
+        throw Error(tr("The target food cost must be from 0.01% to 100%."));
+    const int old = targetFoodCostBasisPoints();
+    if (old == basisPoints)
+        return;
+    Transaction transaction(m_db);
+    setValue(setting::TargetFoodCostBasisPoints, QString::number(basisPoints));
+    m_audit.record(audit::SettingsChanged,
+                   QStringLiteral("Target food cost changed from %1 to %2 basis points.").arg(old).arg(basisPoints));
     transaction.commit();
 }
 

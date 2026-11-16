@@ -4,6 +4,7 @@
 #include "currencies.h"
 #include "error.h"
 #include "lists.h"
+#include "sales.h"
 #include "services.h"
 #include "stock.h"
 #include "stockcount.h"
@@ -69,6 +70,9 @@ NewCountDialog::NewCountDialog(Services &services, QWidget *parent)
                                      "Enter that day's sales before posting the count."));
     help->setWordWrap(true);
     layout->addWidget(help);
+    m_salesWarning = ui::messageLabel();
+    m_salesWarning->setObjectName(QStringLiteral("salesWarning"));
+    layout->addWidget(m_salesWarning);
     m_message = ui::messageLabel();
     layout->addWidget(m_message);
 
@@ -83,8 +87,23 @@ NewCountDialog::NewCountDialog(Services &services, QWidget *parent)
 
     connect(m_scope, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
             &NewCountDialog::scopeChanged);
+    connect(m_date, &QDateEdit::dateChanged, this, &NewCountDialog::dateChanged);
     scopeChanged();
+    dateChanged();
     resize(420, sizeHint().height());
+}
+
+void NewCountDialog::dateChanged()
+{
+    QString warning;
+    try {
+        if (!m_services.sales().hasSales(m_date->date()))
+            warning = tr("No sales have been entered for %1 yet. Enter them on the Daily sales page first, or the "
+                         "expected quantities will be too high.")
+                          .arg(toDateText(m_date->date()));
+    } catch (const Error &) {
+    }
+    ui::setMessage(m_salesWarning, warning);
 }
 
 void NewCountDialog::scopeChanged()
@@ -130,6 +149,9 @@ CountDialog::CountDialog(Services &services, qint64 countId, QWidget *parent)
     QVBoxLayout *layout = new QVBoxLayout(this);
     m_header = ui::headingLabel(QString());
     layout->addWidget(m_header);
+    m_salesWarning = ui::messageLabel();
+    m_salesWarning->setObjectName(QStringLiteral("salesWarning"));
+    layout->addWidget(m_salesWarning);
     QLabel *help = ui::plainLabel(tr("Type each counted quantity in the Counted column, in the unit shown. Leave it empty "
                                      "for an ingredient you didn't count; it is left as it is."));
     help->setWordWrap(true);
@@ -186,6 +208,12 @@ void CountDialog::load()
                                << ui::cell(QString(), true));
         }
         m_post->setEnabled(!count.posted);
+        ui::setMessage(m_salesWarning,
+                       !count.posted && !m_services.sales().hasSales(count.date)
+                           ? tr("No sales have been entered for %1 yet. Enter them on the Daily sales page before "
+                                "posting, or the expected quantities will be too high.")
+                                 .arg(toDateText(count.date))
+                           : QString());
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -276,6 +304,8 @@ void CountDialog::post()
                 + tr("%1 of %2 ingredients are counted; the others are left as they are.")
                       .arg(count.counted)
                       .arg(count.lines);
+        if (!m_services.sales().hasSales(count.date))
+            question += QStringLiteral("\n\n") + tr("No sales have been entered for %1.").arg(toDateText(count.date));
         question += QStringLiteral("\n\n")
             + tr("Posting closes stock up to %1: nothing can be entered on or before that day afterwards.")
                   .arg(toDateText(count.date));

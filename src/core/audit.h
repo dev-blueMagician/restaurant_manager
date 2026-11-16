@@ -47,6 +47,9 @@ const char ReceiptPosted[] = "receipt_posted";
 const char ReceiptReversed[] = "receipt_reversed";
 const char ReturnPosted[] = "return_posted";
 const char ReturnReversed[] = "return_reversed";
+const char MenuChanged[] = "menu_changed";
+const char RecipeChanged[] = "recipe_changed";
+const char SalesSaved[] = "sales_saved";
 } // namespace audit
 
 // Writes the audit log (FR-A6). It never records passwords, licence keys or codes.

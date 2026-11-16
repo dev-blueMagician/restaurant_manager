@@ -70,8 +70,8 @@ public:
     void update(const Ingredient &ingredient);
     void setActive(qint64 id, bool active);
 
-    // True once the ingredient has stock movements or is on a stock count. Such an ingredient is deactivated,
-    // never deleted, and its base unit is fixed (FR-I1).
+    // True once the ingredient has stock movements, or is on a stock count, a recipe or a supplier catalogue. Such
+    // an ingredient is deactivated, never deleted, and its base unit is fixed (FR-I1).
     bool hasHistory(qint64 id) const;
     void remove(qint64 id);
 

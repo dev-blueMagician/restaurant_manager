@@ -97,6 +97,27 @@ SettingsPage::SettingsPage(Services &services, QWidget *parent)
     connect(savePriceAlert, &QPushButton::clicked, this, &SettingsPage::savePriceAlert);
     connect(m_priceAlert, &QLineEdit::returnPressed, this, &SettingsPage::savePriceAlert);
 
+    // Menu
+    QGroupBox *menuBox = new QGroupBox(tr("Menu"));
+    QFormLayout *menuForm = new QFormLayout(menuBox);
+    m_targetFoodCost = new QLineEdit;
+    m_targetFoodCost->setObjectName(QStringLiteral("targetFoodCost"));
+    m_targetFoodCost->setMaximumWidth(100);
+    QPushButton *saveTarget = new QPushButton(tr("Save &target"));
+    saveTarget->setObjectName(QStringLiteral("saveTargetFoodCost"));
+    QHBoxLayout *targetRow = new QHBoxLayout;
+    targetRow->addWidget(m_targetFoodCost);
+    targetRow->addWidget(ui::plainLabel(QStringLiteral("%")));
+    targetRow->addWidget(saveTarget);
+    targetRow->addStretch(1);
+    menuForm->addRow(tr("Target &food cost:"), targetRow);
+    menuForm->addRow(ui::plainLabel(tr("Dishes whose food cost is above this share of the price are highlighted.")));
+    m_menuMessage = ui::messageLabel();
+    menuForm->addRow(m_menuMessage);
+    layout->addWidget(menuBox);
+    connect(saveTarget, &QPushButton::clicked, this, &SettingsPage::saveTargetFoodCost);
+    connect(m_targetFoodCost, &QLineEdit::returnPressed, this, &SettingsPage::saveTargetFoodCost);
+
     layout->addStretch(1);
 
     connect(saveRestaurant, &QPushButton::clicked, this, &SettingsPage::saveRestaurant);
@@ -114,6 +135,7 @@ void SettingsPage::load()
         m_address->setPlainText(m_services.settings().restaurantAddress());
         m_idleMinutes->setValue(m_services.settings().idleLockMinutes());
         m_priceAlert->setText(formatScaled(m_services.settings().priceAlertBasisPoints(), 2, 0));
+        m_targetFoodCost->setText(formatScaled(m_services.settings().targetFoodCostBasisPoints(), 2, 0));
         m_username->setText(m_services.account().username());
     } catch (const Error &e) {
         ui::setMessage(m_restaurantMessage, e.message());
@@ -159,6 +181,22 @@ void SettingsPage::savePriceAlert()
         return;
     }
     ui::setMessage(m_purchasingMessage, tr("Saved."), false);
+}
+
+void SettingsPage::saveTargetFoodCost()
+{
+    qint64 basisPoints = 0;
+    if (!parseScaled(m_targetFoodCost->text(), 2, &basisPoints)) {
+        ui::setMessage(m_menuMessage, tr("Enter a percentage, such as 30 or 28.5."));
+        return;
+    }
+    try {
+        m_services.settings().setTargetFoodCostBasisPoints(int(qBound<qint64>(-1, basisPoints, 1000000)));
+    } catch (const Error &e) {
+        ui::setMessage(m_menuMessage, e.message());
+        return;
+    }
+    ui::setMessage(m_menuMessage, tr("Saved."), false);
 }
 
 void SettingsPage::changePassword()

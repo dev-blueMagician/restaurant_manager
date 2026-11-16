@@ -8,6 +8,8 @@
 #include "error.h"
 #include "ingredients.h"
 #include "lists.h"
+#include "menu.h"
+#include "sales.h"
 #include "services.h"
 #include "stock.h"
 #include "stockcount.h"
@@ -458,25 +460,28 @@ void TestStock::outgoingLimits()
 
 void TestStock::belowZero()
 {
-    // Sales consumption may take stock below zero (FR-I7). Step 4 writes those movements; here one is written
-    // directly, as the sales day will.
+    // Sales consumption may take stock below zero (FR-I7): 3 portions of a dish using 1 kg each, with 1 kg on hand.
     StockService &stock = s().stock();
     const qint64 noodles = makeIngredient(QStringLiteral("Noodles"));
     stock.addOpeningStock(noodles, today(), 1 * kKg, 80, QString());
 
     Ingredient n = s().ingredients().get(noodles);
-    NewMovement sale;
-    sale.ingredientId = noodles;
-    sale.date = today();
-    sale.kind = MovementKind::Sale;
-    sale.quantity = -3 * kKg;
-    sale.value = -StockService::valueOut(n, 3 * kKg);
-    QCOMPARE(sale.value, qint64(-240)); // all 80 on hand, then 2 kg more at 80 per kg
-    {
-        Transaction transaction(s().database());
-        stock.insertMovement(sale);
-        transaction.commit();
-    }
+    QCOMPARE(StockService::valueOut(n, 3 * kKg), qint64(240)); // all 80 on hand, then 2 kg more at 80 per kg
+    Dish soup;
+    soup.name = QStringLiteral("Noodle soup");
+    soup.price = 100;
+    RecipeLine line;
+    line.componentId = noodles;
+    line.quantity = 1 * kKg;
+    soup.lines << line;
+    SalesDayInput day;
+    day.date = today();
+    SalesLineInput sold;
+    sold.dishId = s().menu().createDish(soup);
+    sold.quantity = 3;
+    sold.unitPrice = 100;
+    day.lines << sold;
+    s().sales().save(day);
     n = s().ingredients().get(noodles);
     QCOMPARE(n.onHand, -2 * kKg);
     QCOMPARE(n.stockValue, qint64(-160));

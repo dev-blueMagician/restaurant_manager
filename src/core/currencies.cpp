@@ -150,10 +150,11 @@ void CurrencyService::add(const Currency &currency)
 
 bool CurrencyService::anyMoneyRecorded() const
 {
-    // Stock value and deliveries so far. Steps 4 and 5 add sales, payments and expenses here and to the
+    // Stock value, deliveries, menu prices and sales. Step 5 adds payments and expenses here and to the
     // currencies_* triggers.
     return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM stock_movements) "
-                                       "OR EXISTS (SELECT 1 FROM receipts)"))
+                                       "OR EXISTS (SELECT 1 FROM receipts) OR EXISTS (SELECT 1 FROM dishes) "
+                                       "OR EXISTS (SELECT 1 FROM sales_days)"))
                .toInt()
         != 0;
 }

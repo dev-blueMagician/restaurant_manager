@@ -7,8 +7,10 @@
 #include "db/database.h"
 #include "ingredients.h"
 #include "lists.h"
+#include "menu.h"
 #include "orders.h"
 #include "receipts.h"
+#include "sales.h"
 #include "settings.h"
 #include "stock.h"
 #include "stockcount.h"
@@ -45,6 +47,8 @@ public:
     SupplierService &suppliers() { return m_suppliers; }
     OrderService &orders() { return m_orders; }
     ReceiptService &receipts() { return m_receipts; }
+    MenuService &menu() { return m_menu; }
+    SalesService &sales() { return m_sales; }
 
 private:
     static QString prepareDatabasePath(const QString &dataDir);
@@ -63,6 +67,8 @@ private:
     SupplierService m_suppliers;
     OrderService m_orders;
     ReceiptService m_receipts;
+    MenuService m_menu;
+    SalesService m_sales;
 
     Q_DISABLE_COPY(Services)
 };

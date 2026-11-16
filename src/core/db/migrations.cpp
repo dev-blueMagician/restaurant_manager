@@ -722,6 +722,188 @@ const char *const kMigration3[] = {
     )SQL",
 };
 
+const char *const kMigration4[] = {
+    // The menu (FR-R1). Prices are in home minor units.
+    R"SQL(
+    CREATE TABLE menu_categories (
+        id         INTEGER PRIMARY KEY,
+        name       TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+        sort_order INTEGER NOT NULL DEFAULT 0 CHECK (typeof(sort_order) = 'integer'),
+        active     INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at TEXT NOT NULL
+    )
+    )SQL",
+    R"SQL(
+    CREATE UNIQUE INDEX menu_categories_unique_name ON menu_categories (name COLLATE NOCASE)
+    )SQL",
+    R"SQL(
+    CREATE TABLE dishes (
+        id          INTEGER PRIMARY KEY,
+        name        TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 100),
+        category_id INTEGER REFERENCES menu_categories (id),
+        price       INTEGER NOT NULL CHECK (typeof(price) = 'integer' AND price >= 0),
+        notes       TEXT NOT NULL DEFAULT '',
+        active      INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at  TEXT NOT NULL
+    )
+    )SQL",
+    R"SQL(
+    CREATE UNIQUE INDEX dishes_unique_name ON dishes (name COLLATE NOCASE)
+    )SQL",
+    // Prep recipes (FR-R3): a batch makes yield_quantity thousandths of the base unit.
+    R"SQL(
+    CREATE TABLE prep_recipes (
+        id             INTEGER PRIMARY KEY,
+        name           TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 100),
+        base_unit      INTEGER NOT NULL CHECK (base_unit IN (0, 1, 2)),
+        display_unit   TEXT NOT NULL,
+        yield_quantity INTEGER NOT NULL CHECK (typeof(yield_quantity) = 'integer' AND yield_quantity > 0),
+        notes          TEXT NOT NULL DEFAULT '',
+        active         INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at     TEXT NOT NULL,
+        CHECK ((base_unit = 0 AND display_unit IN ('g', 'kg'))
+            OR (base_unit = 1 AND display_unit IN ('ml', 'L'))
+            OR (base_unit = 2 AND display_unit = 'pcs'))
+    )
+    )SQL",
+    R"SQL(
+    CREATE UNIQUE INDEX prep_recipes_unique_name ON prep_recipes (name COLLATE NOCASE)
+    )SQL",
+    // Recipe lines (FR-R2, FR-R3): owned by a dish or a prep recipe, using an ingredient or a prep recipe.
+    // quantity is in thousandths of the component's base unit; yield in basis points (10000 = 100%).
+    R"SQL(
+    CREATE TABLE recipe_lines (
+        id            INTEGER PRIMARY KEY,
+        dish_id       INTEGER REFERENCES dishes (id) ON DELETE CASCADE,
+        prep_id       INTEGER REFERENCES prep_recipes (id) ON DELETE CASCADE,
+        ingredient_id INTEGER REFERENCES ingredients (id),
+        uses_prep_id  INTEGER REFERENCES prep_recipes (id),
+        quantity      INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity > 0),
+        yield         INTEGER NOT NULL DEFAULT 10000 CHECK (typeof(yield) = 'integer' AND yield BETWEEN 1 AND 10000),
+        sort_order    INTEGER NOT NULL DEFAULT 0,
+        CHECK ((dish_id IS NULL) <> (prep_id IS NULL)),
+        CHECK ((ingredient_id IS NULL) <> (uses_prep_id IS NULL)),
+        CHECK (prep_id IS NULL OR uses_prep_id IS NULL OR prep_id <> uses_prep_id)
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX recipe_lines_by_dish ON recipe_lines (dish_id)
+    )SQL",
+    R"SQL(
+    CREATE INDEX recipe_lines_by_prep ON recipe_lines (prep_id)
+    )SQL",
+    R"SQL(
+    CREATE INDEX recipe_lines_by_ingredient ON recipe_lines (ingredient_id)
+    )SQL",
+
+    // Daily sales (FR-S1). Lines keep the dish's name, price charged and cost at the time (section 13, Snapshots).
+    R"SQL(
+    CREATE TABLE sales_days (
+        business_date TEXT PRIMARY KEY NOT NULL )SQL" RM_DATE_CHECK("business_date") R"SQL(,
+        other_revenue INTEGER NOT NULL DEFAULT 0 CHECK (typeof(other_revenue) = 'integer' AND other_revenue >= 0),
+        other_note    TEXT NOT NULL DEFAULT '',
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL
+    ) WITHOUT ROWID
+    )SQL",
+    R"SQL(
+    CREATE TABLE sales_lines (
+        id            INTEGER PRIMARY KEY,
+        business_date TEXT NOT NULL REFERENCES sales_days (business_date),
+        dish_id       INTEGER NOT NULL REFERENCES dishes (id),
+        dish_name     TEXT NOT NULL,
+        category_name TEXT NOT NULL DEFAULT '',
+        quantity      INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity >= 0),
+        unit_price    INTEGER NOT NULL CHECK (typeof(unit_price) = 'integer' AND unit_price >= 0),
+        revenue       INTEGER NOT NULL CHECK (typeof(revenue) = 'integer' AND revenue >= 0),
+        cost          INTEGER NOT NULL DEFAULT 0 CHECK (typeof(cost) = 'integer'),
+        has_recipe    INTEGER NOT NULL DEFAULT 1 CHECK (has_recipe IN (0, 1)),
+        cost_complete INTEGER NOT NULL DEFAULT 1 CHECK (cost_complete IN (0, 1)),
+        CHECK (revenue = quantity * unit_price),
+        UNIQUE (business_date, dish_id)
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX sales_lines_by_dish ON sales_lines (dish_id, business_date)
+    )SQL",
+    R"SQL(
+    ALTER TABLE stock_movements ADD COLUMN sales_line_id INTEGER REFERENCES sales_lines (id)
+    )SQL",
+
+    // --- Triggers ---
+
+    "DROP TRIGGER stock_movements_source",
+    R"SQL(
+    CREATE TRIGGER stock_movements_source BEFORE INSERT ON stock_movements
+    WHEN (NEW.kind = 'receipt') <> (NEW.receipt_line_id IS NOT NULL)
+      OR (NEW.kind = 'return') <> (NEW.return_id IS NOT NULL)
+      OR (NEW.kind = 'sale') <> (NEW.sales_line_id IS NOT NULL)
+    BEGIN
+        SELECT RAISE(ABORT, 'A delivery, return or sales movement must name what caused it.');
+    END
+    )SQL",
+    // FR-S3: a sales day can't be changed once a stock count closes its date.
+    R"SQL(
+    CREATE TRIGGER sales_lines_open_insert BEFORE INSERT ON sales_lines
+    WHEN EXISTS (SELECT 1 FROM stock_counts WHERE status = 'posted' AND count_date >= NEW.business_date)
+    BEGIN
+        SELECT RAISE(ABORT, 'Stock is closed up to this date by a posted stock count.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_lines_open_update BEFORE UPDATE ON sales_lines
+    WHEN EXISTS (SELECT 1 FROM stock_counts WHERE status = 'posted' AND count_date >= OLD.business_date)
+    BEGIN
+        SELECT RAISE(ABORT, 'Stock is closed up to this date by a posted stock count.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_lines_kept BEFORE DELETE ON sales_lines
+    BEGIN
+        SELECT RAISE(ABORT, 'Sales lines are kept. Set the quantity to zero instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_days_open_update BEFORE UPDATE ON sales_days
+    WHEN EXISTS (SELECT 1 FROM stock_counts WHERE status = 'posted' AND count_date >= OLD.business_date)
+    BEGIN
+        SELECT RAISE(ABORT, 'Stock is closed up to this date by a posted stock count.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_days_kept BEFORE DELETE ON sales_days
+    BEGIN
+        SELECT RAISE(ABORT, 'A sales day is kept once saved.');
+    END
+    )SQL",
+    "DROP TRIGGER currencies_code_fixed",
+    "DROP TRIGGER currencies_decimals_fixed",
+    R"SQL(
+    CREATE TRIGGER currencies_code_fixed BEFORE UPDATE OF code ON currencies
+    WHEN NEW.code <> OLD.code
+     AND (OLD.is_home = 0 OR EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM exchange_rates)
+          OR EXISTS (SELECT 1 FROM suppliers) OR EXISTS (SELECT 1 FROM receipts) OR EXISTS (SELECT 1 FROM dishes)
+          OR EXISTS (SELECT 1 FROM sales_days))
+    BEGIN
+        SELECT RAISE(ABORT, 'This currency code can''t be changed any more.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER currencies_decimals_fixed BEFORE UPDATE OF decimals ON currencies
+    WHEN NEW.decimals <> OLD.decimals
+     AND ((OLD.is_home = 1 AND (EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM receipts)
+                                OR EXISTS (SELECT 1 FROM dishes) OR EXISTS (SELECT 1 FROM sales_days)))
+          OR EXISTS (SELECT 1 FROM receipts WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = OLD.code))
+    BEGIN
+        SELECT RAISE(ABORT, 'The decimal places of a currency can''t be changed once money has been recorded in it.');
+    END
+    )SQL",
+    "INSERT INTO menu_categories (name, sort_order, created_at) VALUES "
+    "('Starters', 1, " RM_NOW "), ('Mains', 2, " RM_NOW "), ('Desserts', 3, " RM_NOW "), ('Drinks', 4, " RM_NOW ")",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -740,6 +922,7 @@ QList<QStringList> allMigrations()
     migrations << statements(kMigration1);
     migrations << statements(kMigration2);
     migrations << statements(kMigration3);
+    migrations << statements(kMigration4);
     return migrations;
 }
 

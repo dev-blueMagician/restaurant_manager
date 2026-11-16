@@ -243,9 +243,13 @@ void IngredientService::setActive(qint64 id, bool active)
 bool IngredientService::hasHistory(qint64 id) const
 {
     Query query(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM stock_movements WHERE ingredient_id = :a) "
-                                     "OR EXISTS (SELECT 1 FROM stock_count_lines WHERE ingredient_id = :b)"));
+                                     "OR EXISTS (SELECT 1 FROM stock_count_lines WHERE ingredient_id = :b) "
+                                     "OR EXISTS (SELECT 1 FROM supplier_items WHERE ingredient_id = :c) "
+                                     "OR EXISTS (SELECT 1 FROM recipe_lines WHERE ingredient_id = :d)"));
     query.bind(QStringLiteral(":a"), id);
     query.bind(QStringLiteral(":b"), id);
+    query.bind(QStringLiteral(":c"), id);
+    query.bind(QStringLiteral(":d"), id);
     query.exec();
     return query.next() && query.int64(0) != 0;
 }

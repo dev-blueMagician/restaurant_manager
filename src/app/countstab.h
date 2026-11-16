@@ -29,6 +29,7 @@ public:
 
 private slots:
     void scopeChanged();
+    void dateChanged();
     void create();
 
 private:
@@ -38,6 +39,7 @@ private:
     QComboBox *m_scope;
     QComboBox *m_scopeItem;
     QLineEdit *m_note;
+    QLabel *m_salesWarning;
     QLabel *m_message;
 };
 
@@ -65,6 +67,7 @@ private:
     qint64 m_countId;
     bool m_loading;
     QLabel *m_header;
+    QLabel *m_salesWarning;
     QTableView *m_table;
     QStandardItemModel *m_model;
     QLabel *m_summary;

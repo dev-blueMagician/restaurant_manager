@@ -15,6 +15,7 @@ const char RestaurantName[] = "restaurant_name";
 const char RestaurantAddress[] = "restaurant_address";
 const char IdleLockMinutes[] = "idle_lock_minutes";
 const char PriceAlertBasisPoints[] = "price_alert_basis_points";
+const char TargetFoodCostBasisPoints[] = "target_food_cost_basis_points";
 } // namespace setting
 
 // The manager's settings (section 10), stored in the database. Missing settings have defaults.
@@ -30,6 +31,8 @@ public:
     static const int kDefaultPriceAlertBasisPoints = 500;
     static const int kMinPriceAlertBasisPoints = 1;
     static const int kMaxPriceAlertBasisPoints = 10000;
+    // FR-R4: dishes whose food cost is above this are highlighted. 3000 is 30%.
+    static const int kDefaultTargetFoodCostBasisPoints = 3000;
 
     Settings(Database &db, AuditLog &audit);
 
@@ -41,6 +44,7 @@ public:
     QString restaurantAddress() const;
     int idleLockMinutes() const;
     int priceAlertBasisPoints() const;
+    int targetFoodCostBasisPoints() const;
 
     // Throws Error if the name is empty or too long.
     void setRestaurantDetails(const QString &name, const QString &address);
@@ -48,6 +52,8 @@ public:
     void setIdleLockMinutes(int minutes);
     // From 0.01% to 100%. Throws Error otherwise.
     void setPriceAlertBasisPoints(int basisPoints);
+    // From 0.01% to 100%. Throws Error otherwise.
+    void setTargetFoodCostBasisPoints(int basisPoints);
 
     // Checks a restaurant name and returns it trimmed. Throws Error if it is empty or too long.
     static QString checkRestaurantName(const QString &name);

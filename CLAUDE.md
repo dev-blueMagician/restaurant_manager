@@ -13,14 +13,12 @@ past decisions, and none of its code is reused.
 
 - `docs/REQUIREMENTS.md` was confirmed by the user on 2026-11-15 (English only; all Must and Should items in
   scope; sales in the home currency with no separate tax).
-- Build steps 1 (foundation), 2 (stock) and 3 (suppliers) are done: they build with no warnings and all 231 tests
-  pass (2026-11-15). The next step is build step 4 (recipes and sales).
+- Build steps 1 (foundation), 2 (stock), 3 (suppliers) and 4 (recipes and sales) are done: they build with no
+  warnings and all 255 tests pass (2026-11-16). The next step is build step 5 (finance).
 - Left for later steps, because what they need doesn't exist yet:
-  - step 4: the count screen's warning when that day's sales haven't been entered (FR-I5); sales count as money
-    recorded in `CurrencyService::anyMoneyRecorded()` and the `currencies_*` triggers (replace them in the new
-    migration, as migration 3 did)
-  - step 5: payments and expenses in `anyMoneyRecorded()` / `moneyRecordedIn()` and the triggers; a delivery with a
-    payment allocated can't be reversed (`ReceiptService::canReverse`, FR-P7)
+  - step 5: payments and expenses in `anyMoneyRecorded()` / `moneyRecordedIn()` and the `currencies_*` triggers
+    (replace the triggers in the new migration, as migrations 3 and 4 did); a delivery with a payment allocated
+    can't be reversed (`ReceiptService::canReverse`, FR-P7)
   - step 6: the low-stock count and price alerts on the home screen; on-time delivery % from orders' expected
     dates (RS-1).
 - Windows Defender sometimes holds a newly built .exe for a minute while it scans it. Linking or running then fails

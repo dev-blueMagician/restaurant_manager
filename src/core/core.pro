@@ -30,6 +30,8 @@ HEADERS += \
     suppliers.h \
     orders.h \
     receipts.h \
+    menu.h \
+    sales.h \
     account.h \
     services.h \
     licence/crypto.h \
@@ -58,6 +60,8 @@ SOURCES += \
     suppliers.cpp \
     orders.cpp \
     receipts.cpp \
+    menu.cpp \
+    sales.cpp \
     account.cpp \
     services.cpp \
     licence/crypto.cpp \

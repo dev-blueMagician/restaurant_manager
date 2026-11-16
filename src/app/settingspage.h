@@ -33,6 +33,7 @@ private slots:
     void saveRestaurant();
     void saveIdleLock();
     void savePriceAlert();
+    void saveTargetFoodCost();
     void changePassword();
     void changeUsername();
 
@@ -48,6 +49,8 @@ private:
     QLabel *m_username;
     QLineEdit *m_priceAlert;
     QLabel *m_purchasingMessage;
+    QLineEdit *m_targetFoodCost;
+    QLabel *m_menuMessage;
 };
 
 } // namespace rm
