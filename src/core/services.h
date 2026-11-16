@@ -12,6 +12,7 @@
 #include "orders.h"
 #include "payments.h"
 #include "receipts.h"
+#include "reports.h"
 #include "sales.h"
 #include "settings.h"
 #include "stock.h"
@@ -53,6 +54,7 @@ public:
     MenuService &menu() { return m_menu; }
     SalesService &sales() { return m_sales; }
     ExpenseService &expenses() { return m_expenses; }
+    ReportService &reports() { return m_reports; }
 
 private:
     static QString prepareDatabasePath(const QString &dataDir);
@@ -75,6 +77,7 @@ private:
     MenuService m_menu;
     SalesService m_sales;
     ExpenseService m_expenses;
+    ReportService m_reports;
 
     Q_DISABLE_COPY(Services)
 };

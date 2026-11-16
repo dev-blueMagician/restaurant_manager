@@ -202,13 +202,14 @@ public:
     Statement statement(qint64 supplierId, const QDate &from, const QDate &to) const;
     QString statementHtml(const Statement &statement) const;
     QString statementCsv(const Statement &statement) const;
+    // "Delivery, invoice A-123", "Payment, cheque 1001 (voided)"
+    QString describe(const StatementLine &line) const;
 
     static QString number(qint64 id);
 
 private:
     QList<Allocation> allocations(qint64 paymentId) const;
     void insertAllocation(qint64 paymentId, qint64 receiptId, const QDate &date, qint64 amount);
-    QString describe(const StatementLine &line) const;
 
     Database &m_db;
     AuditLog &m_audit;

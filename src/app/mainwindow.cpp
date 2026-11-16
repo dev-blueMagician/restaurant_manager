@@ -5,7 +5,8 @@
 #include "financepage.h"
 #include "homepage.h"
 #include "liststab.h"
-#include "placeholderpage.h"
+#include "reportspage.h"
+#include "tierstab.h"
 #include "services.h"
 #include "settingspage.h"
 #include "stockpage.h"
@@ -84,14 +85,16 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         tr("Home"),      tr("Daily sales"), tr("Ingredients & stock"), tr("Recipes & menu"), tr("Suppliers"),
         tr("Purchasing"), tr("Finance"),     tr("Reports"),             tr("Settings"),
     };
-    const int buildSteps[PageCount] = { 0, 0, 0, 0, 0, 0, 0, 6, 0 };
-
     SettingsPage *settingsPage = nullptr;
     for (int i = 0; i < PageCount; ++i) {
         m_navigation->addItem(names[i]);
         QWidget *page = nullptr;
         if (i == PageHome) {
-            page = new HomePage(services);
+            HomePage *home = new HomePage(services);
+            connect(home, &HomePage::pageRequested, this, &MainWindow::showPage);
+            page = home;
+        } else if (i == PageReports) {
+            page = new ReportsPage(services);
         } else if (i == PageSuppliers) {
             page = new SuppliersPage(services);
         } else if (i == PagePurchasing) {
@@ -111,12 +114,11 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             settingsTabs->addTab(settingsPage, tr("&General"));
             settingsTabs->addTab(new CurrenciesTab(services), tr("C&urrencies"));
             settingsTabs->addTab(new ListsTab(services), tr("Li&sts"));
+            settingsTabs->addTab(new SupplierTiersTab(services), tr("Supplier &tiers"));
             connect(settingsTabs, &QTabWidget::currentChanged, settingsTabs, [settingsTabs](int) {
                 QMetaObject::invokeMethod(settingsTabs->currentWidget(), "refresh");
             });
             page = settingsTabs;
-        } else {
-            page = new PlaceholderPage(names[i], buildSteps[i]);
         }
         m_pages->addWidget(page);
 

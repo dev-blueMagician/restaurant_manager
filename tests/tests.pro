@@ -9,4 +9,5 @@ SUBDIRS = \
     tst_purchasing \
     tst_sales \
     tst_finance \
+    tst_reports \
     tst_screens

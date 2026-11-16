@@ -296,7 +296,7 @@ SuppliersTab::SuppliersTab(Services &services, QWidget *parent)
     m_supplierModel = new QStandardItemModel(this);
     m_supplierModel->setHorizontalHeaderLabels(QStringList() << tr("Name") << tr("Contact") << tr("Phone")
                                                              << tr("Currency") << tr("Terms") << tr("Rating")
-                                                             << tr("Status"));
+                                                             << tr("Tier") << tr("Status"));
     m_suppliers->setModel(m_supplierModel);
     layout->addWidget(m_suppliers, 2);
 
@@ -368,11 +368,13 @@ void SuppliersTab::refresh()
     const qint64 keep = ui::selectedId(m_suppliers);
     m_supplierModel->removeRows(0, m_supplierModel->rowCount());
     try {
+        const QMap<qint64, QString> tiers = m_services.reports().supplierTiers();
         for (const Supplier &s : m_services.suppliers().list(m_showInactive->isChecked())) {
             m_supplierModel->appendRow(QList<QStandardItem *>()
                                        << ui::cell(s.name, false, s.id) << ui::cell(s.contact) << ui::cell(s.phone)
                                        << ui::cell(s.currency) << ui::cell(tr("%1 days").arg(s.paymentTerms), true)
                                        << ui::cell(s.rating > 0 ? tr("%1 of 5").arg(s.rating) : QString())
+                                       << ui::cell(tiers.value(s.id))
                                        << ui::cell(s.active ? QString() : tr("Inactive")));
         }
     } catch (const Error &e) {

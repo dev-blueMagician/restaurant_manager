@@ -13,13 +13,13 @@ past decisions, and none of its code is reused.
 
 - `docs/REQUIREMENTS.md` was confirmed by the user on 2026-11-15 (English only; all Must and Should items in
   scope; sales in the home currency with no separate tax).
-- Build steps 1 (foundation), 2 (stock), 3 (suppliers), 4 (recipes and sales) and 5 (finance) are done: they
-  build with no warnings and all 279 tests pass (2026-11-16). The next step is build step 6 (reports).
+- Build steps 1 (foundation), 2 (stock), 3 (suppliers), 4 (recipes and sales), 5 (finance) and 6 (reports) are
+  done: they build with no warnings and all 303 tests pass (2026-11-16). The next step is build step 7
+  (finishing).
 - `PaymentService` is built before `ReceiptService`, which uses it: posting a delivery uses the supplier's
   credit, a return on a paid delivery frees credit, and a paid delivery can't be reversed.
-- Left for later steps, because what they need doesn't exist yet:
-  - step 6: the low-stock count and price alerts on the home screen; on-time delivery % from orders' expected
-    dates (RS-1).
+- Reports are `Report` values (sections of formatted rows plus a chart) built by `ReportService::run()`; the
+  Reports page, CSV, PDF and printing all show the same `Report`.
 - Windows Defender sometimes holds a newly built .exe for a minute while it scans it. Linking or running then fails
   with "Permission denied" or "Device or resource busy". Wait and retry; nothing is wrong with the build.
 - Monocypher 4.0.2 is vendored; see `3rdparty/monocypher/README.md` for where it came from and its hashes.

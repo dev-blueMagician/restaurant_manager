@@ -1087,6 +1087,21 @@ const char *const kMigration5[] = {
     )SQL",
 };
 
+const char *const kMigration6[] = {
+    // Supplier tiers (RS-2): a supplier is in the highest tier whose share of spend it reaches.
+    R"SQL(
+    CREATE TABLE supplier_tiers (
+        id                 INTEGER PRIMARY KEY,
+        name               TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 40),
+        min_share          INTEGER NOT NULL UNIQUE
+                           CHECK (typeof(min_share) = 'integer' AND min_share BETWEEN 1 AND 10000),
+        created_at         TEXT NOT NULL
+    )
+    )SQL",
+    "INSERT INTO supplier_tiers (name, min_share, created_at) VALUES "
+    "('Gold', 3000, " RM_NOW "), ('Silver', 1500, " RM_NOW "), ('Bronze', 500, " RM_NOW ")",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -1107,6 +1122,7 @@ QList<QStringList> allMigrations()
     migrations << statements(kMigration3);
     migrations << statements(kMigration4);
     migrations << statements(kMigration5);
+    migrations << statements(kMigration6);
     return migrations;
 }
 

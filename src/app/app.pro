@@ -22,7 +22,9 @@ HEADERS += \
     lockscreen.h \
     mainwindow.h \
     homepage.h \
-    placeholderpage.h \
+    chartview.h \
+    reportspage.h \
+    tierstab.h \
     settingspage.h \
     currenciestab.h \
     liststab.h \
@@ -55,7 +57,9 @@ SOURCES += \
     lockscreen.cpp \
     mainwindow.cpp \
     homepage.cpp \
-    placeholderpage.cpp \
+    chartview.cpp \
+    reportspage.cpp \
+    tierstab.cpp \
     settingspage.cpp \
     currenciestab.cpp \
     liststab.cpp \

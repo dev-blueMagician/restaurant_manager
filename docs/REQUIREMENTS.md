@@ -307,6 +307,12 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
 Every report takes a period: today, this week, this month, last month, this year or custom dates. Trends can be
 grouped by day, week or month. Every report exports to CSV and, *(Should)*, prints or saves as PDF.
 
+- Weeks start on Monday. "The previous period" is the previous month(s) for a period of whole months, and
+  otherwise the same number of days just before. On the home screen, this week and this month so far are compared
+  with the same days of the week or month before.
+- Reports that describe now (stock on hand, low stock, price comparison) don't take a period.
+- Food cost from recipes is what each sales line cost when it was saved. Charts are drawn with QPainter.
+
 **Home screen (dashboard):**
 - revenue for today, this week and this month, each against the previous period
 - food cost % this month
@@ -326,11 +332,19 @@ grouped by day, week or month. Every report exports to CSV and, *(Should)*, prin
   - Plowhorse: popular, low margin
   - Puzzle: unpopular, high margin
   - Dog: unpopular, low margin
+
+  A dish is popular when it sells at least 70% of an equal share of the portions sold, and has a high margin when
+  its gross profit per portion is at least the average over all portions.
 - **RP-3 Category performance**: the same figures for each menu category.
 - **RP-4 Profit summary.** Revenue, minus food cost, minus waste, minus other expenses, gives the operating result.
   Food cost is shown in two ways:
   - **theoretical**: worked out from recipes
   - **actual**: opening stock + purchases − closing stock, shown when the period starts and ends with a posted count.
+
+  "A posted count" means a count of all ingredients posted for the day before the period and one for its last day.
+  Purchases are deliveries and opening stock less returns, at cost. Staff meals, kitchen use and exchange gains or
+  losses are listed under the result, not in it, and the actual food cost is set against the food cost from recipes
+  plus recorded waste, staff meals and kitchen use.
 
 **Materials:**
 - **RM-1 Stock on hand and value** by category or location, and the low-stock list.
@@ -341,6 +355,10 @@ grouped by day, week or month. Every report exports to CSV and, *(Should)*, prin
   - theoretical usage = what recipes say the sales used.
   The variance is shown in quantity, value and %. A large variance points to over-portioning, waste that wasn't
   recorded, or theft.
+
+  The variance is actual usage less what sales and recorded waste, staff meals and kitchen use explain, valued
+  as the counts valued it; its % is of what sales used. The two counts are those posted for the day before the
+  period and for its last day; without them the ledger's figures are used, and the report says so.
 - **RM-4 Waste** by reason and by ingredient.
 - **RM-5 Purchase prices.** The price history for each ingredient and supplier, with a chart, and a list of price
   changes.
@@ -359,6 +377,8 @@ grouped by day, week or month. Every report exports to CSV and, *(Should)*, prin
 - **RS-2 Supplier tiers.** You define tiers by share of spend over the last 12 months, for example Gold at 30% or
   more, Silver at 15% or more and Bronze at 5% or more. Each supplier's tier is shown in the supplier list and in
   the ranking. These are the suppliers you buy most from, and so the ones to consider for a premium or credit.
+  The tiers are edited in Settings > Supplier tiers; Gold 30%, Silver 15% and Bronze 5% are set to begin with.
+  On-time delivery counts deliveries against an order with an expected date that arrived on or before it.
 - **RS-3 Spend trend**: monthly spend for each supplier, and spend by supplier and ingredient category.
 - **RS-4 Supplier statement** (FR-F5).
 - **RS-5 Price comparison** (FR-P2).

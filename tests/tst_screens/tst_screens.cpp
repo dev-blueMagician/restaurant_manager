@@ -7,8 +7,13 @@
 #include "countstab.h"
 #include "currencies.h"
 #include "currenciestab.h"
+#include "chartview.h"
 #include "expenses.h"
 #include "financepage.h"
+#include "homepage.h"
+#include "reports.h"
+#include "reportspage.h"
+#include "tierstab.h"
 #include "firstrundialog.h"
 #include "lists.h"
 #include "payments.h"
@@ -210,8 +215,15 @@ private slots:
     void statementTab();
     void financePage();
 
+    // Step 6
+    void homePage();
+    void reportsPage();
+    void chartRendering();
+    void tiersTab();
+
 private:
     void createAccount();
+    void makeTradingDay();
     qint64 makeIngredient(const QString &name);
     qint64 makeSupplier(const QString &name, const QString &currency = QStringLiteral("TWD"));
     qint64 makeItem(qint64 supplierId, qint64 ingredientId, qint64 packSize, qint64 price = -1);
@@ -1062,7 +1074,7 @@ void TestScreens::stockPage()
 
     window.showPage(MainWindow::PageSettings);
     QTabWidget *settings = find<QTabWidget>(&window, "settingsTabs");
-    QCOMPARE(settings->count(), 3);
+    QCOMPARE(settings->count(), 4);
     for (int tab = 0; tab < settings->count(); ++tab) {
         settings->setCurrentIndex(tab);
         QVERIFY(settings->currentWidget()->isVisible());
@@ -2035,6 +2047,192 @@ void TestScreens::financePage()
     QCOMPARE(page.tabs()->count(), 4);
     for (int i = 0; i < page.tabs()->count(); ++i)
         page.tabs()->setCurrentIndex(i);
+}
+
+// --- Step 6 ---
+
+void TestScreens::makeTradingDay()
+{
+    // A delivery that leaves flour low, a payable due soon, and two days of sales with a gap between.
+    const QDate today = localToday(m_clock);
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    Supplier s = m_services->suppliers().get(farm);
+    s.paymentTerms = 5;
+    m_services->suppliers().update(s);
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    Ingredient i = m_services->ingredients().get(flour);
+    i.reorderLevel = 30 * kKg;
+    m_services->ingredients().update(i);
+    const qint64 bag = makeItem(farm, flour, 25 * kKg);
+    postDelivery(farm, bag, 1000, 1000, 6);
+    Dish bread;
+    bread.name = QStringLiteral("Bread");
+    bread.categoryId = m_services->menu().categories().first().id;
+    bread.price = 50;
+    RecipeLine line;
+    line.componentId = flour;
+    line.quantity = 100000; // 100 g: NT$ 4
+    bread.lines << line;
+    const qint64 breadId = m_services->menu().createDish(bread);
+    for (int daysAgo : { 3, 1 }) {
+        SalesDayInput in;
+        in.date = today.addDays(-daysAgo);
+        SalesLineInput sold;
+        sold.dishId = breadId;
+        sold.quantity = 10;
+        sold.unitPrice = 50;
+        in.lines << sold;
+        m_services->sales().save(in);
+    }
+}
+
+void TestScreens::homePage()
+{
+    createAccount();
+    makeTradingDay();
+    HomePage page(*m_services);
+    page.show();
+    QVERIFY2(find<QLabel>(&page, "revenueWeek")->text().contains(QStringLiteral("NT$")),
+             qPrintable(find<QLabel>(&page, "revenueWeek")->text()));
+    QVERIFY(find<QLabel>(&page, "revenueToday")->text().startsWith(QStringLiteral("NT$ 0 against NT$ 500 yesterday")));
+    QVERIFY2(find<QLabel>(&page, "foodCost")->text().startsWith(QStringLiteral("8% of dish sales (target 30%)")),
+             qPrintable(find<QLabel>(&page, "foodCost")->text()));
+    QCOMPARE(rowCount(find<QTableView>(&page, "lowStock")), 1);
+    QCOMPARE(rowCount(find<QTableView>(&page, "payablesDue")), 1);
+    QVERIFY2(find<QLabel>(&page, "missingSales")->text().contains(toDateText(localToday(m_clock).addDays(-2))),
+             qPrintable(find<QLabel>(&page, "missingSales")->text()));
+    QVERIFY(find<QLabel>(&page, "drafts")->text().contains(QStringLiteral("Draft stock counts: 0")));
+
+    QSignalSpy spy(&page, &HomePage::pageRequested);
+    find<QPushButton>(&page, "goSales")->click();
+    find<QPushButton>(&page, "goReports")->click();
+    QCOMPARE(spy.count(), 2);
+    QCOMPARE(spy.at(0).at(0).toInt(), int(MainWindow::PageDailySales));
+    QCOMPARE(spy.at(1).at(0).toInt(), int(MainWindow::PageReports));
+}
+
+void TestScreens::reportsPage()
+{
+    createAccount();
+    makeTradingDay();
+    ReportsPage page(*m_services);
+    page.show();
+    QCOMPARE(page.currentReport(), ReportId::SalesSummary);
+    QVERIFY(page.report().title.startsWith(QStringLiteral("RP-1")));
+    QVERIFY(find<ChartView>(&page, "chart")->isVisible());
+    QVERIFY(find<QTableView>(&page, "section0") != nullptr);
+
+    // Every report opens.
+    for (const ReportInfo &info : reportList()) {
+        QVERIFY(page.selectReport(info.id));
+        QCOMPARE(page.currentReport(), info.id);
+        QVERIFY2(page.report().title.startsWith(info.code), qPrintable(info.title));
+        QCOMPARE(find<QComboBox>(&page, "ingredient")->isVisible(), info.usesIngredient);
+    }
+
+    // The sales summary for a custom period, by week, exported.
+    page.selectReport(ReportId::SalesSummary);
+    page.setCustomPeriod(localToday(m_clock).addDays(-13), localToday(m_clock));
+    page.setGrouping(Grouping::Week);
+    QVERIFY(page.report().sections.first().rows.first().first().startsWith(QStringLiteral("Week of")));
+    QCOMPARE(page.report().sections.first().rows.last().at(5), QStringLiteral("NT$ 1,000"));
+    QString error;
+    const QString csv = m_dir->filePath(QStringLiteral("report.csv"));
+    QVERIFY2(page.exportCsv(csv, &error), qPrintable(error));
+    QFile file(csv);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QVERIFY(QString::fromUtf8(file.readAll()).contains(QStringLiteral("RP-1 Sales summary")));
+    file.close();
+    const QString pdf = m_dir->filePath(QStringLiteral("report.pdf"));
+    QVERIFY2(page.exportPdf(pdf, &error), qPrintable(error));
+    QVERIFY(QFileInfo(pdf).size() > 1000);
+
+    // A report that needs an ingredient.
+    page.selectReport(ReportId::PriceComparison);
+    QVERIFY(page.report().summary.first().contains(QStringLiteral("Choose an ingredient")));
+    page.setIngredient(m_services->ingredients().list().first().id);
+    QCOMPARE(page.report().sections.first().rows.size(), 1);
+}
+
+void TestScreens::chartRendering()
+{
+    ReportChart chart;
+    chart.kind = ReportChart::Bars;
+    chart.title = QStringLiteral("Revenue");
+    chart.labels << QStringLiteral("Mon") << QStringLiteral("Tue") << QStringLiteral("Wed");
+    chart.seriesNames << QStringLiteral("This week") << QStringLiteral("Last week");
+    chart.series << (QList<qint64>() << 1200 << -300 << 800) << (QList<qint64>() << 500 << ReportChart::kNoValue << 900);
+    chart.unit = QStringLiteral("NT$");
+    auto coloured = [](const QImage &image) {
+        int count = 0;
+        for (int y = 0; y < image.height(); y += 4) {
+            for (int x = 0; x < image.width(); x += 4) {
+                const QColor c = image.pixelColor(x, y);
+                if (c.saturation() > 100)
+                    ++count;
+            }
+        }
+        return count;
+    };
+    const QImage bars = renderChart(chart, QSize(800, 300));
+    QVERIFY(!bars.isNull());
+    QVERIFY(coloured(bars) > 50);
+    chart.kind = ReportChart::Lines;
+    QVERIFY(coloured(renderChart(chart, QSize(800, 300))) > 10);
+    // Nothing to chart draws only the message.
+    ReportChart empty;
+    empty.kind = ReportChart::Bars;
+    QCOMPARE(coloured(renderChart(empty, QSize(400, 200))), 0);
+
+    ChartView view;
+    view.setChart(chart);
+    view.resize(600, 240);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QVERIFY(!view.grab().isNull());
+}
+
+void TestScreens::tiersTab()
+{
+    createAccount();
+    makeTradingDay();
+    SupplierTiersTab tab(*m_services);
+    tab.show();
+    QTableWidget *table = find<QTableWidget>(&tab, "tiersTable");
+    QCOMPARE(table->rowCount(), 3);
+    QCOMPARE(table->item(0, 0)->text(), QStringLiteral("Gold"));
+    QCOMPARE(table->item(0, 1)->text(), QStringLiteral("30"));
+    QVERIFY(find<QLabel>(&tab, "currentTiers")->text().contains(QStringLiteral("Fresh Farm: Gold")));
+
+    table->item(2, 1)->setText(QStringLiteral("abc"));
+    find<QPushButton>(&tab, "saveTiers")->click();
+    QVERIFY(isShown(find<QLabel>(&tab, "message")));
+    QCOMPARE(m_services->reports().tiers().size(), 3);
+    table->item(2, 1)->setText(QStringLiteral("30")); // the same as Gold
+    find<QPushButton>(&tab, "saveTiers")->click();
+    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("Two tiers start at 30%")));
+
+    table->item(2, 1)->setText(QStringLiteral("5"));
+    find<QPushButton>(&tab, "addTier")->click();
+    QCOMPARE(table->rowCount(), 4);
+    table->item(3, 0)->setText(QStringLiteral("Platinum"));
+    table->item(3, 1)->setText(QStringLiteral("60"));
+    find<QPushButton>(&tab, "saveTiers")->click();
+    const QList<SupplierTier> tiers = m_services->reports().tiers();
+    QCOMPARE(tiers.size(), 4);
+    QCOMPARE(tiers.first().name, QStringLiteral("Platinum"));
+    QCOMPARE(tiers.first().minShare, 6000);
+    QCOMPARE(table->item(0, 0)->text(), QStringLiteral("Platinum")); // reloaded, highest first
+    QVERIFY(find<QLabel>(&tab, "currentTiers")->text().contains(QStringLiteral("Fresh Farm: Platinum")));
+
+    table->setCurrentCell(0, 0);
+    find<QPushButton>(&tab, "removeTier")->click();
+    QCOMPARE(table->rowCount(), 3);
+
+    // The supplier list shows the tier too.
+    SuppliersTab suppliers(*m_services);
+    suppliers.show();
+    QCOMPARE(cellText(find<QTableView>(&suppliers, "suppliersTable"), 0, 6), QStringLiteral("Platinum"));
 }
 
 int main(int argc, char *argv[])
