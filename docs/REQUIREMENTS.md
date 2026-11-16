@@ -1,0 +1,503 @@
+# Restaurant Manager: requirements and architecture
+
+Status: **confirmed**, 2026-11-15.
+
+## 1. Product
+
+A Windows desktop **back-office app for one restaurant, used by its manager on one PC**. It covers ingredients and
+stock, recipes and their costs, suppliers and purchasing, money owed and paid in several currencies, and statistics,
+including a supplier ranking that shows who you buy the most from. It works offline and needs no server.
+
+It is modelled on the back-office side of apps such as Toast (with xtraCHEF) and MarketMan:
+
+- supplier invoices drive ingredient costs
+- recipes are costed from those costs
+- price rises are flagged
+- stock counts are compared with what recipes say should have been used.
+
+Unlike those apps it is not a till. Sales are typed in once a day.
+
+**Technology:** C++ with Qt 5.12.12 (Widgets), and SQLite through Qt's built-in driver. Section 9 has the details.
+
+**Who uses it:** one manager account. There are no staff accounts or roles.
+
+**Access:** the app runs only on a PC that has been unlocked with a licence key issued for that PC by the vendor's
+key generator, and only after the manager signs in.
+
+**Language:** English only (NFR-10).
+
+**Scope of the first version:** everything in sections 2 to 10, including the items marked *(Should)*. Those are the
+less essential ones, and are built last within each step if time is short. Section 11 lists what is left for later.
+
+## 2. Licence and machine key
+
+```
+  Restaurant PC                                   Vendor (you)
+  -------------                                   ------------
+  App shows machine code  ---- copy & send ---->  RMKeygen.exe + private key file
+                                                    signs the machine code
+  App verifies the key    <--- licence key -----  (about 100 characters)
+  with the public key
+  built into the app
+```
+
+- **FR-L1** On every start, the app works out the **machine code** of the PC. It is a 20-character code, such as
+  `7KD2M-Q9X4T-...`, derived from the Windows machine ID and the serial number of the system drive. It uses letters
+  and digits that can't be confused (no I, L, O or U), and its last character is a check character, so the key
+  generator rejects a mistyped code.
+  - A key stays valid after RAM, network card, USB or Windows update changes.
+  - It stops working, and a new key is needed, after Windows is reinstalled or the system disk is replaced or
+    reformatted. The data is not affected.
+- **FR-L2** Without a valid key the app shows only the **activation screen**. That screen has:
+  - the machine code, with a Copy button
+  - a box to paste the key, and a button to load a key from a file
+  - an Activate button.
+  Nothing else in the app is reachable from it.
+- **FR-L3** A **licence key** is an Ed25519 digital signature over the machine code, made with the vendor's private
+  key. The app holds only the matching public key, so the app can check keys but cannot make them. Keys are
+  permanent.
+  - A key is about 100 characters long. It is meant to be copied and pasted (by email or chat), not typed or read
+    out over the phone.
+  - A short typeable key would only be possible if the app contained a secret, and anyone who dug that secret out
+    of the `.exe` could make unlimited keys.
+- **FR-L4** The key is saved in the data folder and checked on every start. If the machine code changes (FR-L1),
+  the app returns to the activation screen and shows the new code. The data is untouched.
+- **FR-L5** The **key generator** (`RMKeygen.exe`) is a separate program for the vendor only. It is never shipped
+  to restaurants. It can:
+  - create the vendor key pair once. The private key file is protected by a passphrase and is never stored in the
+    repository.
+  - issue a licence key from a machine code
+  - issue a password reset code from a reset request (FR-A5)
+  - keep a log of every key and code it issued (date, machine code, your note such as the restaurant's name) in a
+    CSV file, `issued_keys.csv`, beside the private key file. The private key file lives in a folder you choose
+    (by default `Documents\RMKeygen`), not in the build folder, so a clean rebuild can't delete it.
+- **FR-L6** The public key is compiled into the app, from `src/core/licence/vendorpublickey.h`. The key generator
+  shows the line to paste there when it creates the key pair. A build that still has the all-zero placeholder
+  accepts no key at all. Making a new key pair means rebuilding the app, and every restaurant then needs a new key. **Losing the private key file means no new keys can be issued** for the current
+  build, so keep a copy offline.
+
+## 3. Manager account and security
+
+- **FR-A1** **First run.** With no account yet, the app asks for the restaurant's name, the home currency and
+  the manager's username and password, entered twice. There is no default password. A password has at least
+  8 characters and isn't the same as the username.
+- **FR-A2** **Sign in** with username and password. After 5 failed tries in a row, the app makes you wait
+  30 seconds, and the wait doubles after each further failure, up to 15 minutes. The count survives restarting
+  the app.
+- **FR-A3** **Idle lock.** After a period without input (10 minutes by default, settable from 1 to 60) the window
+  is covered by a lock screen that asks for the password. Work in an open form is kept underneath and is still
+  there after unlocking. Ctrl+L locks at once.
+- **FR-A4** **Change password** (the current password is required) and change username.
+- **FR-A5** **Forgotten password.** The sign-in screen offers "Forgot password". The steps are:
+  1. The app shows a 30-character **reset request code**: the machine code plus a random part.
+  2. You send that code to the vendor, whose key generator signs it and returns a **reset code**.
+  3. Entering the reset code lets the manager set a new password.
+  A reset code works on this PC only, works only once, and stops working as soon as a new request is made.
+  The vendor should confirm who is asking before issuing one.
+- **FR-A6** **Audit log**. It records:
+  - activation, sign-ins, failed sign-ins, locks, password changes and resets
+  - price and recipe changes
+  - posting and reversing receipts, returns, payments, expenses and sales
+  - stock adjustments, restores and settings changes.
+  It never records passwords, keys or codes. The manager can view and filter it.
+
+## 4. Currencies and money
+
+- **FR-C1** The **home currency** is chosen at first run from a list of common currencies, or entered by hand as
+  code, symbol and decimal places from 0 to 3. It can't be changed once any money has been recorded.
+- **FR-C2** The manager adds **other currencies** (code, name, symbol, decimal places) and can deactivate them.
+- **FR-C3** **Exchange rates** are entered by hand, by date: "1 USD = 32.45 TWD on 2026-11-15". Rates have up to
+  10 decimal places. The rate list keeps its history, and the app never fetches rates from the internet.
+- **FR-C4** **Every money entry is in one currency** (a purchase, payment, return or expense), by default the
+  supplier's. Its form shows the amount and the home equivalent, updated as you type. The rate is filled in from the latest rate on or before the entry's date, and can be overridden for that
+  entry, for example with the rate your bank actually charged. The entry stores its amount, currency, rate and home
+  amount. Editing rates later never changes amounts already recorded.
+- **FR-C5** **Display.** Lists show the original amount and the home amount side by side, for example
+  `USD 120.00 | NT$ 3,900`. Totals, stock values,
+  costs and reports use the home currency. A report can be switched to another currency, converted at the latest
+  rate, and is then labelled with that rate.
+- **FR-C6** If there's no rate on or before the entry's date, the form asks for one and offers to save it to the
+  rate list.
+
+## 5. Ingredients and stock
+
+**Units.** Each ingredient has one **base unit**: grams, millilitres or pieces. You can type kg or L wherever a
+quantity is entered, and the app converts it. Quantities are kept to 0.001 of the base unit.
+
+- **FR-I1** An **ingredient** has:
+  - name (unique) and category: meat, seafood, vegetables and so on, from a list you can edit
+  - base unit and display unit, for example stored in g and shown in kg
+  - reorder level, and an optional reorder quantity
+  - preferred supplier and storage location, such as fridge, freezer or dry store
+  - notes and an active flag.
+  An ingredient that has ever been used is deactivated, never deleted.
+- **FR-I2** **Every stock change is a movement** in a ledger that can't be edited or deleted. On hand is the sum of
+  the movements. Stock is valued at **weighted average cost** in the home currency: receipts add value at their
+  cost, and stock going out removes value at the current average cost.
+- **FR-I3** **Incoming stock:**
+  - purchase receipts (section 6)
+  - opening stock (quantity and unit cost, used when setting up)
+  - gains found by a stock count.
+- **FR-I4** **Outgoing stock:**
+  - sales consumption, worked out from recipes when daily sales are saved (section 7)
+  - waste, with a reason (spoiled, expired, damaged, preparation error, other) and a note
+  - staff meals
+  - kitchen use not covered by recipes
+  - returns to supplier
+  - losses found by a stock count.
+- **FR-I5** **Stock count.** A count is taken as at the end of a business day, for all ingredients or for one
+  category or location.
+  - You enter counted quantities. The app shows expected, counted and the difference, in quantity and in value.
+  - A count can be saved as a draft. Posting it writes the differences as adjustments, and a zero difference
+    writes nothing.
+  - **Posting a count closes stock up to that day**: no stock movement can then be dated on or before it.
+  - The count screen warns if sales for that day haven't been entered yet.
+- **FR-I6** **Low stock.** Ingredients at or below their reorder level are listed, with a suggested quantity to
+  order, and counted on the home screen. *(Should)* A purchase order to the preferred supplier can be created
+  straight from that list.
+- **FR-I7** **Sales consumption may take stock below zero.** That is flagged, never blocked. Waste, staff meals,
+  kitchen use and returns can't take more than is on hand.
+- **FR-I8** **Movement history** for each ingredient or for all of them, filtered by date and type, and exportable
+  to CSV.
+
+## 6. Suppliers and purchasing
+
+- **FR-P1** A **supplier** has:
+  - name (unique) and contact person
+  - phone, email and address
+  - tax or registration number
+  - default currency and payment terms in days
+  - an optional quality rating from 1 to 5 that you give
+  - notes and an active flag.
+- **FR-P2** The **supplier catalogue** lists what each supplier sells. Each item has:
+  - the ingredient it supplies
+  - the supplier's own code and name for it
+  - a pack description and the pack size in the ingredient's unit, such as "Case 6 x 1 L" = 6000 ml
+  - the last price per pack and its currency, updated from receipts.
+  One ingredient may come from several suppliers. A **price comparison** shows the cost per base unit in the home
+  currency from each of them.
+- **FR-P3** *(Should)* A **purchase order** has:
+  - supplier, order date and expected delivery date
+  - lines of catalogue items, with number of packs and expected price
+  - a note.
+  Its status goes draft, then sent, then partly received, then received, or it is cancelled. It can be printed or
+  saved as a PDF to send to the supplier.
+- **FR-P4** A **goods receipt** records a delivery against a purchase order, in which case its outstanding lines are
+  filled in, or a direct purchase with no order. It has:
+  - date, supplier invoice number and invoice date
+  - currency and rate
+  - lines with packs received and price per pack
+  - an optional discount and, *(Should)*, extra charges such as delivery, which are spread over the lines by value
+    so they become part of the cost.
+  Posting a receipt, in one step:
+  - adds the stock
+  - records the amount owed to the supplier
+  - updates the catalogue's last price
+  - updates the purchase order's received quantities.
+- **FR-P5** **Price change alert.** When a received price per base unit differs from that supplier's previous price
+  by more than a threshold (5% by default), the line is highlighted. The change is listed on the home screen and in
+  the price change report.
+- **FR-P6** **Return to supplier**: the item, quantity, reason and the receipt it came from. It takes stock out, and
+  reduces what you owe by a credit in that receipt's currency. The credit defaults to quantity times the price paid.
+- **FR-P7** **Posted receipts are not edited.** A mistake is corrected by reversing the receipt, which keeps it on
+  record, and entering it again. A receipt can't be reversed once a payment has been allocated to it, or if its date
+  is closed by a stock count.
+
+## 7. Recipes, menu and daily sales
+
+- **FR-R1** **Menu**: categories and dishes. A dish has a name, category, selling price in the home currency,
+  recipe and active flag.
+- **FR-R2** A **recipe** is the standard quantity of each ingredient used for one portion of the dish. Each line
+  has an ingredient, a quantity in any compatible unit and a **yield %** (100% by default). The stock used is the
+  quantity divided by the yield, so 200 g of fish at 80% yield uses 250 g.
+- **FR-R3** *(Should)* **Prep recipes** are batch items such as sauces and stocks. Example: "Tomato sauce, batch
+  makes 2 L", with its own ingredient lines. Dishes can use them by quantity: "100 ml tomato sauce". Prep items
+  are not kept as stock. When sales are saved, each one is broken down into its raw ingredients. A recipe that uses
+  itself, directly or through others, is refused.
+- **FR-R4** **Costing.** The cost per portion is worked out from current average costs. An ingredient with no stock
+  history uses its latest catalogue price, and one with neither is flagged "no cost". The recipe screen shows the
+  cost, the food cost % (cost ÷ price) and the gross margin as you edit. The dish list highlights dishes above a
+  target food cost % (30% by default).
+- **FR-R5** A dish without a recipe can still have sales. It deducts no stock and is marked "no recipe".
+- **FR-S1** **Daily sales sheet.** You pick a business date and get a grid of active dishes, grouped by category.
+  - Sales are in the home currency, at the prices actually charged. Tax is not recorded separately.
+  - For each dish you enter the quantity sold. The unit price is filled in from the menu and can be changed for that
+    day, for example for a promotion.
+  - The sheet shows each line's revenue and the day's total.
+  - An "other revenue" amount with a note covers takings that aren't by dish.
+- **FR-S2** **Saving a day** records its sales and, in the same step, the stock used according to the recipes.
+- **FR-S3** **Editing a saved day** is allowed until a stock count closes that date. For each changed line, its old
+  stock movements are reversed exactly and new ones are written using the **current** recipe.
+- **FR-S4** A calendar shows which days have sales entered, so gaps are easy to spot.
+
+## 8. Finance
+
+- **FR-F1** **Payables.** Each posted receipt is an amount owed in its own currency, and is due on the invoice date
+  plus the supplier's payment terms. Supplier balances are kept per currency. The home screen lists what is overdue
+  or due within 7 days.
+- **FR-F2** **Payments to suppliers** record:
+  - supplier and date
+  - currency, amount and rate
+  - method (cash, bank transfer, card, cheque or other)
+  - reference and note.
+  A payment is allocated to open receipts in the same currency, oldest first by default, or chosen by hand. Any
+  unallocated remainder is a credit with that supplier, used against later receipts.
+- **FR-F3** *(Should)* **Exchange difference.** A foreign-currency receipt and its payment can have different home
+  values. That difference is reported as an exchange gain or loss.
+- **FR-F4** **Other expenses** record date, category (rent, utilities, wages, maintenance, marketing, other, and you
+  can edit the list), description, amount, currency, rate, method, and an optional supplier.
+- **FR-F5** **Supplier statement**: for a date range, it lists one supplier's receipts, returns and payments, with a
+  running balance for each currency. It can be printed, saved as PDF or exported to CSV.
+- **FR-F6** Payments and expenses are **voided with a reason**, never deleted. Voided entries stay visible and are
+  left out of totals.
+
+## 9. Statistics and reports
+
+Every report takes a period: today, this week, this month, last month, this year or custom dates. Trends can be
+grouped by day, week or month. Every report exports to CSV and, *(Should)*, prints or saves as PDF.
+
+**Home screen (dashboard):**
+- revenue for today, this week and this month, each against the previous period
+- food cost % this month
+- low-stock list
+- payables overdue or due soon
+- recent price rises
+- days with no sales entered
+- draft counts and open purchase orders.
+
+**Performance:**
+- **RP-1 Sales summary.** Revenue over time with a chart, portions sold, average per day, and comparison with the
+  previous period.
+- **RP-2 Dish performance.** For each dish: portions sold, revenue and share of revenue, cost per portion, total
+  cost, gross profit and food cost %. *(Should)* A **menu engineering** class places each dish by popularity and
+  margin:
+  - Star: popular, high margin
+  - Plowhorse: popular, low margin
+  - Puzzle: unpopular, high margin
+  - Dog: unpopular, low margin
+- **RP-3 Category performance**: the same figures for each menu category.
+- **RP-4 Profit summary.** Revenue, minus food cost, minus waste, minus other expenses, gives the operating result.
+  Food cost is shown in two ways:
+  - **theoretical**: worked out from recipes
+  - **actual**: opening stock + purchases − closing stock, shown when the period starts and ends with a posted count.
+
+**Materials:**
+- **RM-1 Stock on hand and value** by category or location, and the low-stock list.
+- **RM-2 Usage** of each ingredient: by sales, waste, staff meals, kitchen use and count adjustments, in quantity and
+  value.
+- **RM-3 Theoretical vs actual usage** between two posted counts:
+  - actual usage = opening + received − closing
+  - theoretical usage = what recipes say the sales used.
+  The variance is shown in quantity, value and %. A large variance points to over-portioning, waste that wasn't
+  recorded, or theft.
+- **RM-4 Waste** by reason and by ingredient.
+- **RM-5 Purchase prices.** The price history for each ingredient and supplier, with a chart, and a list of price
+  changes.
+- **RM-6 Movement history.**
+
+**Suppliers:**
+- **RS-1 Supplier ranking** for the period. For each supplier it shows:
+  - purchases in the home currency, net of returns, and the share of total spend
+  - number of deliveries and number of distinct items
+  - average delivery value
+  - returns as a %
+  - number of price rises
+  - *(Should)* on-time delivery %, judged against the purchase order's expected date
+  - your quality rating
+  - amount owed.
+- **RS-2 Supplier tiers.** You define tiers by share of spend over the last 12 months, for example Gold at 30% or
+  more, Silver at 15% or more and Bronze at 5% or more. Each supplier's tier is shown in the supplier list and in
+  the ranking. These are the suppliers you buy most from, and so the ones to consider for a premium or credit.
+- **RS-3 Spend trend**: monthly spend for each supplier, and spend by supplier and ingredient category.
+- **RS-4 Supplier statement** (FR-F5).
+- **RS-5 Price comparison** (FR-P2).
+
+## 10. Settings, backup and data
+
+- **Settings:**
+  - restaurant name and address, which appear on purchase orders
+  - currencies and rates
+  - idle lock minutes
+  - target food cost %
+  - price alert threshold
+  - supplier tiers
+  - the editable lists: ingredient categories, locations, expense categories, waste reasons.
+- **Backup.** A dated backup is made automatically on the first start each day, and the last 30 are kept. The
+  manager can also back up to any folder, such as a USB stick.
+- **Restore** needs the password. The chosen file is checked thoroughly first: its schema, integrity, foreign keys
+  and ledger totals. If any check fails, nothing changes. A backup can be restored on another licensed PC, because
+  the data isn't tied to the licence.
+- **Nothing that has been used is deleted.** Records are deactivated, voided or reversed. Only drafts can be deleted.
+
+## 11. Not in the first version
+
+- taking orders at a till, tables, a kitchen display, online ordering
+- staff accounts, roles, payroll and scheduling
+- more than one restaurant or PC, network or cloud sync
+- importing sales from a POS or CSV file
+- scanning invoices, barcodes
+- allergens and nutrition
+- automatic exchange rates
+- tax returns
+- encrypting the database
+- an installer (the first version ships as a zip folder).
+
+Any of these can be added later.
+
+## 12. Non-functional requirements
+
+- **NFR-1** Windows 10 or 11, 64-bit. The app contains no network code at all.
+- **NFR-2** Only one copy runs at a time. A second start is refused with a clear message.
+- **NFR-3** **Exact numbers, never floating point.**
+  - Money is whole minor units, such as cents.
+  - Quantities are whole thousandths of a base unit.
+  - Rates are whole units of 10⁻¹⁰.
+  Every conversion rounds half up, in one shared function. Negative halves round away from zero (−2.5 becomes −3),
+  so reversing an entry gives exactly the negative of its conversion.
+- **NFR-4** **Integrity in the database itself.** That means foreign keys, checks and triggers: the stock ledger
+  can't be edited, and the on-hand figure always equals the ledger. Every multi-step change is one transaction.
+- **NFR-5** **Passwords** are hashed with Argon2id, using a random salt. Random numbers come from Windows'
+  `BCryptGenRandom`.
+- **NFR-6** **Plain text.** Text you type is always shown as plain text. Qt's labels otherwise guess, and would treat
+  text that looks like HTML as formatting.
+- **NFR-7** **Screens** work at 1366 x 768 and above, can be used fully from the keyboard, and remember their size.
+- **NFR-8** Reports over 3 years of data open within 2 seconds.
+- **NFR-9** **Tests.** Business rules, money arithmetic, the licence and the database rules are tested without the
+  interface. Every screen is opened in an automated test.
+- **NFR-10** The interface is in English only. Its text still goes through Qt's translation system, so a translation
+  could be added later without changing code, but none is made for the first version.
+
+## 13. Architecture
+
+### Build and libraries
+
+| | |
+|---|---|
+| Qt | 5.12.12, the last long-term-support release below 5.14, with MinGW 7.3 64-bit. Built with `qmake`. |
+| C++ | C++11. The code avoids Qt APIs newer than 5.6 where that costs nothing. Qt no longer offers 5.6 for download, so a 5.6 build isn't tested. |
+| Qt modules | Core, Gui, Widgets, Sql (SQLite), PrintSupport, Test. All are LGPLv3 and dynamically linked, so the app can be sold. **Qt Charts is not used**, because it is GPL-only. Charts are drawn with `QPainter`. |
+| Crypto | [Monocypher](https://monocypher.org) 4, a small C library under CC0 or BSD-2-Clause, copied into the repository. It provides Ed25519 keys, Argon2id passwords and the key generator's encrypted private key file. No OpenSSL. |
+
+### Layers
+
+```
+  Screens and dialogs (Qt Widgets)   src/app        what the manager sees; no SQL, no business rules
+        |
+        v
+  Services (plain C++)               src/core       every rule, check, conversion and audit entry;
+        |                                           one transaction per change
+        v
+  Database access                    src/core/db    connection, migrations, transactions
+        |
+        v
+  SQLite file                        restaurant.db  constraints and triggers as the last defence
+
+  Licence and crypto                 src/core/licence   machine code, key checking, password hashing
+  Key generator                      keygen/            vendor-only program; shares the licence code
+```
+
+`src/core` is a static library with no Widgets dependency, so tests and the key generator use it without any
+screens. `src/app` is a second static library holding the screens, so the screen tests can open every one of them;
+`src/main` only holds `main()` for `RestaurantManager.exe`.
+
+### Repository layout
+
+```
+restaurant_manager/
+  restaurant_manager.pro      top-level qmake project: core, app, main, keygen, tests
+  3rdparty/monocypher/
+  src/core/                   money, units, database, services, licence
+  src/app/                    screens and dialogs
+  src/main/                   RestaurantManager.exe
+  keygen/                     RMKeygen.exe (never shipped to restaurants)
+  tests/
+  docs/
+```
+
+### Data model
+
+```
+  currencies --< exchange_rates
+
+  suppliers --< supplier_items >-- ingredients --< stock_movements
+      |                                |               (insert-only; each row says which receipt,
+      +--< purchase_orders --< lines   |                return, sales day, count or waste caused it)
+      +--< receipts --< receipt_lines  +--< recipe_lines >-- dishes >-- menu_categories
+      +--< supplier_returns            |        |
+      +--< payments --< allocations    |        +-- prep_recipes (lines point to ingredients
+      +--< expenses                    |                          or other prep recipes)
+                                       +--< stock_count_lines >-- stock_counts
+  sales_days --< sales_lines >-- dishes
+
+  manager (one row)   audit_log   settings   supplier_tiers   lists (categories, locations, reasons)
+```
+
+- **Money rows carry their own currency, rate and home amount.** That is why changing a rate never changes the past.
+- **The ledger is the truth.** `stock_movements` is insert-only, enforced by triggers. Each ingredient's on-hand
+  quantity and stock value are kept equal to its movements by another trigger.
+- **Snapshots.** A sales line stores the dish name and the price charged. Its stock movements store exactly what was
+  taken. Later menu or recipe changes don't alter the past.
+- **Dates.** Business dates are stored as local calendar dates (`YYYY-MM-DD`), and the time each row was created as
+  UTC.
+
+### Key flows
+
+- **Start.** Take the single-copy lock, then open the database and apply any new migrations. Next comes the licence
+  check (otherwise the activation screen), then first run setup (only when there is no account yet), then sign in,
+  and finally the main window.
+- **Posting a receipt.** In one transaction:
+  1. Read the supplier, catalogue items and rate.
+  2. Convert each line to the home currency.
+  3. Write the receipt, its lines and one stock movement per line, then check for price changes.
+  4. Update the catalogue prices and the purchase order.
+  5. Write the audit entry.
+  Any failure undoes all of it, and the form stays filled in.
+- **Saving a sales day.** In one transaction:
+  1. Expand each dish's recipe, and any prep recipes, into raw ingredients.
+  2. Write the sales lines and the consumption movements.
+  3. For lines that changed, first write exact reversals of their previous movements.
+- **Licence check.** Compute the machine code, read the saved key and verify the signature with the built-in public
+  key. Nothing is sent anywhere.
+
+### Main window
+
+A left-hand navigation, as in Toast's back office:
+
+- Home
+- Daily sales
+- Ingredients & stock
+- Recipes & menu
+- Suppliers
+- Purchasing
+- Finance
+- Reports
+- Settings
+
+Most screens are a filterable table with a detail form. Lock is in the corner, with Ctrl+L as its shortcut.
+
+### Files on disk
+
+The data folder is `%APPDATA%\RestaurantManager`, unless the `RESTAURANT_DATA_DIR` environment variable points
+elsewhere. It holds:
+
+- `restaurant.db`
+- `licence.key`
+- `backups\`
+- `restaurant.log`
+- the single-copy lock file.
+
+The release is a zip of the folder `windeployqt` produces, plus the Qt licence notice. `RMKeygen.exe`, its private
+key file and its log stay with the vendor.
+
+## 14. Build order
+
+Each step ends with its tests passing and a commit.
+
+1. **Foundation.** Project skeleton, money, units and rates, database and migrations, Monocypher, licence and key
+   generator, first run, sign in, idle lock and audit log.
+2. **Stock.** Currencies and rates, ingredients, the stock ledger, waste and other outgoing stock, stock counts.
+3. **Suppliers.** Suppliers, catalogue, receipts, returns and purchase orders.
+4. **Recipes and sales.** Menu, recipes, prep recipes, costing and the daily sales sheet.
+5. **Finance.** Payables, payments, expenses and supplier statements.
+6. **Reports.** Reports, dashboard, charts, CSV and PDF.
+7. **Finishing.** Backup and restore, audit view, packaging, README and demo data.
