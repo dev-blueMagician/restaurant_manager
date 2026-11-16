@@ -1,16 +1,48 @@
 #ifndef RM_UIHELPERS_H
 #define RM_UIHELPERS_H
 
+#include <QDate>
 #include <QFont>
 #include <QString>
+#include <QVariant>
 
+#include <functional>
+
+class QComboBox;
+class QDateEdit;
 class QDialog;
 class QLabel;
 class QLineEdit;
+class QStandardItem;
+class QTableView;
 class QWidget;
 
 namespace rm {
+
+struct Currency;
+
 namespace ui {
+
+// For tests, which run where message boxes can't be shown. While a handler is set, confirm() returns what it
+// returns, and showError() and showInfo() pass it their text instead of opening a box. Pass nullptr to remove it.
+void setMessageHandlerForTests(std::function<bool(const QString &)> handler);
+
+// A read-only table set up the same way everywhere: whole rows selected, one at a time.
+QTableView *tableView(QWidget *parent = nullptr);
+// A read-only cell. Numbers are right-aligned. The id, if any, is kept in Qt::UserRole.
+QStandardItem *cell(const QString &text, bool number = false, const QVariant &id = QVariant());
+// The id in Qt::UserRole of the first column of the selected row, or 0.
+qint64 selectedId(QTableView *table);
+// Selects the row whose first column has this id. Returns false if there is none.
+bool selectId(QTableView *table, qint64 id);
+
+// A date box with a calendar, showing dates as 2026-11-15.
+QDateEdit *dateEdit(const QDate &date, QWidget *parent = nullptr);
+// Selects the item with this data, or the first item if there is none.
+void selectData(QComboBox *combo, const QVariant &data);
+
+// "NT$ 3,900"
+QString money(const Currency &currency, qint64 minor);
 
 // A label that always shows its text as plain text (NFR-6). QLabel otherwise guesses, and would treat text
 // that looks like HTML as formatting.

@@ -14,8 +14,8 @@ const qint32 kApplicationId = 0x524D4442;
 int latestSchemaVersion();
 
 // Brings the schema up to date, one migration per transaction. Throws Error if the file belongs to another
-// program or was written by a newer version of this one.
-void migrate(Database &db);
+// program or was written by a newer version of this one. Tests pass a target version to build an older schema.
+void migrate(Database &db, int targetVersion = -1);
 
 // The schema version stored in the file (PRAGMA user_version).
 int schemaVersion(const Database &db);

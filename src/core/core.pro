@@ -23,6 +23,10 @@ HEADERS += \
     audit.h \
     settings.h \
     currencies.h \
+    lists.h \
+    ingredients.h \
+    stock.h \
+    stockcount.h \
     account.h \
     services.h \
     licence/crypto.h \
@@ -44,6 +48,10 @@ SOURCES += \
     audit.cpp \
     settings.cpp \
     currencies.cpp \
+    lists.cpp \
+    ingredients.cpp \
+    stock.cpp \
+    stockcount.cpp \
     account.cpp \
     services.cpp \
     licence/crypto.cpp \

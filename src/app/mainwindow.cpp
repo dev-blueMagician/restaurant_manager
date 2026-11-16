@@ -1,11 +1,17 @@
 #include "mainwindow.h"
 
+#include "currenciestab.h"
 #include "error.h"
 #include "homepage.h"
+#include "liststab.h"
 #include "placeholderpage.h"
 #include "services.h"
 #include "settingspage.h"
+#include "stockpage.h"
 #include "uihelpers.h"
+
+#include <QMetaObject>
+#include <QTabWidget>
 
 #include <QCloseEvent>
 #include <QHBoxLayout>
@@ -81,9 +87,19 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         QWidget *page = nullptr;
         if (i == PageHome) {
             page = new HomePage(services);
+        } else if (i == PageStock) {
+            page = new StockPage(services);
         } else if (i == PageSettings) {
             settingsPage = new SettingsPage(services);
-            page = settingsPage;
+            QTabWidget *settingsTabs = new QTabWidget;
+            settingsTabs->setObjectName(QStringLiteral("settingsTabs"));
+            settingsTabs->addTab(settingsPage, tr("&General"));
+            settingsTabs->addTab(new CurrenciesTab(services), tr("C&urrencies"));
+            settingsTabs->addTab(new ListsTab(services), tr("Li&sts"));
+            connect(settingsTabs, &QTabWidget::currentChanged, settingsTabs, [settingsTabs](int) {
+                QMetaObject::invokeMethod(settingsTabs->currentWidget(), "refresh");
+            });
+            page = settingsTabs;
         } else {
             page = new PlaceholderPage(names[i], buildSteps[i]);
         }

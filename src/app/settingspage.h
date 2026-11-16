@@ -21,6 +21,9 @@ class SettingsPage : public QWidget
 public:
     explicit SettingsPage(Services &services, QWidget *parent = nullptr);
 
+public slots:
+    void refresh() { load(); }
+
 signals:
     void idleMinutesChanged(int minutes);
     // The restaurant name or the username changed.

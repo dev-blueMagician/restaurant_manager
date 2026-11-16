@@ -26,6 +26,13 @@ QString toIsoUtc(const QDateTime &time);
 // Parses toIsoUtc() text. Returns an invalid QDateTime if the text isn't valid.
 QDateTime fromIsoUtc(const QString &text);
 
+// Business dates are stored as local calendar dates, "2026-11-15" (section 13).
+QString toDateText(const QDate &date);
+QDate fromDateText(const QString &text);
+
+// Today's business date on this PC.
+QDate localToday(const Clock &clock);
+
 } // namespace rm
 
 #endif

@@ -5,7 +5,11 @@
 #include "audit.h"
 #include "currencies.h"
 #include "db/database.h"
+#include "ingredients.h"
+#include "lists.h"
 #include "settings.h"
+#include "stock.h"
+#include "stockcount.h"
 
 #include <QString>
 
@@ -31,6 +35,10 @@ public:
     Settings &settings() { return m_settings; }
     CurrencyService &currencies() { return m_currencies; }
     AccountService &account() { return m_account; }
+    ListService &lists() { return m_lists; }
+    IngredientService &ingredients() { return m_ingredients; }
+    StockService &stock() { return m_stock; }
+    StockCountService &counts() { return m_counts; }
 
 private:
     static QString prepareDatabasePath(const QString &dataDir);
@@ -42,6 +50,10 @@ private:
     Settings m_settings;
     CurrencyService m_currencies;
     AccountService m_account;
+    ListService m_lists;
+    IngredientService m_ingredients;
+    StockService m_stock;
+    StockCountService m_counts;
 
     Q_DISABLE_COPY(Services)
 };

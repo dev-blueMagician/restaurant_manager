@@ -104,10 +104,13 @@ less essential ones, and are built last within each step if time is short. Secti
 ## 4. Currencies and money
 
 - **FR-C1** The **home currency** is chosen at first run from a list of common currencies, or entered by hand as
-  code, symbol and decimal places from 0 to 3. It can't be changed once any money has been recorded.
+  code, symbol and decimal places from 0 to 3. Its code and decimal places can be corrected until any money or
+  exchange rate has been recorded, and are fixed after that. Its name and symbol can always be changed.
 - **FR-C2** The manager adds **other currencies** (code, name, symbol, decimal places) and can deactivate them.
 - **FR-C3** **Exchange rates** are entered by hand, by date: "1 USD = 32.45 TWD on 2026-11-15". Rates have up to
-  10 decimal places. The rate list keeps its history, and the app never fetches rates from the internet.
+  10 decimal places. The rate list keeps its history, and the app never fetches rates from the internet. There is
+  one rate per currency per day: saving another for the same day replaces it. A rate entered by mistake can be
+  deleted, because every entry keeps its own copy of the rate it used.
 - **FR-C4** **Every money entry is in one currency** (a purchase, payment, return or expense), by default the
   supplier's. Its form shows the amount and the home equivalent, updated as you type. The rate is filled in from the latest rate on or before the entry's date, and can be overridden for that
   entry, for example with the rate your bank actually charged. The entry stores its amount, currency, rate and home
@@ -133,7 +136,11 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   An ingredient that has ever been used is deactivated, never deleted.
 - **FR-I2** **Every stock change is a movement** in a ledger that can't be edited or deleted. On hand is the sum of
   the movements. Stock is valued at **weighted average cost** in the home currency: receipts add value at their
-  cost, and stock going out removes value at the current average cost.
+  cost, and stock going out removes value at the current average cost. Taking out everything on hand removes
+  exactly the value left, so rounding never leaves stray value behind. Stock that goes below zero is valued at the
+  last average cost.
+  - A wrong opening stock, waste, staff meal or kitchen use entry is reversed by an exact opposite entry; both
+    stay in the ledger. Opening stock that has already been partly used is corrected with a stock count instead.
 - **FR-I3** **Incoming stock:**
   - purchase receipts (section 6)
   - opening stock (quantity and unit cost, used when setting up)
@@ -150,11 +157,14 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   - You enter counted quantities. The app shows expected, counted and the difference, in quantity and in value.
   - A count can be saved as a draft. Posting it writes the differences as adjustments, and a zero difference
     writes nothing.
-  - **Posting a count closes stock up to that day**: no stock movement can then be dated on or before it.
+  - **Posting a count closes stock up to that day**: no stock movement can then be dated on or before it. Other
+    counts for the same day, such as a second location, can still be posted; a count for an earlier day can't.
+  - Ingredients left uncounted on a count are left as they are.
   - The count screen warns if sales for that day haven't been entered yet.
 - **FR-I6** **Low stock.** Ingredients at or below their reorder level are listed, with a suggested quantity to
-  order, and counted on the home screen. *(Should)* A purchase order to the preferred supplier can be created
-  straight from that list.
+  order, and counted on the home screen. The suggestion is the reorder quantity, or enough to bring the stock to
+  twice the reorder level if none is set. An ingredient with no reorder level is never low. *(Should)* A purchase
+  order to the preferred supplier can be created straight from that list.
 - **FR-I7** **Sales consumption may take stock below zero.** That is flagged, never blocked. Waste, staff meals,
   kitchen use and returns can't take more than is on hand.
 - **FR-I8** **Movement history** for each ingredient or for all of them, filtered by date and type, and exportable

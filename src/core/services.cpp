@@ -14,8 +14,12 @@ Services::Services(const QString &dataDir, const Clock &clock)
     , m_db(prepareDatabasePath(dataDir))
     , m_audit(m_db, clock)
     , m_settings(m_db, m_audit)
-    , m_currencies(m_db)
+    , m_currencies(m_db, m_audit, clock)
     , m_account(m_db, m_audit, m_settings, clock)
+    , m_lists(m_db, m_audit, clock)
+    , m_ingredients(m_db, m_audit, m_lists, clock)
+    , m_stock(m_db, m_audit, m_currencies, m_ingredients, m_lists, clock)
+    , m_counts(m_db, m_audit, m_ingredients, m_lists, m_stock, clock)
 {
     migrate(m_db);
 }

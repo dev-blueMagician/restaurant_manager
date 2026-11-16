@@ -24,6 +24,13 @@ HEADERS += \
     homepage.h \
     placeholderpage.h \
     settingspage.h \
+    currenciestab.h \
+    liststab.h \
+    stockpage.h \
+    ingredientstab.h \
+    stockentrytab.h \
+    countstab.h \
+    movementstab.h \
     startup.h
 
 SOURCES += \
@@ -39,4 +46,11 @@ SOURCES += \
     homepage.cpp \
     placeholderpage.cpp \
     settingspage.cpp \
+    currenciestab.cpp \
+    liststab.cpp \
+    stockpage.cpp \
+    ingredientstab.cpp \
+    stockentrytab.cpp \
+    countstab.cpp \
+    movementstab.cpp \
     startup.cpp

@@ -3,9 +3,18 @@
 #include "accountdialogs.h"
 #include "activationdialog.h"
 #include "audit.h"
+#include "clock.h"
+#include "countstab.h"
 #include "currencies.h"
+#include "currenciestab.h"
 #include "firstrundialog.h"
+#include "ingredientstab.h"
 #include "keygenwindow.h"
+#include "liststab.h"
+#include "movementstab.h"
+#include "stockentrytab.h"
+#include "stockpage.h"
+#include "uihelpers.h"
 #include "licence/crypto.h"
 #include "licence/issuelog.h"
 #include "licence/licence.h"
@@ -23,8 +32,13 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDateEdit>
 #include <QDialog>
+#include <QFile>
 #include <QLabel>
+#include <QStandardItemModel>
+#include <QTabWidget>
+#include <QTableView>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
@@ -67,6 +81,43 @@ QString lastAuditAction(Services &services)
     return entries.isEmpty() ? QString() : entries.first().action;
 }
 
+int rowCount(QTableView *table)
+{
+    return table && table->model() ? table->model()->rowCount() : -1;
+}
+
+QString cellText(QTableView *table, int row, int column)
+{
+    return table->model()->index(row, column).data().toString();
+}
+
+bool selectRowWithText(QTableView *table, int column, const QString &text)
+{
+    for (int row = 0; row < rowCount(table); ++row) {
+        if (cellText(table, row, column) == text) {
+            table->selectRow(row);
+            return true;
+        }
+    }
+    return false;
+}
+
+void chooseData(QComboBox *combo, const QVariant &data)
+{
+    const int index = combo->findData(data);
+    QVERIFY2(index >= 0, "no such item");
+    combo->setCurrentIndex(index);
+}
+
+void chooseText(QComboBox *combo, const QString &text)
+{
+    const int index = combo->findText(text);
+    QVERIFY2(index >= 0, qPrintable(text));
+    combo->setCurrentIndex(index);
+}
+
+const qint64 kKg = 1000000;
+
 } // namespace
 
 class TestScreens : public QObject
@@ -95,12 +146,26 @@ private slots:
     void idleLockCoversDialogs();
     void keygenWindow();
 
+    // Step 2
+    void currencyDialog();
+    void currenciesTab();
+    void listsTab();
+    void ingredientDialog();
+    void ingredientsTab();
+    void stockEntryTab();
+    void countScreens();
+    void movementsTab();
+    void stockPage();
+
 private:
     void createAccount();
+    qint64 makeIngredient(const QString &name);
 
     QScopedPointer<QTemporaryDir> m_dir;
     FakeClock m_clock;
     QScopedPointer<Services> m_services;
+    QStringList m_messages; // what confirm(), showError() and showInfo() were asked
+    bool m_answer = true;   // what confirm() answers
 };
 
 void TestScreens::initTestCase()
@@ -114,12 +179,27 @@ void TestScreens::init()
     QVERIFY(m_dir->isValid());
     m_clock = FakeClock();
     m_services.reset(new Services(m_dir->path(), m_clock));
+    m_messages.clear();
+    m_answer = true;
+    ui::setMessageHandlerForTests([this](const QString &text) {
+        m_messages << text;
+        return m_answer;
+    });
 }
 
 void TestScreens::cleanup()
 {
+    ui::setMessageHandlerForTests(nullptr);
     m_services.reset();
     m_dir.reset();
+}
+
+qint64 TestScreens::makeIngredient(const QString &name)
+{
+    Ingredient i;
+    i.name = name;
+    i.displayUnit = QStringLiteral("kg");
+    return m_services->ingredients().create(i);
 }
 
 void TestScreens::createAccount()
@@ -546,6 +626,349 @@ void TestScreens::keygenWindow()
     QFile log(window.logPath());
     QVERIFY(log.open(QIODevice::ReadOnly));
     QCOMPARE(log.readAll().count('\n'), 3);
+}
+
+// --- Step 2 ---
+
+void TestScreens::currencyDialog()
+{
+    createAccount();
+    CurrencyDialog add(*m_services, QString());
+    add.show();
+    find<QLineEdit>(&add, "code")->setText(QStringLiteral("usd"));
+    find<QLineEdit>(&add, "name")->setText(QStringLiteral("US dollar"));
+    find<QLineEdit>(&add, "symbol")->setText(QStringLiteral("$"));
+    find<QSpinBox>(&add, "decimals")->setValue(2);
+    find<QPushButton>(&add, "save")->click();
+    QCOMPARE(add.result(), int(QDialog::Accepted));
+    QCOMPARE(m_services->currencies().find(QStringLiteral("USD")).name, QStringLiteral("US dollar"));
+
+    // Adding the same code again is refused in the dialog.
+    CurrencyDialog again(*m_services, QString());
+    again.show();
+    find<QLineEdit>(&again, "code")->setText(QStringLiteral("USD"));
+    find<QLineEdit>(&again, "name")->setText(QStringLiteral("x"));
+    find<QLineEdit>(&again, "symbol")->setText(QStringLiteral("x"));
+    find<QPushButton>(&again, "save")->click();
+    QVERIFY(again.isVisible());
+    QVERIFY(isShown(find<QLabel>(&again, "message")));
+
+    // A foreign currency's code can't be edited; its name can.
+    CurrencyDialog edit(*m_services, QStringLiteral("USD"));
+    edit.show();
+    QVERIFY(find<QLineEdit>(&edit, "code")->isReadOnly());
+    find<QLineEdit>(&edit, "name")->setText(QStringLiteral("United States dollar"));
+    find<QPushButton>(&edit, "save")->click();
+    QCOMPARE(edit.result(), int(QDialog::Accepted));
+    QCOMPARE(m_services->currencies().find(QStringLiteral("USD")).name, QStringLiteral("United States dollar"));
+}
+
+void TestScreens::currenciesTab()
+{
+    createAccount();
+    m_services->currencies().add(Currency(QStringLiteral("USD"), QStringLiteral("US dollar"), QStringLiteral("$"), 2));
+    CurrenciesTab tab(*m_services);
+    tab.show();
+    QTableView *currencies = find<QTableView>(&tab, "currenciesTable");
+    QCOMPARE(rowCount(currencies), 2);
+    QCOMPARE(cellText(currencies, 0, 4), QStringLiteral("Home currency"));
+
+    // The home currency has no rates.
+    currencies->selectRow(0);
+    QVERIFY(!find<QPushButton>(&tab, "saveRate")->isEnabled());
+    QVERIFY(!find<QPushButton>(&tab, "toggleCurrency")->isEnabled());
+
+    QVERIFY(selectRowWithText(currencies, 0, QStringLiteral("USD")));
+    find<QDateEdit>(&tab, "rateDate")->setDate(QDate(2026, 11, 10));
+    find<QLineEdit>(&tab, "rate")->setText(QStringLiteral("not a rate"));
+    find<QPushButton>(&tab, "saveRate")->click();
+    QVERIFY(m_services->currencies().rates(QStringLiteral("USD")).isEmpty());
+    find<QLineEdit>(&tab, "rate")->setText(QStringLiteral("32.45"));
+    find<QPushButton>(&tab, "saveRate")->click();
+    QCOMPARE(m_services->currencies().rates(QStringLiteral("USD")).size(), 1);
+    QTableView *rates = find<QTableView>(&tab, "ratesTable");
+    QCOMPARE(rowCount(rates), 1);
+    QCOMPARE(cellText(rates, 0, 1), QStringLiteral("1 USD = 32.45 TWD"));
+    QVERIFY(cellText(currencies, 1, 5).startsWith(QStringLiteral("1 USD = 32.45 TWD on 2026-11-10")));
+
+    // Deleting asks first.
+    rates->selectRow(0);
+    m_answer = false;
+    find<QPushButton>(&tab, "deleteRate")->click();
+    QCOMPARE(m_services->currencies().rates(QStringLiteral("USD")).size(), 1);
+    m_answer = true;
+    find<QPushButton>(&tab, "deleteRate")->click();
+    QVERIFY(m_services->currencies().rates(QStringLiteral("USD")).isEmpty());
+
+    QVERIFY(selectRowWithText(currencies, 0, QStringLiteral("USD")));
+    find<QPushButton>(&tab, "toggleCurrency")->click();
+    QCOMPARE(m_services->currencies().list(false).size(), 1);
+    QCOMPARE(cellText(currencies, 1, 4), QStringLiteral("Inactive"));
+}
+
+void TestScreens::listsTab()
+{
+    createAccount();
+    ListsTab tab(*m_services);
+    tab.show();
+    chooseData(find<QComboBox>(&tab, "listKind"), int(ListKind::Location));
+    QListWidget *items = find<QListWidget>(&tab, "items");
+    QCOMPARE(items->count(), 4);
+
+    QLineEdit *name = find<QLineEdit>(&tab, "name");
+    name->setText(QStringLiteral("Walk-in cooler"));
+    find<QPushButton>(&tab, "add")->click();
+    QCOMPARE(items->count(), 5);
+    QCOMPARE(items->currentItem()->text(), QStringLiteral("Walk-in cooler"));
+
+    name->setText(QStringLiteral("Cold room"));
+    find<QPushButton>(&tab, "rename")->click();
+    QCOMPARE(items->currentItem()->text(), QStringLiteral("Cold room"));
+
+    find<QPushButton>(&tab, "toggle")->click();
+    QCOMPARE(items->currentItem()->text(), QStringLiteral("Cold room (inactive)"));
+    QCOMPARE(m_services->lists().items(ListKind::Location).size(), 4);
+
+    find<QPushButton>(&tab, "delete")->click();
+    QCOMPARE(items->count(), 4);
+    QCOMPARE(m_messages.size(), 1); // asked before deleting
+}
+
+void TestScreens::ingredientDialog()
+{
+    createAccount();
+    IngredientDialog dialog(*m_services, 0);
+    dialog.show();
+    find<QLineEdit>(&dialog, "name")->setText(QStringLiteral("Chicken thigh"));
+    chooseText(find<QComboBox>(&dialog, "category"), QStringLiteral("Meat"));
+    chooseText(find<QComboBox>(&dialog, "location"), QStringLiteral("Fridge"));
+    chooseData(find<QComboBox>(&dialog, "baseUnit"), int(BaseUnit::Gram));
+    chooseData(find<QComboBox>(&dialog, "displayUnit"), QStringLiteral("kg"));
+    QLineEdit *level = find<QLineEdit>(&dialog, "reorderLevel");
+    level->setText(QStringLiteral("2.5"));
+    // Switching the unit rewrites the amount, so it still means 2.5 kg.
+    chooseData(find<QComboBox>(&dialog, "displayUnit"), QStringLiteral("g"));
+    QCOMPARE(level->text(), QStringLiteral("2,500"));
+    chooseData(find<QComboBox>(&dialog, "displayUnit"), QStringLiteral("kg"));
+    QCOMPARE(level->text(), QStringLiteral("2.5"));
+    find<QLineEdit>(&dialog, "reorderQuantity")->setText(QStringLiteral("lots"));
+    find<QPushButton>(&dialog, "save")->click();
+    QVERIFY(dialog.isVisible()); // "lots" isn't a quantity
+    find<QLineEdit>(&dialog, "reorderQuantity")->setText(QStringLiteral("10"));
+    find<QPushButton>(&dialog, "save")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+
+    const Ingredient chicken = m_services->ingredients().get(dialog.ingredientId());
+    QCOMPARE(chicken.categoryName, QStringLiteral("Meat"));
+    QCOMPARE(chicken.locationName, QStringLiteral("Fridge"));
+    QCOMPARE(chicken.reorderLevel, 2500000LL);
+    QCOMPARE(chicken.reorderQuantity, 10 * kKg);
+
+    // Once it has stock history, how it is measured can't change.
+    m_services->stock().addOpeningStock(chicken.id, localToday(m_clock), kKg, 100, QString());
+    IngredientDialog edit(*m_services, chicken.id);
+    QVERIFY(!find<QComboBox>(&edit, "baseUnit")->isEnabled());
+    QCOMPARE(find<QLineEdit>(&edit, "name")->text(), QStringLiteral("Chicken thigh"));
+}
+
+void TestScreens::ingredientsTab()
+{
+    createAccount();
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    makeIngredient(QStringLiteral("Rice noodles"));
+    makeIngredient(QStringLiteral("Salt"));
+    m_services->stock().addOpeningStock(rice, localToday(m_clock), 10 * kKg, 500, QString());
+
+    IngredientsTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "ingredientsTable");
+    QCOMPARE(rowCount(table), 3);
+    QCOMPARE(cellText(table, 0, 3), QStringLiteral("10 kg"));
+    QCOMPARE(cellText(table, 0, 4), QStringLiteral("NT$ 500"));
+    QCOMPARE(cellText(table, 0, 5), QStringLiteral("NT$ 50 per kg"));
+
+    find<QLineEdit>(&tab, "search")->setText(QStringLiteral("rice"));
+    QCOMPARE(rowCount(table), 2);
+    find<QLineEdit>(&tab, "search")->clear();
+
+    // An ingredient with history can be deactivated but not deleted.
+    table->selectRow(0);
+    QVERIFY(!find<QPushButton>(&tab, "deleteIngredient")->isEnabled());
+    find<QPushButton>(&tab, "toggleIngredient")->click();
+    QVERIFY(!m_services->ingredients().get(rice).active);
+    QCOMPARE(rowCount(table), 2);
+    find<QCheckBox>(&tab, "showInactive")->setChecked(true);
+    QCOMPARE(rowCount(table), 3);
+
+    // One without history can be deleted, after a question.
+    QVERIFY(selectRowWithText(table, 0, QStringLiteral("Salt")));
+    QVERIFY(find<QPushButton>(&tab, "deleteIngredient")->isEnabled());
+    find<QPushButton>(&tab, "deleteIngredient")->click();
+    QCOMPARE(rowCount(table), 2);
+    QCOMPARE(m_messages.size(), 1);
+}
+
+void TestScreens::stockEntryTab()
+{
+    createAccount();
+    const qint64 pork = makeIngredient(QStringLiteral("Pork"));
+    StockEntryTab tab(*m_services);
+    tab.show();
+    QComboBox *kind = find<QComboBox>(&tab, "kind");
+    QLineEdit *quantity = find<QLineEdit>(&tab, "quantity");
+    QPushButton *record = find<QPushButton>(&tab, "record");
+    chooseData(find<QComboBox>(&tab, "ingredient"), pork);
+
+    // Opening stock: 10 kg at NT$ 120 per kg.
+    chooseData(kind, int(MovementKind::Opening));
+    QVERIFY(isShown(find<QLineEdit>(&tab, "unitCost")));
+    QVERIFY(!isShown(find<QComboBox>(&tab, "reason")));
+    quantity->setText(QStringLiteral("10"));
+    find<QLineEdit>(&tab, "unitCost")->setText(QStringLiteral("120"));
+    record->click();
+    Ingredient p = m_services->ingredients().get(pork);
+    QCOMPARE(p.onHand, 10 * kKg);
+    QCOMPARE(p.stockValue, qint64(1200));
+    QVERIFY(quantity->text().isEmpty());
+
+    // Waste of 1,500 g typed in grams although the ingredient is shown in kg.
+    chooseData(kind, int(MovementKind::Waste));
+    QVERIFY(isShown(find<QComboBox>(&tab, "reason")));
+    chooseText(find<QComboBox>(&tab, "reason"), QStringLiteral("Expired"));
+    quantity->setText(QStringLiteral("1500 g"));
+    record->click();
+    p = m_services->ingredients().get(pork);
+    QCOMPARE(p.onHand, 8500000LL);
+    QCOMPARE(p.stockValue, qint64(1020));
+
+    // More than is on hand is refused with a message.
+    quantity->setText(QStringLiteral("20"));
+    record->click();
+    QCOMPARE(m_services->ingredients().get(pork).onHand, 8500000LL);
+    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("8.5 kg")));
+
+    // The recent list shows both; the waste can be reversed.
+    QTableView *recent = find<QTableView>(&tab, "recentTable");
+    QCOMPARE(rowCount(recent), 2);
+    QCOMPARE(cellText(recent, 0, 1), QStringLiteral("Waste"));
+    recent->selectRow(0);
+    QVERIFY(find<QPushButton>(&tab, "reverse")->isEnabled());
+    find<QPushButton>(&tab, "reverse")->click();
+    QCOMPARE(m_services->ingredients().get(pork).onHand, 10 * kKg);
+    QCOMPARE(rowCount(recent), 3);
+    QCOMPARE(cellText(recent, 0, 7), QStringLiteral("Reversal"));
+    QCOMPARE(cellText(recent, 1, 7), QStringLiteral("Reversed"));
+}
+
+void TestScreens::countScreens()
+{
+    createAccount();
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    const qint64 salt = makeIngredient(QStringLiteral("Salt"));
+    const QDate today = localToday(m_clock);
+    m_services->stock().addOpeningStock(rice, today.addDays(-2), 10 * kKg, 500, QString());
+
+    NewCountDialog start(*m_services);
+    start.show();
+    find<QDateEdit>(&start, "date")->setDate(today.addDays(-1));
+    chooseData(find<QComboBox>(&start, "scope"), int(CountScope::All));
+    QVERIFY(!find<QComboBox>(&start, "scopeItem")->isEnabled());
+    find<QPushButton>(&start, "create")->click();
+    QCOMPARE(start.result(), int(QDialog::Accepted));
+    const qint64 countId = start.countId();
+    QVERIFY(countId != 0);
+
+    CountDialog sheet(*m_services, countId);
+    sheet.show();
+    QTableView *lines = find<QTableView>(&sheet, "linesTable");
+    QCOMPARE(rowCount(lines), 2);
+    QCOMPARE(cellText(lines, 0, 2), QStringLiteral("10")); // Rice expected, in kg
+    QVERIFY(sheet.enterCounted(rice, QStringLiteral("9.5")));
+    QCOMPARE(cellText(lines, 0, 4), QStringLiteral("-0.5 kg"));
+    QCOMPARE(cellText(lines, 0, 5), QStringLiteral("NT$ -25"));
+    QVERIFY(sheet.enterCounted(salt, QStringLiteral("abc")));
+    QVERIFY(cellText(lines, 1, 3).isEmpty()); // not a quantity: put back
+    QVERIFY(find<QLabel>(&sheet, "summary")->text().startsWith(QStringLiteral("1 of 2")));
+
+    find<QPushButton>(&sheet, "post")->click();
+    QVERIFY(m_messages.last().contains(QStringLiteral("1 of 2 ingredients are counted")));
+    QVERIFY(m_services->counts().get(countId).posted);
+    QCOMPARE(m_services->ingredients().get(rice).onHand, 9500000LL);
+    QVERIFY(!find<QPushButton>(&sheet, "post")->isEnabled());
+
+    CountsTab tab(*m_services);
+    tab.show();
+    QTableView *counts = find<QTableView>(&tab, "countsTable");
+    QCOMPARE(rowCount(counts), 1);
+    QCOMPARE(cellText(counts, 0, 2), QStringLiteral("Posted"));
+    QVERIFY(find<QLabel>(&tab, "closedThrough")->text().contains(toDateText(today.addDays(-1))));
+    counts->selectRow(0);
+    QVERIFY(!find<QPushButton>(&tab, "deleteCount")->isEnabled());
+
+    // A draft can be deleted.
+    const qint64 draft = m_services->counts().create(today, CountScope::All, 0, QString());
+    tab.refresh();
+    QVERIFY(ui::selectId(counts, draft));
+    QVERIFY(find<QPushButton>(&tab, "deleteCount")->isEnabled());
+    find<QPushButton>(&tab, "deleteCount")->click();
+    QCOMPARE(rowCount(counts), 1);
+}
+
+void TestScreens::movementsTab()
+{
+    createAccount();
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    const QDate today = localToday(m_clock);
+    m_services->stock().addOpeningStock(rice, today.addDays(-40), 10 * kKg, 500, QString());
+    m_services->stock().takeOut(rice, today, MovementKind::StaffMeal, kKg, 0, QStringLiteral("lunch"));
+
+    MovementsTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "movementsTable");
+    QCOMPARE(rowCount(table), 1); // the last 30 days by default
+    QCOMPARE(cellText(table, 0, 3), QStringLiteral("-1 kg"));
+    find<QDateEdit>(&tab, "from")->setDate(today.addDays(-60));
+    QCOMPARE(rowCount(table), 2);
+    chooseData(find<QComboBox>(&tab, "kindFilter"), int(MovementKind::Opening));
+    QCOMPARE(rowCount(table), 1);
+
+    const QString path = m_dir->filePath(QStringLiteral("movements.csv"));
+    QString error;
+    QVERIFY(tab.exportTo(path, &error));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray csv = file.readAll();
+    QVERIFY(csv.startsWith("\xEF\xBB\xBF" "date,ingredient,type"));
+    QCOMPARE(csv.count('\n'), 2); // header and the one opening stock line
+}
+
+void TestScreens::stockPage()
+{
+    createAccount();
+    const qint64 oil = makeIngredient(QStringLiteral("Oil"));
+    Ingredient i = m_services->ingredients().get(oil);
+    i.reorderLevel = 5 * kKg;
+    m_services->ingredients().update(i);
+
+    MainWindow window(*m_services);
+    window.show();
+    window.showPage(MainWindow::PageStock);
+    StockPage *page = qobject_cast<StockPage *>(window.page(MainWindow::PageStock));
+    QVERIFY(page);
+    for (int tab = 0; tab < page->tabs()->count(); ++tab) {
+        page->tabs()->setCurrentIndex(tab);
+        QVERIFY(page->tabs()->currentWidget()->isVisible());
+    }
+    page->tabs()->setCurrentIndex(StockPage::LowStockTabIndex);
+    QCOMPARE(rowCount(find<QTableView>(page, "lowStockTable")), 1);
+
+    window.showPage(MainWindow::PageSettings);
+    QTabWidget *settings = find<QTabWidget>(&window, "settingsTabs");
+    QCOMPARE(settings->count(), 3);
+    for (int tab = 0; tab < settings->count(); ++tab) {
+        settings->setCurrentIndex(tab);
+        QVERIFY(settings->currentWidget()->isVisible());
+    }
 }
 
 int main(int argc, char *argv[])

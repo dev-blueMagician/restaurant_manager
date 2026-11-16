@@ -26,6 +26,7 @@ private slots:
 
     void freshDatabase();
     void reopen();
+    void upgradeKeepsData();
     void refusesNewerVersion();
     void refusesForeignDatabase();
     void refusesNonDatabase();
@@ -83,6 +84,30 @@ void TestDatabase::reopen()
     Services again(dir.path(), clock);
     QCOMPARE(schemaVersion(again.database()), latestSchemaVersion());
     QCOMPARE(again.settings().restaurantName(), QStringLiteral("Kept"));
+}
+
+void TestDatabase::upgradeKeepsData()
+{
+    // A file made by step 1 (schema version 1) is upgraded in place when a newer version opens it.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    {
+        Database old(dir.filePath(QStringLiteral("restaurant.db")));
+        migrate(old, 1);
+        QCOMPARE(schemaVersion(old), 1);
+        execSql(old, QStringLiteral("INSERT INTO settings (key, value) VALUES ('restaurant_name', 'Kept')"));
+        execSql(old, QStringLiteral("INSERT INTO currencies (code, name, symbol, decimals, is_home, created_at) "
+                                    "VALUES ('TWD', 'New Taiwan dollar', 'NT$', 0, 1, 'now')"));
+        QVERIFY_EXCEPTION_THROWN(scalar(old, QStringLiteral("SELECT count(*) FROM ingredients")), DatabaseError);
+    }
+    FakeClock clock;
+    Services services(dir.path(), clock);
+    QCOMPARE(schemaVersion(services.database()), latestSchemaVersion());
+    QCOMPARE(services.settings().restaurantName(), QStringLiteral("Kept"));
+    QCOMPARE(services.currencies().home().code, QStringLiteral("TWD"));
+    QCOMPARE(services.lists().items(ListKind::WasteReason).size(), 5);
+    QCOMPARE(scalar(services.database(), QStringLiteral("PRAGMA foreign_key_check")).isValid(), false);
+    QCOMPARE(scalar(services.database(), QStringLiteral("PRAGMA integrity_check")).toString(), QStringLiteral("ok"));
 }
 
 void TestDatabase::refusesNewerVersion()

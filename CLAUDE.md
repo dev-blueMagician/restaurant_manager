@@ -13,8 +13,15 @@ past decisions, and none of its code is reused.
 
 - `docs/REQUIREMENTS.md` was confirmed by the user on 2026-11-15 (English only; all Must and Should items in
   scope; sales in the home currency with no separate tax).
-- Build step 1 (foundation) is done: it builds with no warnings and all 167 tests pass (2026-11-15). The next step
-  is build step 2 (stock).
+- Build steps 1 (foundation) and 2 (stock) are done: they build with no warnings and all 200 tests pass
+  (2026-11-15). The next step is build step 3 (suppliers).
+- Left from step 2 for later steps, because what they need doesn't exist yet:
+  - step 3: the ingredient's preferred supplier (a new column), a purchase order from the low-stock list, and
+    `CurrencyService::moneyRecordedIn()` / `anyMoneyRecorded()` plus the `currencies_*` triggers must also look
+    at receipts, returns and payments (replace the triggers in the new migration)
+  - step 4: the count screen's warning when that day's sales haven't been entered (FR-I5)
+  - step 5: payments and expenses in the same currency checks
+  - step 6: the low-stock count on the home screen.
 - Monocypher 4.0.2 is vendored; see `3rdparty/monocypher/README.md` for where it came from and its hashes.
 - The user asked for mock values instead of being asked for settings. `src/core/licence/vendorpublickey.h` holds a
   **mock** development key pair: private key `C:\Users\a\Documents\RMKeygen\vendor_private.key`, passphrase

@@ -5,4 +5,5 @@ SUBDIRS = \
     tst_licence \
     tst_database \
     tst_account \
+    tst_stock \
     tst_screens

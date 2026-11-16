@@ -1,14 +1,102 @@
 #include "uihelpers.h"
 
+#include "money.h"
+
 #include <QApplication>
+#include <QComboBox>
+#include <QDateEdit>
 #include <QDialog>
 #include <QFontDatabase>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QStandardItem>
+#include <QStandardItemModel>
+#include <QTableView>
 
 namespace rm {
 namespace ui {
+
+namespace {
+
+std::function<bool(const QString &)> g_messageHandler;
+
+} // namespace
+
+void setMessageHandlerForTests(std::function<bool(const QString &)> handler)
+{
+    g_messageHandler = handler;
+}
+
+QTableView *tableView(QWidget *parent)
+{
+    QTableView *table = new QTableView(parent);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setAlternatingRowColors(true);
+    table->setWordWrap(false);
+    table->verticalHeader()->setVisible(false);
+    table->horizontalHeader()->setStretchLastSection(true);
+    table->horizontalHeader()->setHighlightSections(false);
+    table->setTabKeyNavigation(false);
+    return table;
+}
+
+QStandardItem *cell(const QString &text, bool number, const QVariant &id)
+{
+    QStandardItem *item = new QStandardItem(text);
+    item->setEditable(false);
+    if (number)
+        item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    if (id.isValid())
+        item->setData(id, Qt::UserRole);
+    return item;
+}
+
+qint64 selectedId(QTableView *table)
+{
+    const QModelIndexList rows = table->selectionModel() ? table->selectionModel()->selectedRows() : QModelIndexList();
+    if (rows.isEmpty())
+        return 0;
+    return rows.first().sibling(rows.first().row(), 0).data(Qt::UserRole).toLongLong();
+}
+
+bool selectId(QTableView *table, qint64 id)
+{
+    QAbstractItemModel *model = table->model();
+    if (!model || id == 0)
+        return false;
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const QModelIndex index = model->index(row, 0);
+        if (index.data(Qt::UserRole).toLongLong() == id) {
+            table->selectRow(row);
+            table->scrollTo(index);
+            return true;
+        }
+    }
+    return false;
+}
+
+QDateEdit *dateEdit(const QDate &date, QWidget *parent)
+{
+    QDateEdit *edit = new QDateEdit(date, parent);
+    edit->setCalendarPopup(true);
+    edit->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
+    return edit;
+}
+
+void selectData(QComboBox *combo, const QVariant &data)
+{
+    const int index = combo->findData(data);
+    combo->setCurrentIndex(index >= 0 ? index : 0);
+}
+
+QString money(const Currency &currency, qint64 minor)
+{
+    return formatMoney(minor, currency, MoneyLabel::Symbol);
+}
 
 QLabel *plainLabel(const QString &text, QWidget *parent)
 {
@@ -51,6 +139,10 @@ namespace {
 
 void showBox(QWidget *parent, QMessageBox::Icon icon, const QString &message)
 {
+    if (g_messageHandler) {
+        g_messageHandler(message);
+        return;
+    }
     QMessageBox box(icon, QApplication::applicationDisplayName(), message, QMessageBox::Ok, parent);
     box.setTextFormat(Qt::PlainText);
     box.exec();
@@ -70,6 +162,8 @@ void showInfo(QWidget *parent, const QString &message)
 
 bool confirm(QWidget *parent, const QString &question)
 {
+    if (g_messageHandler)
+        return g_messageHandler(question);
     QMessageBox box(QMessageBox::Question, QApplication::applicationDisplayName(), question,
                     QMessageBox::Yes | QMessageBox::No, parent);
     box.setTextFormat(Qt::PlainText);

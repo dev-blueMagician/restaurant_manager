@@ -24,6 +24,20 @@ const char UsernameChanged[] = "username_changed";
 const char ResetRequested[] = "reset_requested";
 const char PasswordReset[] = "password_reset";
 const char SettingsChanged[] = "settings_changed";
+const char CurrencyAdded[] = "currency_added";
+const char CurrencyChanged[] = "currency_changed";
+const char RateSaved[] = "rate_saved";
+const char RateDeleted[] = "rate_deleted";
+const char ListChanged[] = "list_changed";
+const char IngredientAdded[] = "ingredient_added";
+const char IngredientChanged[] = "ingredient_changed";
+const char IngredientDeleted[] = "ingredient_deleted";
+const char OpeningStock[] = "opening_stock";
+const char StockOut[] = "stock_out";
+const char MovementReversed[] = "movement_reversed";
+const char CountCreated[] = "count_created";
+const char CountDeleted[] = "count_deleted";
+const char CountPosted[] = "count_posted";
 } // namespace audit
 
 // Writes the audit log (FR-A6). It never records passwords, licence keys or codes.

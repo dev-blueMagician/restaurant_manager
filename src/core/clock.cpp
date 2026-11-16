@@ -22,4 +22,19 @@ QDateTime fromIsoUtc(const QString &text)
     return time.toUTC();
 }
 
+QString toDateText(const QDate &date)
+{
+    return date.toString(Qt::ISODate);
+}
+
+QDate fromDateText(const QString &text)
+{
+    return QDate::fromString(text, Qt::ISODate);
+}
+
+QDate localToday(const Clock &clock)
+{
+    return clock.nowUtc().toLocalTime().date();
+}
+
 } // namespace rm
