@@ -7,7 +7,11 @@
 #include "countstab.h"
 #include "currencies.h"
 #include "currenciestab.h"
+#include "expenses.h"
+#include "financepage.h"
 #include "firstrundialog.h"
+#include "lists.h"
+#include "payments.h"
 #include "ingredientstab.h"
 #include "keygenwindow.h"
 #include "liststab.h"
@@ -50,6 +54,7 @@
 #include <QDateEdit>
 #include <QDialog>
 #include <QFile>
+#include <QFileInfo>
 #include <QLabel>
 #include <QStandardItemModel>
 #include <QTabWidget>
@@ -195,6 +200,16 @@ private slots:
     void countWarnsWithoutSales();
     void targetFoodCostSetting();
 
+    // Step 5
+    void paymentDialog();
+    void foreignPaymentDialog();
+    void expenseDialog();
+    void payablesTab();
+    void paymentsTab();
+    void expensesTab();
+    void statementTab();
+    void financePage();
+
 private:
     void createAccount();
     qint64 makeIngredient(const QString &name);
@@ -273,6 +288,10 @@ qint64 TestScreens::postDelivery(qint64 supplierId, qint64 itemId, qint64 packs,
     in.date = localToday(m_clock).addDays(-daysAgo);
     in.invoiceDate = in.date;
     in.currency = m_services->suppliers().get(supplierId).currency;
+    ExchangeRate found;
+    if (in.currency != m_services->currencies().home().code
+        && m_services->currencies().rateOn(in.currency, in.date, &found))
+        in.rate = found.rate;
     ReceiptLineInput line;
     line.itemId = itemId;
     line.packs = packs;
@@ -1750,6 +1769,272 @@ void TestScreens::targetFoodCostSetting()
     target->setText(QStringLiteral("abc"));
     find<QPushButton>(&page, "saveTargetFoodCost")->click();
     QCOMPARE(m_services->settings().targetFoodCostBasisPoints(), 2850);
+}
+
+// --- Step 5 ---
+
+void TestScreens::paymentDialog()
+{
+    createAccount();
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    const qint64 bag = makeItem(farm, rice, 10 * kKg);
+    const qint64 older = postDelivery(farm, bag, 1000, 900, 40);
+    const qint64 newer = postDelivery(farm, bag, 1000, 600, 2);
+
+    PaymentDialog dialog(*m_services, farm);
+    dialog.show();
+    QTableWidget *table = find<QTableWidget>(&dialog, "deliveriesTable");
+    QCOMPARE(table->rowCount(), 2);
+    QCOMPARE(table->item(0, 0)->text(), ReceiptService::number(older)); // oldest due first
+    QVERIFY(table->item(0, 3)->text().contains(QStringLiteral("Overdue")));
+
+    // The amount is spread oldest first as it is typed.
+    find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("1,000"));
+    QCOMPARE(table->item(0, 5)->text(), QStringLiteral("900"));
+    QCOMPARE(table->item(1, 5)->text(), QStringLiteral("100"));
+    QVERIFY2(dialog.summaryText().contains(QStringLiteral("Paid against deliveries: TWD 1,000.")),
+             qPrintable(dialog.summaryText()));
+
+    // Chosen by hand: only the newer one, and the rest kept as credit.
+    QVERIFY(dialog.setAllocation(older, QString()));
+    QVERIFY(dialog.setAllocation(newer, QStringLiteral("600")));
+    QVERIFY(dialog.summaryText().contains(QStringLiteral("Left as credit with the supplier: TWD 400.")));
+    find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("1,200")); // manual choices are kept
+    QCOMPARE(table->item(1, 5)->text(), QStringLiteral("600"));
+    find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("1,000"));
+    chooseData(find<QComboBox>(&dialog, "method"), int(PaymentMethod::Cheque));
+    find<QLineEdit>(&dialog, "reference")->setText(QStringLiteral("CHQ 1001"));
+    find<QPushButton>(&dialog, "save")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+
+    const Payment p = m_services->payments().get(dialog.paymentId());
+    QCOMPARE(p.amount, 1000LL);
+    QCOMPARE(p.method, PaymentMethod::Cheque);
+    QCOMPARE(p.reference, QStringLiteral("CHQ 1001"));
+    QCOMPARE(p.allocations.size(), 1);
+    QCOMPARE(p.allocations.first().receiptId, newer);
+    QCOMPARE(p.unallocated(), 400LL);
+
+    // Too much against one delivery is refused, and the dialog stays open.
+    PaymentDialog again(*m_services, farm);
+    again.show();
+    find<QLineEdit>(&again, "amount")->setText(QStringLiteral("5,000"));
+    QVERIFY(again.setAllocation(older, QStringLiteral("5,000")));
+    find<QPushButton>(&again, "save")->click();
+    QVERIFY(again.isVisible());
+    QVERIFY(isShown(find<QLabel>(&again, "message")));
+}
+
+void TestScreens::foreignPaymentDialog()
+{
+    createAccount();
+    m_services->currencies().add(Currency(QStringLiteral("USD"), QStringLiteral("US dollar"), QStringLiteral("$"), 2));
+    qint64 rate = 0;
+    parseRate(QStringLiteral("32"), &rate);
+    m_services->currencies().saveRate(QStringLiteral("USD"), localToday(m_clock).addDays(-10), rate);
+    const qint64 global = makeSupplier(QStringLiteral("Global Foods"), QStringLiteral("USD"));
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    const qint64 bag = makeItem(global, flour, 25 * kKg);
+    postDelivery(global, bag, 1000, 10000, 3); // USD 100.00
+
+    PaymentDialog dialog(*m_services, global);
+    dialog.show();
+    QCOMPARE(find<QComboBox>(&dialog, "currency")->currentData().toString(), QStringLiteral("USD"));
+    QLineEdit *rateEdit = find<QLineEdit>(&dialog, "rate");
+    QVERIFY(!rateEdit->isHidden() && isShown(rateEdit->parentWidget()));
+    QCOMPARE(rateEdit->text(), QStringLiteral("32"));
+    rateEdit->setText(QStringLiteral("31.5"));
+    find<QCheckBox>(&dialog, "saveRate")->setChecked(true);
+    find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("100"));
+    find<QPushButton>(&dialog, "save")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    const Payment p = m_services->payments().get(dialog.paymentId());
+    QCOMPARE(p.amount, 10000LL);
+    QCOMPARE(p.amountHome, 3150LL);
+    ExchangeRate saved;
+    QVERIFY(m_services->currencies().rateOn(QStringLiteral("USD"), localToday(m_clock), &saved));
+    QCOMPARE(saved.date, localToday(m_clock));
+
+    // In the home currency there is no rate to enter.
+    chooseData(find<QComboBox>(&dialog, "currency"), QStringLiteral("TWD"));
+    QVERIFY(find<QLineEdit>(&dialog, "rate")->parentWidget()->isHidden());
+}
+
+void TestScreens::expenseDialog()
+{
+    createAccount();
+    ExpenseDialog dialog(*m_services);
+    dialog.show();
+    chooseText(find<QComboBox>(&dialog, "category"), QStringLiteral("Utilities"));
+    find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("2,500"));
+    find<QPushButton>(&dialog, "save")->click();
+    QVERIFY(dialog.isVisible()); // no description
+    QVERIFY(isShown(find<QLabel>(&dialog, "message")));
+    find<QLineEdit>(&dialog, "description")->setText(QStringLiteral("Electricity for October"));
+    chooseData(find<QComboBox>(&dialog, "method"), int(PaymentMethod::BankTransfer));
+    find<QPushButton>(&dialog, "save")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    const Expense e = m_services->expenses().get(dialog.expenseId());
+    QCOMPARE(e.categoryName, QStringLiteral("Utilities"));
+    QCOMPARE(e.amount, 2500LL);
+    QCOMPARE(e.method, PaymentMethod::BankTransfer);
+    QCOMPARE(e.supplierId, 0LL);
+}
+
+void TestScreens::payablesTab()
+{
+    createAccount();
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    const qint64 bag = makeItem(farm, rice, 10 * kKg);
+    const qint64 older = postDelivery(farm, bag, 1000, 900, 40);
+    const qint64 newer = postDelivery(farm, bag, 1000, 600, 2);
+    PaymentInput in;
+    in.supplierId = farm;
+    in.date = localToday(m_clock);
+    in.currency = QStringLiteral("TWD");
+    in.amount = 300;
+    in.autoAllocate = false; // all credit
+    m_services->payments().record(in);
+
+    PayablesTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "payablesTable");
+    QCOMPARE(rowCount(table), 2);
+    QCOMPARE(cellText(table, 0, 0), ReceiptService::number(older));
+    QCOMPARE(cellText(table, 0, 8), QStringLiteral("TWD 900"));
+    QVERIFY(cellText(table, 0, 9).startsWith(QStringLiteral("Overdue 10 day")));
+    QVERIFY(table->model()->index(0, 0).data(Qt::BackgroundRole).isValid());
+    QTableView *balances = find<QTableView>(&tab, "balancesTable");
+    QCOMPARE(rowCount(balances), 1);
+    QCOMPARE(cellText(balances, 0, 2), QStringLiteral("1,500"));
+    QCOMPARE(cellText(balances, 0, 4), QStringLiteral("300"));
+    QCOMPARE(cellText(balances, 0, 5), QStringLiteral("TWD 1,200"));
+    QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("1 overdue")));
+
+    // Use the credit against the newer delivery.
+    QVERIFY(ui::selectId(table, newer));
+    find<QPushButton>(&tab, "useCredit")->click();
+    QCOMPARE(m_services->payments().payable(newer).outstanding, 300LL);
+    QCOMPARE(cellText(balances, 0, 4), QString());
+    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("TWD 300 of credit used")));
+}
+
+void TestScreens::paymentsTab()
+{
+    createAccount();
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    const qint64 bag = makeItem(farm, rice, 10 * kKg);
+    const qint64 receipt = postDelivery(farm, bag, 1000, 900, 1);
+    PaymentInput in;
+    in.supplierId = farm;
+    in.date = localToday(m_clock);
+    in.currency = QStringLiteral("TWD");
+    in.amount = 1000;
+    const qint64 id = m_services->payments().record(in);
+
+    PaymentsTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "paymentsTable");
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 3), QStringLiteral("NT$ 1,000"));
+    QCOMPARE(cellText(table, 0, 6), QStringLiteral("100"));
+    table->selectRow(0);
+    QVERIFY(find<QLabel>(&tab, "details")->text().contains(ReceiptService::number(receipt)));
+    QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("Paid in the period: NT$ 1,000.")));
+
+    // Voiding needs a reason.
+    find<QPushButton>(&tab, "voidPayment")->click();
+    QVERIFY(!m_services->payments().get(id).voided);
+    find<QLineEdit>(&tab, "voidReason")->setText(QStringLiteral("Bank returned it"));
+    QVERIFY(ui::selectId(table, id));
+    find<QPushButton>(&tab, "voidPayment")->click();
+    QVERIFY(m_messages.last().contains(QStringLiteral("Void PAY-00001")));
+    QVERIFY(m_services->payments().get(id).voided);
+    QCOMPARE(rowCount(table), 1); // still shown
+    QVERIFY(cellText(table, 0, 7).contains(QStringLiteral("Voided: Bank returned it")));
+    QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("Paid in the period: NT$ 0.")));
+    find<QCheckBox>(&tab, "showVoided")->setChecked(false);
+    QCOMPARE(rowCount(table), 0);
+}
+
+void TestScreens::expensesTab()
+{
+    createAccount();
+    qint64 rent = 0;
+    for (const ListItem &item : m_services->lists().items(ListKind::ExpenseCategory)) {
+        if (item.name == QLatin1String("Rent"))
+            rent = item.id;
+    }
+    ExpenseInput in;
+    in.date = localToday(m_clock);
+    in.categoryId = rent;
+    in.description = QStringLiteral("Rent for November");
+    in.currency = QStringLiteral("TWD");
+    in.amount = 30000;
+    const qint64 id = m_services->expenses().record(in);
+
+    ExpensesTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "expensesTable");
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 3), QStringLiteral("Rent for November"));
+    QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("Rent NT$ 30,000")));
+    table->selectRow(0);
+    find<QLineEdit>(&tab, "voidReason")->setText(QStringLiteral("Entered twice"));
+    find<QPushButton>(&tab, "voidExpense")->click();
+    QVERIFY(m_services->expenses().get(id).voided);
+    QCOMPARE(find<QLabel>(&tab, "summary")->text(), QStringLiteral("No expenses in the period."));
+    chooseText(find<QComboBox>(&tab, "categoryFilter"), QStringLiteral("Wages"));
+    tab.refresh();
+    QCOMPARE(rowCount(table), 0);
+}
+
+void TestScreens::statementTab()
+{
+    createAccount();
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 rice = makeIngredient(QStringLiteral("Rice"));
+    const qint64 bag = makeItem(farm, rice, 10 * kKg);
+    postDelivery(farm, bag, 1000, 900, 5);
+    PaymentInput in;
+    in.supplierId = farm;
+    in.date = localToday(m_clock);
+    in.currency = QStringLiteral("TWD");
+    in.amount = 400;
+    m_services->payments().record(in);
+
+    StatementTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "statementTable");
+    QCOMPARE(rowCount(table), 2);
+    QCOMPARE(cellText(table, 0, 6), QStringLiteral("900"));
+    QCOMPARE(cellText(table, 1, 6), QStringLiteral("500"));
+    QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("Closing balance: TWD 500.")));
+
+    QString error;
+    const QString csv = m_dir->filePath(QStringLiteral("statement.csv"));
+    QVERIFY2(tab.exportCsv(csv, &error), qPrintable(error));
+    QFile file(csv);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QString text = QString::fromUtf8(file.readAll());
+    QVERIFY(text.contains(QStringLiteral("Closing balance")));
+    file.close();
+    const QString pdf = m_dir->filePath(QStringLiteral("statement.pdf"));
+    QVERIFY2(tab.exportPdf(pdf, &error), qPrintable(error));
+    QVERIFY(QFileInfo(pdf).size() > 1000);
+}
+
+void TestScreens::financePage()
+{
+    createAccount();
+    FinancePage page(*m_services);
+    page.show();
+    QCOMPARE(page.tabs()->count(), 4);
+    for (int i = 0; i < page.tabs()->count(); ++i)
+        page.tabs()->setCurrentIndex(i);
 }
 
 int main(int argc, char *argv[])

@@ -32,6 +32,8 @@ HEADERS += \
     receipts.h \
     menu.h \
     sales.h \
+    payments.h \
+    expenses.h \
     account.h \
     services.h \
     licence/crypto.h \
@@ -62,6 +64,8 @@ SOURCES += \
     receipts.cpp \
     menu.cpp \
     sales.cpp \
+    payments.cpp \
+    expenses.cpp \
     account.cpp \
     services.cpp \
     licence/crypto.cpp \

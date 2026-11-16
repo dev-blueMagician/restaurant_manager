@@ -150,25 +150,29 @@ void CurrencyService::add(const Currency &currency)
 
 bool CurrencyService::anyMoneyRecorded() const
 {
-    // Stock value, deliveries, menu prices and sales. Step 5 adds payments and expenses here and to the
-    // currencies_* triggers.
+    // Stock value, deliveries, menu prices, sales, payments and expenses.
     return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM stock_movements) "
                                        "OR EXISTS (SELECT 1 FROM receipts) OR EXISTS (SELECT 1 FROM dishes) "
-                                       "OR EXISTS (SELECT 1 FROM sales_days)"))
+                                       "OR EXISTS (SELECT 1 FROM sales_days) OR EXISTS (SELECT 1 FROM payments) "
+                                       "OR EXISTS (SELECT 1 FROM expenses)"))
                .toInt()
         != 0;
 }
 
 bool CurrencyService::moneyRecordedIn(const QString &code) const
 {
-    // Deliveries, orders and catalogue prices in this currency. Step 5 adds payments and expenses.
+    // Deliveries, orders, catalogue prices, payments and expenses in this currency.
     Query q(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM receipts WHERE currency = :a) "
                                  "OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = :b) "
-                                 "OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = :c)"));
+                                 "OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = :c) "
+                                 "OR EXISTS (SELECT 1 FROM payments WHERE currency = :d) "
+                                 "OR EXISTS (SELECT 1 FROM expenses WHERE currency = :e)"));
     const QString clean = code.trimmed().toUpper();
     q.bind(QStringLiteral(":a"), clean);
     q.bind(QStringLiteral(":b"), clean);
     q.bind(QStringLiteral(":c"), clean);
+    q.bind(QStringLiteral(":d"), clean);
+    q.bind(QStringLiteral(":e"), clean);
     q.exec();
     return q.next() && q.int64(0) != 0;
 }

@@ -17,6 +17,7 @@ class CurrencyService;
 class Database;
 class IngredientService;
 class OrderService;
+class PaymentService;
 class Settings;
 class StockService;
 class SupplierService;
@@ -181,7 +182,7 @@ class ReceiptService
 public:
     ReceiptService(Database &db, AuditLog &audit, Settings &settings, CurrencyService &currencies,
                    IngredientService &ingredients, SupplierService &suppliers, OrderService &orders,
-                   StockService &stock, const Clock &clock);
+                   PaymentService &payments, StockService &stock, const Clock &clock);
 
     // Checks a delivery and works out its figures, without saving anything. Throws Error with a message for the
     // manager if something is wrong.
@@ -191,8 +192,8 @@ public:
     // the order's received quantities (FR-P4). With saveRate, the rate is also saved to the rate list (FR-C6).
     qint64 post(const ReceiptInput &input, bool saveRate = false);
 
-    // FR-P7: reverses a delivery, which stays on record. Refused while returns against it stand, if its date is
-    // closed by a stock count, or if some of the stock has already been used.
+    // FR-P7: reverses a delivery, which stays on record. Refused while returns against it stand, once a payment
+    // has been allocated to it, if its date is closed by a stock count, or if some of the stock has been used.
     void reverse(qint64 id, const QString &reason);
     bool canReverse(qint64 id, QString *why) const;
 
@@ -228,6 +229,7 @@ private:
     IngredientService &m_ingredients;
     SupplierService &m_suppliers;
     OrderService &m_orders;
+    PaymentService &m_payments;
     StockService &m_stock;
     const Clock &m_clock;
 };

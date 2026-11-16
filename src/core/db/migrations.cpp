@@ -904,6 +904,189 @@ const char *const kMigration4[] = {
     "('Starters', 1, " RM_NOW "), ('Mains', 2, " RM_NOW "), ('Desserts', 3, " RM_NOW "), ('Drinks', 4, " RM_NOW ")",
 };
 
+const char *const kMigration5[] = {
+    // Payments to suppliers (FR-F2). Voided, never deleted (FR-F6).
+    R"SQL(
+    CREATE TABLE payments (
+        id           INTEGER PRIMARY KEY,
+        supplier_id  INTEGER NOT NULL REFERENCES suppliers (id),
+        payment_date TEXT NOT NULL )SQL" RM_DATE_CHECK("payment_date") R"SQL(,
+        currency     TEXT NOT NULL REFERENCES currencies (code),
+        amount       INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount > 0),
+        rate         INTEGER NOT NULL CHECK (typeof(rate) = 'integer' AND rate > 0),
+        amount_home  INTEGER NOT NULL CHECK (typeof(amount_home) = 'integer'),
+        method       TEXT NOT NULL CHECK (method IN ('cash', 'bank_transfer', 'card', 'cheque', 'other')),
+        reference    TEXT NOT NULL DEFAULT '',
+        note         TEXT NOT NULL DEFAULT '',
+        status       TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted', 'voided')),
+        created_at   TEXT NOT NULL,
+        voided_at    TEXT,
+        void_reason  TEXT,
+        CHECK ((status = 'voided') = (voided_at IS NOT NULL)),
+        CHECK (status = 'posted' OR length(trim(coalesce(void_reason, ''))) > 0)
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX payments_by_supplier ON payments (supplier_id, payment_date)
+    )SQL",
+    R"SQL(
+    CREATE INDEX payments_by_date ON payments (payment_date)
+    )SQL",
+
+    // What each payment paid. Insert-only: moving money off a delivery, when a return credits more than is
+    // still owed on it, is a negative row. A payment's rows add up to no more than its amount, and a delivery's
+    // to no more than it still owes; the service checks both. Each row keeps its value at the payment's rate and
+    // at the delivery's rate, and the difference is the exchange gain or loss (FR-F3).
+    R"SQL(
+    CREATE TABLE payment_allocations (
+        id              INTEGER PRIMARY KEY,
+        payment_id      INTEGER NOT NULL REFERENCES payments (id),
+        receipt_id      INTEGER NOT NULL REFERENCES receipts (id),
+        allocation_date TEXT NOT NULL )SQL" RM_DATE_CHECK("allocation_date") R"SQL(,
+        amount          INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount <> 0),
+        amount_home     INTEGER NOT NULL CHECK (typeof(amount_home) = 'integer'),
+        receipt_home    INTEGER NOT NULL CHECK (typeof(receipt_home) = 'integer'),
+        created_at      TEXT NOT NULL
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX payment_allocations_by_payment ON payment_allocations (payment_id)
+    )SQL",
+    R"SQL(
+    CREATE INDEX payment_allocations_by_receipt ON payment_allocations (receipt_id)
+    )SQL",
+
+    // Other expenses (FR-F4). The category is from the expense categories list.
+    R"SQL(
+    CREATE TABLE expenses (
+        id           INTEGER PRIMARY KEY,
+        expense_date TEXT NOT NULL )SQL" RM_DATE_CHECK("expense_date") R"SQL(,
+        category_id  INTEGER NOT NULL REFERENCES lists (id),
+        description  TEXT NOT NULL CHECK (length(trim(description)) > 0),
+        currency     TEXT NOT NULL REFERENCES currencies (code),
+        amount       INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount > 0),
+        rate         INTEGER NOT NULL CHECK (typeof(rate) = 'integer' AND rate > 0),
+        amount_home  INTEGER NOT NULL CHECK (typeof(amount_home) = 'integer'),
+        method       TEXT NOT NULL CHECK (method IN ('cash', 'bank_transfer', 'card', 'cheque', 'other')),
+        supplier_id  INTEGER REFERENCES suppliers (id),
+        reference    TEXT NOT NULL DEFAULT '',
+        note         TEXT NOT NULL DEFAULT '',
+        status       TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted', 'voided')),
+        created_at   TEXT NOT NULL,
+        voided_at    TEXT,
+        void_reason  TEXT,
+        CHECK ((status = 'voided') = (voided_at IS NOT NULL)),
+        CHECK (status = 'posted' OR length(trim(coalesce(void_reason, ''))) > 0)
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX expenses_by_date ON expenses (expense_date)
+    )SQL",
+
+    // --- Triggers ---
+
+    R"SQL(
+    CREATE TRIGGER payments_fixed BEFORE UPDATE ON payments
+    WHEN OLD.status = 'voided' OR NEW.status <> 'voided'
+      OR NEW.supplier_id <> OLD.supplier_id OR NEW.payment_date <> OLD.payment_date OR NEW.currency <> OLD.currency
+      OR NEW.amount <> OLD.amount OR NEW.rate <> OLD.rate OR NEW.amount_home <> OLD.amount_home
+      OR NEW.method <> OLD.method OR NEW.reference <> OLD.reference OR NEW.note <> OLD.note
+    BEGIN
+        SELECT RAISE(ABORT, 'A payment can''t be changed. Void it and enter it again.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER payments_kept BEFORE DELETE ON payments
+    BEGIN
+        SELECT RAISE(ABORT, 'A payment can''t be deleted. Void it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER payment_allocations_match BEFORE INSERT ON payment_allocations
+    WHEN NOT EXISTS (SELECT 1 FROM payments p JOIN receipts r ON r.id = NEW.receipt_id
+                     WHERE p.id = NEW.payment_id AND p.status = 'posted' AND r.status = 'posted'
+                       AND r.supplier_id = p.supplier_id AND r.currency = p.currency)
+    BEGIN
+        SELECT RAISE(ABORT, 'A payment can only pay a standing delivery from the same supplier, in the same currency.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER payment_allocations_fixed BEFORE UPDATE ON payment_allocations
+    BEGIN
+        SELECT RAISE(ABORT, 'What a payment paid can''t be changed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER payment_allocations_kept BEFORE DELETE ON payment_allocations
+    BEGIN
+        SELECT RAISE(ABORT, 'What a payment paid can''t be changed.');
+    END
+    )SQL",
+    // FR-P7: a delivery with a payment allocated can't be reversed.
+    R"SQL(
+    CREATE TRIGGER receipts_unpaid_reversal BEFORE UPDATE OF status ON receipts
+    WHEN NEW.status = 'reversed'
+     AND (SELECT coalesce(sum(a.amount), 0) FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
+          WHERE a.receipt_id = OLD.id AND p.status = 'posted') <> 0
+    BEGIN
+        SELECT RAISE(ABORT, 'A delivery with a payment allocated can''t be reversed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER expenses_fixed BEFORE UPDATE ON expenses
+    WHEN OLD.status = 'voided' OR NEW.status <> 'voided'
+      OR NEW.expense_date <> OLD.expense_date OR NEW.category_id <> OLD.category_id
+      OR NEW.description <> OLD.description OR NEW.currency <> OLD.currency OR NEW.amount <> OLD.amount
+      OR NEW.rate <> OLD.rate OR NEW.amount_home <> OLD.amount_home OR NEW.method <> OLD.method
+      OR coalesce(NEW.supplier_id, 0) <> coalesce(OLD.supplier_id, 0) OR NEW.reference <> OLD.reference
+      OR NEW.note <> OLD.note
+    BEGIN
+        SELECT RAISE(ABORT, 'An expense can''t be changed. Void it and enter it again.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER expenses_kept BEFORE DELETE ON expenses
+    BEGIN
+        SELECT RAISE(ABORT, 'An expense can''t be deleted. Void it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER expenses_category BEFORE INSERT ON expenses
+    WHEN NOT EXISTS (SELECT 1 FROM lists WHERE id = NEW.category_id AND kind = 'expense_category')
+    BEGIN
+        SELECT RAISE(ABORT, 'Choose an expense category.');
+    END
+    )SQL",
+    "DROP TRIGGER currencies_code_fixed",
+    "DROP TRIGGER currencies_decimals_fixed",
+    R"SQL(
+    CREATE TRIGGER currencies_code_fixed BEFORE UPDATE OF code ON currencies
+    WHEN NEW.code <> OLD.code
+     AND (OLD.is_home = 0 OR EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM exchange_rates)
+          OR EXISTS (SELECT 1 FROM suppliers) OR EXISTS (SELECT 1 FROM receipts) OR EXISTS (SELECT 1 FROM dishes)
+          OR EXISTS (SELECT 1 FROM sales_days) OR EXISTS (SELECT 1 FROM payments)
+          OR EXISTS (SELECT 1 FROM expenses))
+    BEGIN
+        SELECT RAISE(ABORT, 'This currency code can''t be changed any more.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER currencies_decimals_fixed BEFORE UPDATE OF decimals ON currencies
+    WHEN NEW.decimals <> OLD.decimals
+     AND ((OLD.is_home = 1 AND (EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM receipts)
+                                OR EXISTS (SELECT 1 FROM dishes) OR EXISTS (SELECT 1 FROM sales_days)
+                                OR EXISTS (SELECT 1 FROM payments) OR EXISTS (SELECT 1 FROM expenses)))
+          OR EXISTS (SELECT 1 FROM receipts WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM payments WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM expenses WHERE currency = OLD.code))
+    BEGIN
+        SELECT RAISE(ABORT, 'The decimal places of a currency can''t be changed once money has been recorded in it.');
+    END
+    )SQL",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -923,6 +1106,7 @@ QList<QStringList> allMigrations()
     migrations << statements(kMigration2);
     migrations << statements(kMigration3);
     migrations << statements(kMigration4);
+    migrations << statements(kMigration5);
     return migrations;
 }
 

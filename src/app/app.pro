@@ -40,6 +40,8 @@ HEADERS += \
     recipeeditor.h \
     recipespage.h \
     salespage.h \
+    rateinput.h \
+    financepage.h \
     startup.h
 
 SOURCES += \
@@ -71,4 +73,6 @@ SOURCES += \
     recipeeditor.cpp \
     recipespage.cpp \
     salespage.cpp \
+    rateinput.cpp \
+    financepage.cpp \
     startup.cpp

@@ -238,11 +238,15 @@ bool SupplierService::isUsed(qint64 id) const
     Query q(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM supplier_items WHERE supplier_id = :a) "
                                  "OR EXISTS (SELECT 1 FROM purchase_orders WHERE supplier_id = :b) "
                                  "OR EXISTS (SELECT 1 FROM receipts WHERE supplier_id = :c) "
-                                 "OR EXISTS (SELECT 1 FROM ingredients WHERE supplier_id = :d)"));
+                                 "OR EXISTS (SELECT 1 FROM ingredients WHERE supplier_id = :d) "
+                                 "OR EXISTS (SELECT 1 FROM payments WHERE supplier_id = :e) "
+                                 "OR EXISTS (SELECT 1 FROM expenses WHERE supplier_id = :f)"));
     q.bind(QStringLiteral(":a"), id);
     q.bind(QStringLiteral(":b"), id);
     q.bind(QStringLiteral(":c"), id);
     q.bind(QStringLiteral(":d"), id);
+    q.bind(QStringLiteral(":e"), id);
+    q.bind(QStringLiteral(":f"), id);
     q.exec();
     return q.next() && q.int64(0) != 0;
 }

@@ -275,6 +275,8 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
 - **FR-F1** **Payables.** Each posted receipt is an amount owed in its own currency, and is due on the invoice date
   plus the supplier's payment terms. Supplier balances are kept per currency. The home screen lists what is overdue
   or due within 7 days.
+  - What is still owed on a receipt is its total, less the credit of its returns that stand, less what payments
+    that stand have paid on it. A supplier's balance is what is still owed less the credit it holds.
 - **FR-F2** **Payments to suppliers** record:
   - supplier and date
   - currency, amount and rate
@@ -282,14 +284,23 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   - reference and note.
   A payment is allocated to open receipts in the same currency, oldest first by default, or chosen by hand. Any
   unallocated remainder is a credit with that supplier, used against later receipts.
+  - "Oldest first" is by due date. Credit is used, oldest payment first, as soon as the next receipt from that
+    supplier in that currency is posted; it can also be used by hand against an open receipt.
+  - A return against a receipt that was already paid turns what it credits into credit with the supplier.
+  - What a payment paid is kept as insert-only rows; moving money back off a receipt is a negative row.
+  - Payments and expenses can't be dated in the future.
 - **FR-F3** *(Should)* **Exchange difference.** A foreign-currency receipt and its payment can have different home
-  values. That difference is reported as an exchange gain or loss.
+  values. That difference is reported as an exchange gain or loss. For each part of a receipt that a payment pays,
+  it is that part at the receipt's rate less that part at the payment's rate, and it falls on the day the part was
+  paid.
 - **FR-F4** **Other expenses** record date, category (rent, utilities, wages, maintenance, marketing, other, and you
   can edit the list), description, amount, currency, rate, method, and an optional supplier.
 - **FR-F5** **Supplier statement**: for a date range, it lists one supplier's receipts, returns and payments, with a
-  running balance for each currency. It can be printed, saved as PDF or exported to CSV.
+  running balance for each currency. It can be printed, saved as PDF or exported to CSV. Receipts are dated by
+  their invoice date. The opening balance is everything before the start of the period.
 - **FR-F6** Payments and expenses are **voided with a reason**, never deleted. Voided entries stay visible and are
-  left out of totals.
+  left out of totals. Voiding a payment makes what it paid owed again. Reversed receipts and returns are shown
+  the same way on a statement.
 
 ## 9. Statistics and reports
 

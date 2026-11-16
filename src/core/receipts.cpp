@@ -8,6 +8,7 @@
 #include "error.h"
 #include "ingredients.h"
 #include "orders.h"
+#include "payments.h"
 #include "settings.h"
 #include "stock.h"
 #include "suppliers.h"
@@ -101,7 +102,7 @@ QString ReceiptService::number(qint64 id)
 
 ReceiptService::ReceiptService(Database &db, AuditLog &audit, Settings &settings, CurrencyService &currencies,
                                IngredientService &ingredients, SupplierService &suppliers, OrderService &orders,
-                               StockService &stock, const Clock &clock)
+                               PaymentService &payments, StockService &stock, const Clock &clock)
     : m_db(db)
     , m_audit(audit)
     , m_settings(settings)
@@ -109,6 +110,7 @@ ReceiptService::ReceiptService(Database &db, AuditLog &audit, Settings &settings
     , m_ingredients(ingredients)
     , m_suppliers(suppliers)
     , m_orders(orders)
+    , m_payments(payments)
     , m_stock(stock)
     , m_clock(clock)
 {
@@ -346,6 +348,8 @@ qint64 ReceiptService::post(const ReceiptInput &in, bool saveRate)
                        .arg(in.lines.size())
                        .arg(alerts),
                    QStringLiteral("receipt"), id);
+    // FR-F2: credit with the supplier is used against later deliveries.
+    m_payments.applyCredit(id, in.date);
     transaction.commit();
     return id;
 }
@@ -380,7 +384,10 @@ bool ReceiptService::canReverse(qint64 id, QString *why) const
             return false;
         }
     }
-    // Step 5 adds: not once a payment has been allocated to it.
+    if (m_payments.allocatedTo(id) != 0) {
+        *why = tr("A payment has been allocated to %1, so it can't be reversed. Void the payment first.").arg(r.number());
+        return false;
+    }
     return true;
 }
 
@@ -618,6 +625,8 @@ qint64 ReceiptService::postReturn(const ReturnInput &in)
                        .arg(x.number(), formatQuantity(in.quantity, l.unit), l.ingredientName, r.supplierName,
                             r.number(), formatMoney(credit, currency, MoneyLabel::Code), reason),
                    QStringLiteral("supplier_return"), id);
+    // If the delivery was already paid, what the return credits becomes credit with the supplier.
+    m_payments.releaseOverpayment(r.id, in.date);
     transaction.commit();
     return id;
 }

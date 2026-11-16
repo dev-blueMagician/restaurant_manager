@@ -2,6 +2,7 @@
 
 #include "currenciestab.h"
 #include "error.h"
+#include "financepage.h"
 #include "homepage.h"
 #include "liststab.h"
 #include "placeholderpage.h"
@@ -83,7 +84,7 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         tr("Home"),      tr("Daily sales"), tr("Ingredients & stock"), tr("Recipes & menu"), tr("Suppliers"),
         tr("Purchasing"), tr("Finance"),     tr("Reports"),             tr("Settings"),
     };
-    const int buildSteps[PageCount] = { 0, 0, 0, 0, 0, 0, 5, 6, 0 };
+    const int buildSteps[PageCount] = { 0, 0, 0, 0, 0, 0, 0, 6, 0 };
 
     SettingsPage *settingsPage = nullptr;
     for (int i = 0; i < PageCount; ++i) {
@@ -99,6 +100,8 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             page = new SalesPage(services);
         } else if (i == PageRecipes) {
             page = new RecipesPage(services);
+        } else if (i == PageFinance) {
+            page = new FinancePage(services);
         } else if (i == PageStock) {
             page = new StockPage(services);
         } else if (i == PageSettings) {

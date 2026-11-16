@@ -155,11 +155,13 @@ bool ListService::isUsed(qint64 id) const
 {
     Query query(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM ingredients WHERE category_id = :a OR location_id = :b)"
                                      " OR EXISTS (SELECT 1 FROM stock_movements WHERE reason_id = :c)"
-                                     " OR EXISTS (SELECT 1 FROM stock_counts WHERE scope_id = :d)"));
+                                     " OR EXISTS (SELECT 1 FROM stock_counts WHERE scope_id = :d)"
+                                     " OR EXISTS (SELECT 1 FROM expenses WHERE category_id = :e)"));
     query.bind(QStringLiteral(":a"), id);
     query.bind(QStringLiteral(":b"), id);
     query.bind(QStringLiteral(":c"), id);
     query.bind(QStringLiteral(":d"), id);
+    query.bind(QStringLiteral(":e"), id);
     query.exec();
     return query.next() && query.int64(0) != 0;
 }
