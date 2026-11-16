@@ -9,6 +9,9 @@
 //
 // All zeros is the placeholder for a build without a vendor key. Such a build accepts no licence key at all.
 // (The all-zero value is a weak Ed25519 key that anyone could forge signatures for, so it is never used.)
-#define RM_VENDOR_PUBLIC_KEY "0000000000000000000000000000000000000000000000000000000000000000"
+//
+// This is a MOCK development key pair, made on 2026-11-15 with a passphrase that isn't secret. Replace it with a
+// real key pair before the app is given to any restaurant.
+#define RM_VENDOR_PUBLIC_KEY "b6828678038c96a0be2ee6bdc7b84538245d599c908f19cab7571da44fdefd08"
 
 #endif

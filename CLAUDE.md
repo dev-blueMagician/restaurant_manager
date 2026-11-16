@@ -16,8 +16,11 @@ past decisions, and none of its code is reused.
 - Build step 1 (foundation) is done: it builds with no warnings and all 167 tests pass (2026-11-15). The next step
   is build step 2 (stock).
 - Monocypher 4.0.2 is vendored; see `3rdparty/monocypher/README.md` for where it came from and its hashes.
-- `src/core/licence/vendorpublickey.h` still has the all-zero placeholder, so the app accepts no licence key until
-  the vendor creates a key pair with RMKeygen and pastes the public key line there.
+- The user asked for mock values instead of being asked for settings. `src/core/licence/vendorpublickey.h` holds a
+  **mock** development key pair: private key `C:\Users\a\Documents\RMKeygen\vendor_private.key`, passphrase
+  `mock-vendor-passphrase-2026`, log `issued_keys.csv` beside it. This PC (machine code `1GHB9-2GWCQ-EZYSS-S8QQD`)
+  is activated: its key is in `%APPDATA%\RestaurantManager\licence.key`. Replace the key pair with a real one,
+  with a secret passphrase, before the app goes to any restaurant.
 
 ## Toolchain (already installed)
 
