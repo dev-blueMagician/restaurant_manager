@@ -17,12 +17,13 @@ The full specification, including the data model and the build order, is
 
 ## Before giving it to a restaurant
 
-`src/core/licence/vendorpublickey.h` holds a **mock** vendor key pair, made for development with a passphrase
-that isn't secret. Replace it first:
+`src/core/licence/vendorpublickey.h` holds the public half of a **mock** vendor key pair, made for development.
+Its private key file, passphrase and log are committed in [RMKeygen/](RMKeygen/README.md), so anyone who can read
+the repository can issue licence keys for this build. Replace it first:
 
 1. Start `RMKeygen.exe` and choose **Create new key pair**. Choose a long passphrase and keep the key file and
-   passphrase safe, away from the repository. Never commit the key file or the key generator's log
-   (`issued_keys.csv`); `.gitignore` excludes both.
+   passphrase safe, away from the repository. Never commit the real key file or its log (`issued_keys.csv`);
+   `.gitignore` excludes them everywhere except the mock pair's folder, `RMKeygen/`.
 2. Put the public key line that RMKeygen shows into `vendorpublickey.h`, rebuild, and run the tests.
 3. Make the release (below). Keys issued with the mock key pair stop working.
 
@@ -34,6 +35,7 @@ that isn't secret. Replace it first:
 | `src/app` | The screens and dialogs (the `rmapp` library) |
 | `src/main` | `RestaurantManager.exe` |
 | `keygen` | `RMKeygen.exe`, the vendor's licence key and reset code generator |
+| `RMKeygen` | The mock development key pair and its log, for development only |
 | `tests` | QtTest programs: the rules, the database, the licence and every screen |
 | `3rdparty/monocypher` | Monocypher 4.0.2, the only source of cryptography |
 | `tools` | `package.ps1`, which makes the release zip |

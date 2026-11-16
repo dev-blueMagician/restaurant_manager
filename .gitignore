@@ -16,10 +16,14 @@ object_script.*
 *.pro.user*
 *.autosave
 
-# Vendor secrets: the private key file and the key generator's log are never committed (FR-L5).
+# Vendor secrets: the private key file and the key generator's log are never committed (FR-L5)...
 vendor_private.key
 *.rmvk
 issued_keys.csv
+# ...except the MOCK development key pair in RMKeygen/, kept in the repository at the user's request. The real
+# vendor key pair stays outside the repository.
+!/RMKeygen/vendor_private.key
+!/RMKeygen/issued_keys.csv
 
 # Local app data, if RESTAURANT_DATA_DIR points inside the repository
 restaurant.db

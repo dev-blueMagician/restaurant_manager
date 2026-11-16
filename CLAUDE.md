@@ -28,10 +28,11 @@ past decisions, and none of its code is reused.
   with "Permission denied" or "Device or resource busy". Wait and retry; nothing is wrong with the build.
 - Monocypher 4.0.2 is vendored; see `3rdparty/monocypher/README.md` for where it came from and its hashes.
 - The user asked for mock values instead of being asked for settings. `src/core/licence/vendorpublickey.h` holds a
-  **mock** development key pair: private key `C:\Users\a\Documents\RMKeygen\vendor_private.key`, passphrase
-  `mock-vendor-passphrase-2026`, log `issued_keys.csv` beside it. This PC (machine code `1GHB9-2GWCQ-EZYSS-S8QQD`)
+  **mock** development key pair: private key `RMKeygen/vendor_private.key` in this repository, passphrase
+  `mock-vendor-passphrase-2026`, log `issued_keys.csv` beside it. The user asked (2026-11-16) for this folder to
+  be committed; `.gitignore` lets only `/RMKeygen/` through. This PC (machine code `1GHB9-2GWCQ-EZYSS-S8QQD`)
   is activated: its key is in `%APPDATA%\RestaurantManager\licence.key`. Replace the key pair with a real one,
-  with a secret passphrase, before the app goes to any restaurant.
+  with a secret passphrase, kept outside the repository, before the app goes to any restaurant.
 
 ## Toolchain (already installed)
 
@@ -73,5 +74,6 @@ past decisions, and none of its code is reused.
 - C++11, Qt Widgets (no QML), and no Qt Charts, because it is GPL. Draw charts with QPainter.
 - Crypto comes only from Monocypher, vendored in `3rdparty/monocypher`.
 - Money, quantities and rates are integers, never floating point (see NFR-3).
-- The vendor's private key and the keygen's log are never committed. Tests use their own test key pair.
+- The real vendor private key and its keygen log are never committed. The only exception is the mock
+  development pair in `RMKeygen/`. Tests use their own test key pair.
 - Build in the order of section 14. Each step ends with its tests passing, then a commit.

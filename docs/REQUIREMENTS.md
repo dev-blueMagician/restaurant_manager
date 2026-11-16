@@ -65,7 +65,8 @@ less essential ones, and are built last within each step if time is short. Secti
 - **FR-L5** The **key generator** (`RMKeygen.exe`) is a separate program for the vendor only. It is never shipped
   to restaurants. It can:
   - create the vendor key pair once. The private key file is protected by a passphrase and is never stored in the
-    repository.
+    repository. (The mock key pair used during development is the one exception: it is kept in `RMKeygen/` in the
+    repository, and is replaced by a real key pair before the app goes to any restaurant.)
   - issue a licence key from a machine code
   - issue a password reset code from a reset request (FR-A5)
   - keep a log of every key and code it issued (date, machine code, your note such as the restaurant's name) in a
