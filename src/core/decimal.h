@@ -1,6 +1,7 @@
 #ifndef RM_DECIMAL_H
 #define RM_DECIMAL_H
 
+#include <QList>
 #include <QString>
 #include <QtGlobal>
 
@@ -22,6 +23,16 @@ qint64 mulDiv(qint64 a, qint64 b, qint64 c, int up = 0, int down = 0);
 // a + b and a * b, throwing Error on overflow.
 qint64 checkedAdd(qint64 a, qint64 b);
 qint64 checkedMul(qint64 a, qint64 b);
+
+// Splits total into parts in proportion to the weights, so the parts add up to exactly total: each part is
+// rounded with mulDiv(), and what rounding leaves over goes to the part with the largest weight. With no weight at
+// all, everything goes to the first part. Used to spread discounts, charges and home-currency cost over lines.
+QList<qint64> allocate(qint64 total, const QList<qint64> &weights);
+
+// The change from an old price to a new one, in basis points (1/100 of a percent), rounded with the same rule.
+// Each price is per its own quantity, so packs of different sizes compare fairly: 100 per 1000 g to 110 per 1000 g
+// is +1000. The old price must be above zero.
+qint64 priceChangeBasisPoints(qint64 newPrice, qint64 newQuantity, qint64 oldPrice, qint64 oldQuantity);
 
 // Parses a number typed by the user, such as "1,234.5" or "-0.25", into a whole number scaled by 10^scale, so
 // "1.5" with scale 2 gives 150. Commas between the digits of the whole part are ignored. Full-width digits, as

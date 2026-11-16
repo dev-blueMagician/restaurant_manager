@@ -9,6 +9,9 @@ namespace rm {
 const int Settings::kDefaultIdleLockMinutes;
 const int Settings::kMinIdleLockMinutes;
 const int Settings::kMaxIdleLockMinutes;
+const int Settings::kDefaultPriceAlertBasisPoints;
+const int Settings::kMinPriceAlertBasisPoints;
+const int Settings::kMaxPriceAlertBasisPoints;
 
 Settings::Settings(Database &db, AuditLog &audit)
     : m_db(db)
@@ -51,6 +54,29 @@ int Settings::idleLockMinutes() const
     if (!ok || minutes < kMinIdleLockMinutes || minutes > kMaxIdleLockMinutes)
         return kDefaultIdleLockMinutes;
     return minutes;
+}
+
+int Settings::priceAlertBasisPoints() const
+{
+    bool ok = false;
+    const int value = this->value(setting::PriceAlertBasisPoints).toInt(&ok);
+    if (!ok || value < kMinPriceAlertBasisPoints || value > kMaxPriceAlertBasisPoints)
+        return kDefaultPriceAlertBasisPoints;
+    return value;
+}
+
+void Settings::setPriceAlertBasisPoints(int basisPoints)
+{
+    if (basisPoints < kMinPriceAlertBasisPoints || basisPoints > kMaxPriceAlertBasisPoints)
+        throw Error(tr("The price alert must be from 0.01% to 100%."));
+    const int old = priceAlertBasisPoints();
+    if (old == basisPoints)
+        return;
+    Transaction transaction(m_db);
+    setValue(setting::PriceAlertBasisPoints, QString::number(basisPoints));
+    m_audit.record(audit::SettingsChanged,
+                   QStringLiteral("Price alert changed from %1 to %2 basis points.").arg(old).arg(basisPoints));
+    transaction.commit();
 }
 
 QString Settings::checkRestaurantName(const QString &name)

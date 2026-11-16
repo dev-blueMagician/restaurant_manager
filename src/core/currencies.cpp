@@ -150,16 +150,26 @@ void CurrencyService::add(const Currency &currency)
 
 bool CurrencyService::anyMoneyRecorded() const
 {
-    // Step 2 records money only as stock value. Later steps add receipts, payments, expenses and sales here.
-    return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM stock_movements)")).toInt() != 0;
+    // Stock value and deliveries so far. Steps 4 and 5 add sales, payments and expenses here and to the
+    // currencies_* triggers.
+    return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM stock_movements) "
+                                       "OR EXISTS (SELECT 1 FROM receipts)"))
+               .toInt()
+        != 0;
 }
 
 bool CurrencyService::moneyRecordedIn(const QString &code) const
 {
-    // Nothing is recorded in a foreign currency until purchasing (step 3). Receipts, returns, payments and
-    // expenses are checked here from then on.
-    Q_UNUSED(code);
-    return false;
+    // Deliveries, orders and catalogue prices in this currency. Step 5 adds payments and expenses.
+    Query q(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM receipts WHERE currency = :a) "
+                                 "OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = :b) "
+                                 "OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = :c)"));
+    const QString clean = code.trimmed().toUpper();
+    q.bind(QStringLiteral(":a"), clean);
+    q.bind(QStringLiteral(":b"), clean);
+    q.bind(QStringLiteral(":c"), clean);
+    q.exec();
+    return q.next() && q.int64(0) != 0;
 }
 
 bool CurrencyService::canChangeCodeAndDecimals(const QString &code) const

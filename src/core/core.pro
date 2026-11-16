@@ -27,6 +27,9 @@ HEADERS += \
     ingredients.h \
     stock.h \
     stockcount.h \
+    suppliers.h \
+    orders.h \
+    receipts.h \
     account.h \
     services.h \
     licence/crypto.h \
@@ -52,6 +55,9 @@ SOURCES += \
     ingredients.cpp \
     stock.cpp \
     stockcount.cpp \
+    suppliers.cpp \
+    orders.cpp \
+    receipts.cpp \
     account.cpp \
     services.cpp \
     licence/crypto.cpp \

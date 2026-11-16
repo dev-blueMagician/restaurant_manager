@@ -8,6 +8,8 @@
 #include "services.h"
 #include "settingspage.h"
 #include "stockpage.h"
+#include "supplierspage.h"
+#include "purchasingpage.h"
 #include "uihelpers.h"
 
 #include <QMetaObject>
@@ -87,6 +89,10 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         QWidget *page = nullptr;
         if (i == PageHome) {
             page = new HomePage(services);
+        } else if (i == PageSuppliers) {
+            page = new SuppliersPage(services);
+        } else if (i == PagePurchasing) {
+            page = new PurchasingPage(services);
         } else if (i == PageStock) {
             page = new StockPage(services);
         } else if (i == PageSettings) {

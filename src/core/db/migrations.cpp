@@ -427,6 +427,301 @@ const char *const kMigration2[] = {
     )SQL",
 };
 
+const char *const kMigration3[] = {
+    // Suppliers (FR-P1).
+    R"SQL(
+    CREATE TABLE suppliers (
+        id            INTEGER PRIMARY KEY,
+        name          TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 100),
+        contact       TEXT NOT NULL DEFAULT '',
+        phone         TEXT NOT NULL DEFAULT '',
+        email         TEXT NOT NULL DEFAULT '',
+        address       TEXT NOT NULL DEFAULT '',
+        tax_number    TEXT NOT NULL DEFAULT '',
+        currency      TEXT NOT NULL REFERENCES currencies (code),
+        payment_terms INTEGER NOT NULL DEFAULT 30
+                      CHECK (typeof(payment_terms) = 'integer' AND payment_terms BETWEEN 0 AND 365),
+        rating        INTEGER CHECK (rating IS NULL OR (typeof(rating) = 'integer' AND rating BETWEEN 1 AND 5)),
+        notes         TEXT NOT NULL DEFAULT '',
+        active        INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at    TEXT NOT NULL
+    )
+    )SQL",
+    R"SQL(
+    CREATE UNIQUE INDEX suppliers_unique_name ON suppliers (name COLLATE NOCASE)
+    )SQL",
+    // The ingredient's preferred supplier (FR-I1).
+    R"SQL(
+    ALTER TABLE ingredients ADD COLUMN supplier_id INTEGER REFERENCES suppliers (id)
+    )SQL",
+
+    // The supplier catalogue (FR-P2). pack_size is in thousandths of the ingredient's base unit. The last price is
+    // per pack, in last_currency, with its home-currency value at the time.
+    R"SQL(
+    CREATE TABLE supplier_items (
+        id              INTEGER PRIMARY KEY,
+        supplier_id     INTEGER NOT NULL REFERENCES suppliers (id),
+        ingredient_id   INTEGER NOT NULL REFERENCES ingredients (id),
+        code            TEXT NOT NULL DEFAULT '',
+        name            TEXT NOT NULL DEFAULT '',
+        pack            TEXT NOT NULL DEFAULT '',
+        pack_size       INTEGER NOT NULL CHECK (typeof(pack_size) = 'integer' AND pack_size > 0),
+        last_price      INTEGER CHECK (last_price IS NULL OR (typeof(last_price) = 'integer' AND last_price >= 0)),
+        last_currency   TEXT REFERENCES currencies (code),
+        last_price_home INTEGER CHECK (last_price_home IS NULL OR typeof(last_price_home) = 'integer'),
+        last_price_date TEXT,
+        active          INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at      TEXT NOT NULL,
+        CHECK ((last_price IS NULL) = (last_currency IS NULL)),
+        CHECK ((last_price IS NULL) = (last_price_home IS NULL))
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX supplier_items_by_supplier ON supplier_items (supplier_id)
+    )SQL",
+    R"SQL(
+    CREATE INDEX supplier_items_by_ingredient ON supplier_items (ingredient_id)
+    )SQL",
+
+    // Purchase orders (FR-P3). Packs are in thousandths, so half a case can be ordered.
+    R"SQL(
+    CREATE TABLE purchase_orders (
+        id            INTEGER PRIMARY KEY,
+        supplier_id   INTEGER NOT NULL REFERENCES suppliers (id),
+        order_date    TEXT NOT NULL )SQL" RM_DATE_CHECK("order_date") R"SQL(,
+        expected_date TEXT CHECK (expected_date IS NULL OR expected_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+        currency      TEXT NOT NULL REFERENCES currencies (code),
+        status        TEXT NOT NULL DEFAULT 'draft'
+                      CHECK (status IN ('draft', 'sent', 'partly_received', 'received', 'cancelled')),
+        note          TEXT NOT NULL DEFAULT '',
+        created_at    TEXT NOT NULL
+    )
+    )SQL",
+    R"SQL(
+    CREATE TABLE purchase_order_lines (
+        id       INTEGER PRIMARY KEY,
+        order_id INTEGER NOT NULL REFERENCES purchase_orders (id) ON DELETE CASCADE,
+        item_id  INTEGER NOT NULL REFERENCES supplier_items (id),
+        packs    INTEGER NOT NULL CHECK (typeof(packs) = 'integer' AND packs > 0),
+        price    INTEGER NOT NULL CHECK (typeof(price) = 'integer' AND price >= 0),
+        received INTEGER NOT NULL DEFAULT 0 CHECK (typeof(received) = 'integer' AND received >= 0),
+        UNIQUE (order_id, item_id)
+    )
+    )SQL",
+
+    // Deliveries (FR-P4). Amounts are in the receipt's currency; total is what is owed (FR-F1).
+    R"SQL(
+    CREATE TABLE receipts (
+        id              INTEGER PRIMARY KEY,
+        supplier_id     INTEGER NOT NULL REFERENCES suppliers (id),
+        order_id        INTEGER REFERENCES purchase_orders (id),
+        receipt_date    TEXT NOT NULL )SQL" RM_DATE_CHECK("receipt_date") R"SQL(,
+        invoice_number  TEXT NOT NULL DEFAULT '',
+        invoice_date    TEXT NOT NULL )SQL" RM_DATE_CHECK("invoice_date") R"SQL(,
+        due_date        TEXT NOT NULL )SQL" RM_DATE_CHECK("due_date") R"SQL(,
+        currency        TEXT NOT NULL REFERENCES currencies (code),
+        rate            INTEGER NOT NULL CHECK (typeof(rate) = 'integer' AND rate > 0),
+        subtotal        INTEGER NOT NULL CHECK (typeof(subtotal) = 'integer' AND subtotal >= 0),
+        discount        INTEGER NOT NULL DEFAULT 0 CHECK (typeof(discount) = 'integer' AND discount >= 0),
+        charges         INTEGER NOT NULL DEFAULT 0 CHECK (typeof(charges) = 'integer' AND charges >= 0),
+        total           INTEGER NOT NULL CHECK (typeof(total) = 'integer' AND total >= 0),
+        total_home      INTEGER NOT NULL CHECK (typeof(total_home) = 'integer'),
+        note            TEXT NOT NULL DEFAULT '',
+        status          TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted', 'reversed')),
+        created_at      TEXT NOT NULL,
+        reversed_at     TEXT,
+        reversal_reason TEXT,
+        CHECK (total = subtotal - discount + charges),
+        CHECK ((status = 'reversed') = (reversed_at IS NOT NULL))
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX receipts_by_supplier ON receipts (supplier_id, receipt_date)
+    )SQL",
+    R"SQL(
+    CREATE INDEX receipts_by_date ON receipts (receipt_date)
+    )SQL",
+    R"SQL(
+    CREATE TABLE receipt_lines (
+        id             INTEGER PRIMARY KEY,
+        receipt_id     INTEGER NOT NULL REFERENCES receipts (id),
+        item_id        INTEGER NOT NULL REFERENCES supplier_items (id),
+        order_line_id  INTEGER REFERENCES purchase_order_lines (id),
+        ingredient_id  INTEGER NOT NULL REFERENCES ingredients (id),
+        packs          INTEGER NOT NULL CHECK (typeof(packs) = 'integer' AND packs > 0),
+        pack_size      INTEGER NOT NULL CHECK (typeof(pack_size) = 'integer' AND pack_size > 0),
+        quantity       INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity > 0),
+        price          INTEGER NOT NULL CHECK (typeof(price) = 'integer' AND price >= 0),
+        amount         INTEGER NOT NULL CHECK (typeof(amount) = 'integer'),
+        discount_share INTEGER NOT NULL CHECK (typeof(discount_share) = 'integer'),
+        charge_share   INTEGER NOT NULL CHECK (typeof(charge_share) = 'integer'),
+        net_amount     INTEGER NOT NULL CHECK (typeof(net_amount) = 'integer'),
+        cost_home      INTEGER NOT NULL CHECK (typeof(cost_home) = 'integer'),
+        price_change   INTEGER CHECK (price_change IS NULL OR typeof(price_change) = 'integer'),
+        CHECK (net_amount = amount - discount_share + charge_share)
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX receipt_lines_by_receipt ON receipt_lines (receipt_id)
+    )SQL",
+    R"SQL(
+    CREATE INDEX receipt_lines_by_item ON receipt_lines (item_id)
+    )SQL",
+    R"SQL(
+    CREATE INDEX receipt_lines_by_ingredient ON receipt_lines (ingredient_id)
+    )SQL",
+
+    // Returns to supplier (FR-P6). The credit is in the receipt's currency and reduces what is owed.
+    R"SQL(
+    CREATE TABLE supplier_returns (
+        id              INTEGER PRIMARY KEY,
+        receipt_line_id INTEGER NOT NULL REFERENCES receipt_lines (id),
+        return_date     TEXT NOT NULL )SQL" RM_DATE_CHECK("return_date") R"SQL(,
+        quantity        INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity > 0),
+        credit          INTEGER NOT NULL CHECK (typeof(credit) = 'integer' AND credit >= 0),
+        credit_home     INTEGER NOT NULL CHECK (typeof(credit_home) = 'integer'),
+        reason          TEXT NOT NULL DEFAULT '',
+        status          TEXT NOT NULL DEFAULT 'posted' CHECK (status IN ('posted', 'reversed')),
+        created_at      TEXT NOT NULL,
+        reversed_at     TEXT,
+        CHECK ((status = 'reversed') = (reversed_at IS NOT NULL))
+    )
+    )SQL",
+    R"SQL(
+    CREATE INDEX supplier_returns_by_line ON supplier_returns (receipt_line_id)
+    )SQL",
+
+    // What caused a delivery or return movement in the stock ledger.
+    R"SQL(
+    ALTER TABLE stock_movements ADD COLUMN receipt_line_id INTEGER REFERENCES receipt_lines (id)
+    )SQL",
+    R"SQL(
+    ALTER TABLE stock_movements ADD COLUMN return_id INTEGER REFERENCES supplier_returns (id)
+    )SQL",
+
+    // --- Triggers ---
+
+    R"SQL(
+    CREATE TRIGGER stock_movements_source BEFORE INSERT ON stock_movements
+    WHEN (NEW.kind = 'receipt') <> (NEW.receipt_line_id IS NOT NULL)
+      OR (NEW.kind = 'return') <> (NEW.return_id IS NOT NULL)
+    BEGIN
+        SELECT RAISE(ABORT, 'A delivery or return movement must name its delivery line or return.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER purchase_orders_final BEFORE UPDATE ON purchase_orders
+    WHEN OLD.status = 'cancelled'
+    BEGIN
+        SELECT RAISE(ABORT, 'A cancelled purchase order can''t be changed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER purchase_orders_details_fixed BEFORE UPDATE OF supplier_id, currency ON purchase_orders
+    WHEN OLD.status <> 'draft' AND (NEW.supplier_id <> OLD.supplier_id OR NEW.currency <> OLD.currency)
+    BEGIN
+        SELECT RAISE(ABORT, 'Only a draft purchase order can be changed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER purchase_orders_kept BEFORE DELETE ON purchase_orders
+    WHEN OLD.status <> 'draft'
+    BEGIN
+        SELECT RAISE(ABORT, 'Only a draft purchase order can be deleted.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER purchase_order_lines_insert_draft BEFORE INSERT ON purchase_order_lines
+    WHEN (SELECT status FROM purchase_orders WHERE id = NEW.order_id) <> 'draft'
+    BEGIN
+        SELECT RAISE(ABORT, 'Only a draft purchase order can be changed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER purchase_order_lines_fixed BEFORE UPDATE OF item_id, packs, price ON purchase_order_lines
+    WHEN (SELECT status FROM purchase_orders WHERE id = OLD.order_id) <> 'draft'
+    BEGIN
+        SELECT RAISE(ABORT, 'Only a draft purchase order can be changed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER purchase_order_lines_delete_draft BEFORE DELETE ON purchase_order_lines
+    WHEN (SELECT status FROM purchase_orders WHERE id = OLD.order_id) NOT IN ('draft')
+    BEGIN
+        SELECT RAISE(ABORT, 'Only a draft purchase order can be changed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER receipts_fixed BEFORE UPDATE ON receipts
+    WHEN OLD.status = 'reversed' OR NEW.status <> 'reversed'
+      OR NEW.supplier_id <> OLD.supplier_id OR coalesce(NEW.order_id, 0) <> coalesce(OLD.order_id, 0)
+      OR NEW.receipt_date <> OLD.receipt_date OR NEW.invoice_number <> OLD.invoice_number
+      OR NEW.invoice_date <> OLD.invoice_date OR NEW.due_date <> OLD.due_date OR NEW.currency <> OLD.currency
+      OR NEW.rate <> OLD.rate OR NEW.subtotal <> OLD.subtotal OR NEW.discount <> OLD.discount
+      OR NEW.charges <> OLD.charges OR NEW.total <> OLD.total OR NEW.total_home <> OLD.total_home
+    BEGIN
+        SELECT RAISE(ABORT, 'A posted delivery can''t be changed. Reverse it and enter it again.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER receipts_kept BEFORE DELETE ON receipts
+    BEGIN
+        SELECT RAISE(ABORT, 'A posted delivery can''t be deleted. Reverse it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER receipt_lines_fixed BEFORE UPDATE ON receipt_lines
+    BEGIN
+        SELECT RAISE(ABORT, 'A posted delivery can''t be changed. Reverse it and enter it again.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER receipt_lines_kept BEFORE DELETE ON receipt_lines
+    BEGIN
+        SELECT RAISE(ABORT, 'A posted delivery can''t be deleted. Reverse it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER supplier_returns_fixed BEFORE UPDATE ON supplier_returns
+    WHEN OLD.status = 'reversed' OR NEW.status <> 'reversed' OR NEW.receipt_line_id <> OLD.receipt_line_id
+      OR NEW.return_date <> OLD.return_date OR NEW.quantity <> OLD.quantity OR NEW.credit <> OLD.credit
+      OR NEW.credit_home <> OLD.credit_home
+    BEGIN
+        SELECT RAISE(ABORT, 'A posted return can''t be changed. Reverse it and enter it again.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER supplier_returns_kept BEFORE DELETE ON supplier_returns
+    BEGIN
+        SELECT RAISE(ABORT, 'A posted return can''t be deleted. Reverse it instead.');
+    END
+    )SQL",
+
+    // FR-C1 and FR-C2, now that money is recorded in other currencies too.
+    "DROP TRIGGER currencies_code_fixed",
+    "DROP TRIGGER currencies_home_decimals_fixed",
+    R"SQL(
+    CREATE TRIGGER currencies_code_fixed BEFORE UPDATE OF code ON currencies
+    WHEN NEW.code <> OLD.code
+     AND (OLD.is_home = 0 OR EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM exchange_rates)
+          OR EXISTS (SELECT 1 FROM suppliers) OR EXISTS (SELECT 1 FROM receipts))
+    BEGIN
+        SELECT RAISE(ABORT, 'This currency code can''t be changed any more.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER currencies_decimals_fixed BEFORE UPDATE OF decimals ON currencies
+    WHEN NEW.decimals <> OLD.decimals
+     AND ((OLD.is_home = 1 AND (EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM receipts)))
+          OR EXISTS (SELECT 1 FROM receipts WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = OLD.code))
+    BEGIN
+        SELECT RAISE(ABORT, 'The decimal places of a currency can''t be changed once money has been recorded in it.');
+    END
+    )SQL",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -444,6 +739,7 @@ QList<QStringList> allMigrations()
     QList<QStringList> migrations;
     migrations << statements(kMigration1);
     migrations << statements(kMigration2);
+    migrations << statements(kMigration3);
     return migrations;
 }
 

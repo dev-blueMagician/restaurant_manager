@@ -46,6 +46,7 @@ private:
     QLineEdit *m_name;
     QComboBox *m_category;
     QComboBox *m_location;
+    QComboBox *m_supplier;
     QComboBox *m_baseUnit;
     QComboBox *m_displayUnit;
     QLineEdit *m_reorderLevel;

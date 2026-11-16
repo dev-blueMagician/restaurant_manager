@@ -16,11 +16,12 @@ namespace {
 const char kSelect[] =
     "SELECT i.id, i.name, i.category_id, i.location_id, i.base_unit, i.display_unit, i.reorder_level, "
     "i.reorder_quantity, i.notes, i.active, coalesce(c.name, ''), coalesce(l.name, ''), "
-    "s.on_hand, s.value, s.cost_qty, s.cost_value "
+    "s.on_hand, s.value, s.cost_qty, s.cost_value, coalesce(i.supplier_id, 0), coalesce(p.name, '') "
     "FROM ingredients i "
     "JOIN stock_levels s ON s.ingredient_id = i.id "
     "LEFT JOIN lists c ON c.id = i.category_id "
-    "LEFT JOIN lists l ON l.id = i.location_id ";
+    "LEFT JOIN lists l ON l.id = i.location_id "
+    "LEFT JOIN suppliers p ON p.id = i.supplier_id ";
 
 Ingredient readIngredient(const Query &query)
 {
@@ -41,6 +42,8 @@ Ingredient readIngredient(const Query &query)
     i.stockValue = query.int64(13);
     i.costQuantity = query.int64(14);
     i.costValue = query.int64(15);
+    i.supplierId = query.int64(16);
+    i.supplierName = query.text(17);
     return i;
 }
 
@@ -135,16 +138,26 @@ void IngredientService::check(Ingredient *i) const
         throw Error(tr("Reorder amounts can't be below zero."));
 
     // A category or location that has been deactivated may stay on an ingredient that already had it.
-    qint64 oldCategory = 0, oldLocation = 0;
+    qint64 oldCategory = 0, oldLocation = 0, oldSupplier = 0;
     if (i->id != 0) {
         const Ingredient old = get(i->id);
         oldCategory = old.categoryId;
         oldLocation = old.locationId;
+        oldSupplier = old.supplierId;
     }
     if (i->categoryId != oldCategory)
         m_lists.checkUsable(i->categoryId, ListKind::IngredientCategory);
     if (i->locationId != oldLocation)
         m_lists.checkUsable(i->locationId, ListKind::Location);
+    if (i->supplierId != oldSupplier && i->supplierId != 0) {
+        Query supplier(m_db, QStringLiteral("SELECT name, active FROM suppliers WHERE id = :id"));
+        supplier.bind(QStringLiteral(":id"), i->supplierId);
+        supplier.exec();
+        if (!supplier.next())
+            throw Error(tr("That supplier no longer exists."));
+        if (supplier.int64(1) == 0)
+            throw Error(tr("%1 has been deactivated.").arg(supplier.text(0)));
+    }
 }
 
 qint64 IngredientService::create(const Ingredient &ingredient)
@@ -154,12 +167,14 @@ qint64 IngredientService::create(const Ingredient &ingredient)
     check(&i);
 
     Transaction transaction(m_db);
-    Query query(m_db, QStringLiteral("INSERT INTO ingredients (name, category_id, location_id, base_unit, display_unit, "
-                                     "reorder_level, reorder_quantity, notes, active, created_at) VALUES (:name, :category, "
-                                     ":location, :base, :display, :level, :quantity, :notes, :active, :now)"));
+    Query query(m_db, QStringLiteral("INSERT INTO ingredients (name, category_id, location_id, supplier_id, base_unit, "
+                                     "display_unit, reorder_level, reorder_quantity, notes, active, created_at) VALUES "
+                                     "(:name, :category, :location, :supplier, :base, :display, :level, :quantity, :notes, "
+                                     ":active, :now)"));
     query.bind(QStringLiteral(":name"), i.name);
     query.bind(QStringLiteral(":category"), idOrNull(i.categoryId));
     query.bind(QStringLiteral(":location"), idOrNull(i.locationId));
+    query.bind(QStringLiteral(":supplier"), idOrNull(i.supplierId));
     query.bind(QStringLiteral(":base"), int(i.baseUnit));
     query.bind(QStringLiteral(":display"), i.displayUnit);
     query.bind(QStringLiteral(":level"), i.reorderLevel);
@@ -187,11 +202,13 @@ void IngredientService::update(const Ingredient &ingredient)
 
     Transaction transaction(m_db);
     Query query(m_db, QStringLiteral("UPDATE ingredients SET name = :name, category_id = :category, location_id = :location, "
-                                     "base_unit = :base, display_unit = :display, reorder_level = :level, "
-                                     "reorder_quantity = :quantity, notes = :notes, active = :active WHERE id = :id"));
+                                     "supplier_id = :supplier, base_unit = :base, display_unit = :display, "
+                                     "reorder_level = :level, reorder_quantity = :quantity, notes = :notes, "
+                                     "active = :active WHERE id = :id"));
     query.bind(QStringLiteral(":name"), i.name);
     query.bind(QStringLiteral(":category"), idOrNull(i.categoryId));
     query.bind(QStringLiteral(":location"), idOrNull(i.locationId));
+    query.bind(QStringLiteral(":supplier"), idOrNull(i.supplierId));
     query.bind(QStringLiteral(":base"), int(i.baseUnit));
     query.bind(QStringLiteral(":display"), i.displayUnit);
     query.bind(QStringLiteral(":level"), i.reorderLevel);

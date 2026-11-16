@@ -49,6 +49,8 @@ bool parseMoney(const QString &text, const Currency &currency, qint64 *minor);
 // Exchange rates are whole units of 10^-10 (NFR-3). "1 USD = 32.45 TWD" is stored as 324500000000, and always
 // means home-currency units per one unit of the other currency.
 const int kRateScale = 10;
+// The rate of the home currency against itself: 1.
+const qint64 kRateOne = 10000000000LL;
 
 // Parses a rate typed by the manager, such as "32.45". It must be above zero, with up to 10 decimals (FR-C3).
 bool parseRate(const QString &text, qint64 *rate);

@@ -39,6 +39,8 @@ private slots:
     void mulDivScaling();
     void mulDivLimits();
     void checkedArithmetic();
+    void allocation();
+    void priceChange();
 
     void parseScaled_data();
     void parseScaled();
@@ -121,6 +123,35 @@ void TestMoney::checkedArithmetic()
     QVERIFY_EXCEPTION_THROWN(checkedAdd(kMin, -1), Error);
     QCOMPARE(checkedMul(-4, 5), qint64(-20));
     QVERIFY_EXCEPTION_THROWN(checkedMul(kMax / 2 + 1, 2), Error);
+}
+
+void TestMoney::allocation()
+{
+    // The parts always add up to the total; rounding's leftover goes to the largest weight.
+    QCOMPARE(allocate(100, QList<qint64>() << 1 << 1 << 1), QList<qint64>() << 34 << 33 << 33);
+    QCOMPARE(allocate(150, QList<qint64>() << 600 << 900), QList<qint64>() << 60 << 90);
+    QCOMPARE(allocate(10, QList<qint64>() << 1 << 5 << 2), QList<qint64>() << 1 << 6 << 3);
+    QCOMPARE(allocate(10, QList<qint64>() << 0 << 0), QList<qint64>() << 10 << 0);
+    QCOMPARE(allocate(0, QList<qint64>() << 3 << 7), QList<qint64>() << 0 << 0);
+    QCOMPARE(allocate(-7, QList<qint64>() << 1 << 1), QList<qint64>() << -3 << -4);
+    QCOMPARE(allocate(5, QList<qint64>()), QList<qint64>());
+    for (qint64 total : { 1LL, 7LL, 99LL, 1000003LL }) {
+        const QList<qint64> parts = allocate(total, QList<qint64>() << 3 << 3 << 3 << 1);
+        qint64 sum = 0;
+        for (qint64 p : parts)
+            sum += p;
+        QCOMPARE(sum, total);
+    }
+}
+
+void TestMoney::priceChange()
+{
+    QCOMPARE(priceChangeBasisPoints(110, 1000, 100, 1000), qint64(1000));  // +10%
+    QCOMPARE(priceChangeBasisPoints(90, 1000, 100, 1000), qint64(-1000));  // -10%
+    QCOMPARE(priceChangeBasisPoints(100, 2000, 100, 1000), qint64(-5000)); // same price for twice as much
+    QCOMPARE(priceChangeBasisPoints(340, 6000, 330, 6000), qint64(303));   // +3.03%
+    QCOMPARE(priceChangeBasisPoints(100, 1000, 100, 1000), qint64(0));
+    QVERIFY_EXCEPTION_THROWN(priceChangeBasisPoints(100, 1000, 0, 1000), Error);
 }
 
 void TestMoney::parseScaled_data()

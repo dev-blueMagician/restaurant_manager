@@ -1,6 +1,7 @@
 #include "settingspage.h"
 
 #include "accountdialogs.h"
+#include "decimal.h"
 #include "error.h"
 #include "services.h"
 #include "settings.h"
@@ -76,6 +77,26 @@ SettingsPage::SettingsPage(Services &services, QWidget *parent)
     securityForm->addRow(m_securityMessage);
     layout->addWidget(securityBox);
 
+    // Purchasing
+    QGroupBox *purchasingBox = new QGroupBox(tr("Purchasing"));
+    QFormLayout *purchasingForm = new QFormLayout(purchasingBox);
+    m_priceAlert = new QLineEdit;
+    m_priceAlert->setObjectName(QStringLiteral("priceAlert"));
+    m_priceAlert->setMaximumWidth(100);
+    QPushButton *savePriceAlert = new QPushButton(tr("Sav&e"));
+    savePriceAlert->setObjectName(QStringLiteral("savePriceAlert"));
+    QHBoxLayout *alertRow = new QHBoxLayout;
+    alertRow->addWidget(m_priceAlert);
+    alertRow->addWidget(ui::plainLabel(QStringLiteral("%")));
+    alertRow->addWidget(savePriceAlert);
+    alertRow->addStretch(1);
+    purchasingForm->addRow(tr("Flag a price change of &more than:"), alertRow);
+    m_purchasingMessage = ui::messageLabel();
+    purchasingForm->addRow(m_purchasingMessage);
+    layout->addWidget(purchasingBox);
+    connect(savePriceAlert, &QPushButton::clicked, this, &SettingsPage::savePriceAlert);
+    connect(m_priceAlert, &QLineEdit::returnPressed, this, &SettingsPage::savePriceAlert);
+
     layout->addStretch(1);
 
     connect(saveRestaurant, &QPushButton::clicked, this, &SettingsPage::saveRestaurant);
@@ -92,6 +113,7 @@ void SettingsPage::load()
         m_name->setText(m_services.settings().restaurantName());
         m_address->setPlainText(m_services.settings().restaurantAddress());
         m_idleMinutes->setValue(m_services.settings().idleLockMinutes());
+        m_priceAlert->setText(formatScaled(m_services.settings().priceAlertBasisPoints(), 2, 0));
         m_username->setText(m_services.account().username());
     } catch (const Error &e) {
         ui::setMessage(m_restaurantMessage, e.message());
@@ -121,6 +143,22 @@ void SettingsPage::saveIdleLock()
     }
     ui::setMessage(m_securityMessage, tr("Saved."), false);
     emit idleMinutesChanged(m_idleMinutes->value());
+}
+
+void SettingsPage::savePriceAlert()
+{
+    qint64 basisPoints = 0;
+    if (!parseScaled(m_priceAlert->text(), 2, &basisPoints)) {
+        ui::setMessage(m_purchasingMessage, tr("Enter a percentage, such as 5 or 2.5."));
+        return;
+    }
+    try {
+        m_services.settings().setPriceAlertBasisPoints(int(qBound<qint64>(-1, basisPoints, 1000000)));
+    } catch (const Error &e) {
+        ui::setMessage(m_purchasingMessage, e.message());
+        return;
+    }
+    ui::setMessage(m_purchasingMessage, tr("Saved."), false);
 }
 
 void SettingsPage::changePassword()

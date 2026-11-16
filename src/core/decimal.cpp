@@ -119,6 +119,44 @@ qint64 checkedMul(qint64 a, qint64 b)
     return result;
 }
 
+QList<qint64> allocate(qint64 total, const QList<qint64> &weights)
+{
+    QList<qint64> parts;
+    if (weights.isEmpty())
+        return parts;
+    qint64 sum = 0;
+    int largest = 0;
+    for (int i = 0; i < weights.size(); ++i) {
+        sum = checkedAdd(sum, weights.at(i));
+        if (weights.at(i) > weights.at(largest))
+            largest = i;
+    }
+    if (sum == 0) {
+        for (int i = 0; i < weights.size(); ++i)
+            parts << (i == 0 ? total : 0);
+        return parts;
+    }
+    qint64 given = 0;
+    for (int i = 0; i < weights.size(); ++i) {
+        const qint64 part = mulDiv(total, weights.at(i), sum);
+        parts << part;
+        given = checkedAdd(given, part);
+    }
+    parts[largest] = checkedAdd(parts.at(largest), total - given);
+    return parts;
+}
+
+qint64 priceChangeBasisPoints(qint64 newPrice, qint64 newQuantity, qint64 oldPrice, qint64 oldQuantity)
+{
+    if (oldPrice <= 0 || newQuantity <= 0 || oldQuantity <= 0)
+        throw Error(QCoreApplication::translate("Decimal", "A price change needs an old price above zero."));
+    // (new / newQuantity - old / oldQuantity) / (old / oldQuantity) = (new * oldQuantity - old * newQuantity)
+    // / (old * newQuantity), worked out in 128 bits.
+    const Wide numerator = wideMul(newPrice, oldQuantity) - wideMul(oldPrice, newQuantity);
+    const Wide denominator = wideMul(oldPrice, newQuantity);
+    return roundedDivide(wideMul(numerator, 10000), denominator);
+}
+
 bool parseScaled(const QString &text, int scale, qint64 *out)
 {
     if (scale < 0 || scale > 18)

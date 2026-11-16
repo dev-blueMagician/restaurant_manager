@@ -32,6 +32,7 @@ signals:
 private slots:
     void saveRestaurant();
     void saveIdleLock();
+    void savePriceAlert();
     void changePassword();
     void changeUsername();
 
@@ -45,6 +46,8 @@ private:
     QSpinBox *m_idleMinutes;
     QLabel *m_securityMessage;
     QLabel *m_username;
+    QLineEdit *m_priceAlert;
+    QLabel *m_purchasingMessage;
 };
 
 } // namespace rm

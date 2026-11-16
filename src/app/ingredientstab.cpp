@@ -4,6 +4,7 @@
 #include "error.h"
 #include "ingredients.h"
 #include "lists.h"
+#include "pickers.h"
 #include "services.h"
 #include "uihelpers.h"
 
@@ -87,6 +88,10 @@ IngredientDialog::IngredientDialog(Services &services, qint64 id, QWidget *paren
     m_location->setObjectName(QStringLiteral("location"));
     fillListCombo(m_location, services.lists(), ListKind::Location, ingredient.locationId, tr("(none)"));
     form->addRow(tr("Storage &location:"), m_location);
+    m_supplier = new QComboBox;
+    m_supplier->setObjectName(QStringLiteral("supplier"));
+    ui::fillSuppliers(m_supplier, services.suppliers(), ingredient.supplierId, tr("(none)"));
+    form->addRow(tr("Preferred s&upplier:"), m_supplier);
 
     m_baseUnit = new QComboBox;
     m_baseUnit->setObjectName(QStringLiteral("baseUnit"));
@@ -217,6 +222,7 @@ void IngredientDialog::save()
     i.name = m_name->text();
     i.categoryId = m_category->currentData().toLongLong();
     i.locationId = m_location->currentData().toLongLong();
+    i.supplierId = m_supplier->currentData().toLongLong();
     i.baseUnit = currentBase();
     i.displayUnit = currentUnit().symbol;
     i.notes = m_notes->toPlainText();

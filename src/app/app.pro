@@ -4,7 +4,7 @@
 TEMPLATE = lib
 TARGET = rmapp
 CONFIG += staticlib
-QT += widgets sql
+QT += widgets sql printsupport
 
 include($$RM_ROOT/common.pri)
 
@@ -31,6 +31,12 @@ HEADERS += \
     stockentrytab.h \
     countstab.h \
     movementstab.h \
+    pickers.h \
+    supplierspage.h \
+    receiptsui.h \
+    ordersui.h \
+    returnsui.h \
+    purchasingpage.h \
     startup.h
 
 SOURCES += \
@@ -53,4 +59,10 @@ SOURCES += \
     stockentrytab.cpp \
     countstab.cpp \
     movementstab.cpp \
+    pickers.cpp \
+    supplierspage.cpp \
+    receiptsui.cpp \
+    ordersui.cpp \
+    returnsui.cpp \
+    purchasingpage.cpp \
     startup.cpp

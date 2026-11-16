@@ -23,11 +23,15 @@ public:
 public slots:
     void refresh();
 
+private slots:
+    void createOrders();
+
 private:
     Services &m_services;
     QTableView *m_table;
     QStandardItemModel *m_model;
     QLabel *m_summary;
+    QLabel *m_message;
 };
 
 // The "Ingredients & stock" page (section 5): its tabs refresh whenever they are shown.

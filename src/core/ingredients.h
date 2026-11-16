@@ -22,6 +22,7 @@ struct Ingredient
     QString name;
     qint64 categoryId = 0; // 0 = none
     qint64 locationId = 0; // 0 = none
+    qint64 supplierId = 0; // the preferred supplier; 0 = none
     BaseUnit baseUnit = BaseUnit::Gram;
     QString displayUnit = QStringLiteral("g");
     qint64 reorderLevel = 0;    // 0 = no reorder level
@@ -32,6 +33,7 @@ struct Ingredient
     // Read only: names of the list items, and the stock level.
     QString categoryName;
     QString locationName;
+    QString supplierName;
     qint64 onHand = 0;
     qint64 stockValue = 0;
     qint64 costQuantity = 0; // the weighted average cost is costValue / costQuantity

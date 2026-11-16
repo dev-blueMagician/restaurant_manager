@@ -6,4 +6,5 @@ SUBDIRS = \
     tst_database \
     tst_account \
     tst_stock \
+    tst_purchasing \
     tst_screens

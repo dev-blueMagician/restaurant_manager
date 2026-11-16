@@ -12,8 +12,16 @@
 #include "keygenwindow.h"
 #include "liststab.h"
 #include "movementstab.h"
+#include "orders.h"
+#include "ordersui.h"
+#include "purchasingpage.h"
+#include "receipts.h"
+#include "receiptsui.h"
+#include "returnsui.h"
 #include "stockentrytab.h"
 #include "stockpage.h"
+#include "suppliers.h"
+#include "supplierspage.h"
 #include "uihelpers.h"
 #include "licence/crypto.h"
 #include "licence/issuelog.h"
@@ -39,6 +47,7 @@
 #include <QStandardItemModel>
 #include <QTabWidget>
 #include <QTableView>
+#include <QTableWidget>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
@@ -157,9 +166,23 @@ private slots:
     void movementsTab();
     void stockPage();
 
+    // Step 3
+    void supplierDialogs();
+    void suppliersPage();
+    void receiptDialog();
+    void foreignReceiptSavesRate();
+    void receiptView();
+    void orderScreens();
+    void returnScreens();
+    void lowStockOrders();
+    void priceAlertSetting();
+
 private:
     void createAccount();
     qint64 makeIngredient(const QString &name);
+    qint64 makeSupplier(const QString &name, const QString &currency = QStringLiteral("TWD"));
+    qint64 makeItem(qint64 supplierId, qint64 ingredientId, qint64 packSize, qint64 price = -1);
+    qint64 postDelivery(qint64 supplierId, qint64 itemId, qint64 packs, qint64 price, int daysAgo = 0);
 
     QScopedPointer<QTemporaryDir> m_dir;
     FakeClock m_clock;
@@ -200,6 +223,44 @@ qint64 TestScreens::makeIngredient(const QString &name)
     i.name = name;
     i.displayUnit = QStringLiteral("kg");
     return m_services->ingredients().create(i);
+}
+
+qint64 TestScreens::makeSupplier(const QString &name, const QString &currency)
+{
+    Supplier s;
+    s.name = name;
+    s.currency = currency;
+    return m_services->suppliers().create(s);
+}
+
+qint64 TestScreens::makeItem(qint64 supplierId, qint64 ingredientId, qint64 packSize, qint64 price)
+{
+    SupplierItem item;
+    item.supplierId = supplierId;
+    item.ingredientId = ingredientId;
+    item.packSize = packSize;
+    item.pack = QStringLiteral("Bag");
+    if (price >= 0) {
+        item.hasPrice = true;
+        item.lastPrice = price;
+        item.lastCurrency = m_services->suppliers().get(supplierId).currency;
+    }
+    return m_services->suppliers().addItem(item);
+}
+
+qint64 TestScreens::postDelivery(qint64 supplierId, qint64 itemId, qint64 packs, qint64 price, int daysAgo)
+{
+    ReceiptInput in;
+    in.supplierId = supplierId;
+    in.date = localToday(m_clock).addDays(-daysAgo);
+    in.invoiceDate = in.date;
+    in.currency = m_services->suppliers().get(supplierId).currency;
+    ReceiptLineInput line;
+    line.itemId = itemId;
+    line.packs = packs;
+    line.price = price;
+    in.lines << line;
+    return m_services->receipts().post(in);
 }
 
 void TestScreens::createAccount()
@@ -969,6 +1030,335 @@ void TestScreens::stockPage()
         settings->setCurrentIndex(tab);
         QVERIFY(settings->currentWidget()->isVisible());
     }
+}
+
+// --- Step 3 ---
+
+void TestScreens::supplierDialogs()
+{
+    createAccount();
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+
+    SupplierDialog add(*m_services, 0);
+    add.show();
+    find<QLineEdit>(&add, "name")->setText(QStringLiteral("Fresh Farm"));
+    find<QLineEdit>(&add, "email")->setText(QStringLiteral("orders@farm.example"));
+    find<QSpinBox>(&add, "terms")->setValue(14);
+    chooseData(find<QComboBox>(&add, "rating"), 4);
+    find<QPushButton>(&add, "save")->click();
+    QCOMPARE(add.result(), int(QDialog::Accepted));
+    const Supplier farm = m_services->suppliers().get(add.supplierId());
+    QCOMPARE(farm.currency, QStringLiteral("TWD")); // the home currency by default
+    QCOMPARE(farm.paymentTerms, 14);
+    QCOMPARE(farm.rating, 4);
+
+    SupplierItemDialog item(*m_services, farm.id, 0);
+    item.show();
+    chooseData(find<QComboBox>(&item, "ingredient"), flour);
+    find<QLineEdit>(&item, "pack")->setText(QStringLiteral("Bag 25 kg"));
+    find<QLineEdit>(&item, "packSize")->setText(QStringLiteral("lots"));
+    find<QPushButton>(&item, "save")->click();
+    QVERIFY(item.isVisible()); // "lots" isn't a quantity
+    find<QLineEdit>(&item, "packSize")->setText(QStringLiteral("25"));
+    find<QCheckBox>(&item, "hasPrice")->setChecked(true);
+    find<QLineEdit>(&item, "price")->setText(QStringLiteral("900"));
+    find<QPushButton>(&item, "save")->click();
+    QCOMPARE(item.result(), int(QDialog::Accepted));
+    const SupplierItem saved = m_services->suppliers().item(item.itemId());
+    QCOMPARE(saved.packSize, 25 * kKg);
+    QCOMPARE(saved.lastPrice, qint64(900));
+    QCOMPARE(saved.lastPriceHome, qint64(900));
+
+    // The ingredient dialog offers the supplier as its preferred supplier.
+    IngredientDialog ingredient(*m_services, flour);
+    chooseData(find<QComboBox>(&ingredient, "supplier"), farm.id);
+    find<QPushButton>(&ingredient, "save")->click();
+    QCOMPARE(m_services->ingredients().get(flour).supplierName, QStringLiteral("Fresh Farm"));
+}
+
+void TestScreens::suppliersPage()
+{
+    createAccount();
+    const qint64 milk = makeIngredient(QStringLiteral("Milk"));
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 dairy = makeSupplier(QStringLiteral("Dairy Co"));
+    makeItem(farm, milk, 6 * kKg, 450);
+    makeItem(dairy, milk, 10 * kKg, 700);
+
+    SuppliersPage page(*m_services);
+    page.show();
+    QTableView *suppliers = find<QTableView>(&page, "suppliersTable");
+    QCOMPARE(rowCount(suppliers), 2);
+    QVERIFY(selectRowWithText(suppliers, 0, QStringLiteral("Fresh Farm")));
+    QTableView *items = find<QTableView>(&page, "itemsTable");
+    QCOMPARE(rowCount(items), 1);
+    QCOMPARE(cellText(items, 0, 3), QStringLiteral("NT$ 450"));
+    QCOMPARE(cellText(items, 0, 4), QStringLiteral("NT$ 75 per kg"));
+
+    find<QPushButton>(&page, "toggleSupplier")->click();
+    QCOMPARE(rowCount(suppliers), 1);
+    find<QCheckBox>(&page, "showInactive")->setChecked(true);
+    QCOMPARE(rowCount(suppliers), 2);
+
+    // Price comparison: Dairy Co is cheaper per kg (70 against 75).
+    page.tabs()->setCurrentIndex(1);
+    QComboBox *ingredient = find<QComboBox>(&page, "ingredient");
+    chooseData(ingredient, milk);
+    QTableView *comparison = find<QTableView>(&page, "comparisonTable");
+    QCOMPARE(rowCount(comparison), 2);
+    QCOMPARE(cellText(comparison, 0, 0), QStringLiteral("Dairy Co"));
+    QCOMPARE(cellText(comparison, 0, 4), QStringLiteral("NT$ 70 per kg"));
+}
+
+void TestScreens::receiptDialog()
+{
+    createAccount();
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 bag = makeItem(farm, flour, 25 * kKg, 900);
+    postDelivery(farm, bag, 1000, 900, 5); // an earlier price to compare with
+
+    ReceiptDialog dialog(*m_services);
+    dialog.show();
+    QCOMPARE(find<QComboBox>(&dialog, "supplier")->currentData().toLongLong(), farm);
+    QVERIFY(!find<QPushButton>(&dialog, "post")->isEnabled()); // nothing to post yet
+    find<QLineEdit>(&dialog, "invoiceNumber")->setText(QStringLiteral("FF-1001"));
+    QCOMPARE(find<QLineEdit>(&dialog, "newPrice")->text(), QStringLiteral("900")); // the last price
+    find<QLineEdit>(&dialog, "newPacks")->setText(QStringLiteral("2"));
+    find<QLineEdit>(&dialog, "newPrice")->setText(QStringLiteral("1,000"));
+    find<QPushButton>(&dialog, "addLine")->click();
+    QCOMPARE(dialog.lineCount(), 1);
+    find<QLineEdit>(&dialog, "charges")->setText(QStringLiteral("50"));
+
+    QTableWidget *lines = find<QTableWidget>(&dialog, "linesTable");
+    QCOMPARE(lines->item(0, 3)->text(), QStringLiteral("2,000"));
+    QCOMPARE(lines->item(0, 4)->text(), QStringLiteral("NT$ 2,050"));
+    QCOMPARE(lines->item(0, 5)->text(), QStringLiteral("+11.11%")); // 1,000 against 900: above the 5% alert
+    QVERIFY(find<QLabel>(&dialog, "totals")->text().contains(QStringLiteral("NT$ 2,050")));
+    QVERIFY(find<QLabel>(&dialog, "totals")->text().contains(QStringLiteral("alert")));
+
+    // A bad number stops posting until it is fixed.
+    lines->item(0, 1)->setText(QStringLiteral("two"));
+    QVERIFY(!find<QPushButton>(&dialog, "post")->isEnabled());
+    lines->item(0, 1)->setText(QStringLiteral("2"));
+    QVERIFY(find<QPushButton>(&dialog, "post")->isEnabled());
+
+    find<QPushButton>(&dialog, "post")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    const Receipt r = m_services->receipts().get(dialog.receiptId());
+    QCOMPARE(r.invoiceNumber, QStringLiteral("FF-1001"));
+    QCOMPARE(r.total, qint64(2050));
+    QCOMPARE(m_services->ingredients().get(flour).onHand, 75 * kKg);
+}
+
+void TestScreens::foreignReceiptSavesRate()
+{
+    createAccount();
+    m_services->currencies().add(Currency(QStringLiteral("USD"), QStringLiteral("US dollar"), QStringLiteral("$"), 2));
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    const qint64 global = makeSupplier(QStringLiteral("Global Foods"), QStringLiteral("USD"));
+    const qint64 bag = makeItem(global, flour, 25 * kKg);
+
+    ReceiptDialog dialog(*m_services);
+    dialog.show();
+    QCOMPARE(find<QComboBox>(&dialog, "currency")->currentData().toString(), QStringLiteral("USD"));
+    // FR-C6: no rate yet, so the form asks for one and offers to save it.
+    QVERIFY(find<QLineEdit>(&dialog, "rate")->text().isEmpty());
+    QVERIFY(isShown(find<QCheckBox>(&dialog, "saveRate")));
+    QVERIFY(find<QCheckBox>(&dialog, "saveRate")->isChecked());
+    dialog.addLine(bag, QStringLiteral("1"), QStringLiteral("30.00"));
+    QVERIFY(!find<QPushButton>(&dialog, "post")->isEnabled());
+    find<QLineEdit>(&dialog, "rate")->setText(QStringLiteral("32.5"));
+    QVERIFY(find<QLabel>(&dialog, "totals")->text().contains(QStringLiteral("USD 30.00 | NT$ 975")));
+    find<QPushButton>(&dialog, "post")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    ExchangeRate saved;
+    QVERIFY(m_services->currencies().rateOn(QStringLiteral("USD"), localToday(m_clock), &saved));
+    QCOMPARE(saved.rate, qint64(325000000000LL));
+
+    // Next time the rate is filled in from the list.
+    ReceiptDialog next(*m_services);
+    QCOMPARE(find<QLineEdit>(&next, "rate")->text(), QStringLiteral("32.5"));
+    QVERIFY(!find<QCheckBox>(&next, "saveRate")->isChecked());
+}
+
+void TestScreens::receiptView()
+{
+    createAccount();
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 bag = makeItem(farm, flour, 25 * kKg);
+    const qint64 id = postDelivery(farm, bag, 1000, 900);
+
+    ReceiptsTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "receiptsTable");
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 4), QStringLiteral("NT$ 900"));
+    QCOMPARE(cellText(table, 0, 6), QStringLiteral("Posted"));
+
+    ReceiptViewDialog view(*m_services, id);
+    view.show();
+    QCOMPARE(rowCount(find<QTableView>(&view, "linesTable")), 1);
+    QVERIFY(find<QPushButton>(&view, "reverse")->isEnabled());
+    find<QPushButton>(&view, "reverse")->click();
+    QVERIFY(!m_services->receipts().get(id).reversed); // a reason is needed
+    find<QLineEdit>(&view, "reason")->setText(QStringLiteral("Wrong supplier"));
+    find<QPushButton>(&view, "reverse")->click();
+    QVERIFY(m_services->receipts().get(id).reversed);
+    QVERIFY(!find<QPushButton>(&view, "reverse")->isEnabled());
+    QVERIFY(!find<QPushButton>(&view, "returnGoods")->isEnabled());
+    QVERIFY(find<QLabel>(&view, "header")->text().contains(QStringLiteral("Wrong supplier")));
+    tab.refresh();
+    QCOMPARE(cellText(table, 0, 6), QStringLiteral("Reversed"));
+}
+
+void TestScreens::orderScreens()
+{
+    createAccount();
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 bag = makeItem(farm, flour, 25 * kKg, 900);
+
+    OrderDialog dialog(*m_services, 0);
+    dialog.show();
+    QCOMPARE(find<QLineEdit>(&dialog, "newPrice")->text(), QStringLiteral("900"));
+    find<QLineEdit>(&dialog, "newPacks")->setText(QStringLiteral("4"));
+    find<QPushButton>(&dialog, "addLine")->click();
+    find<QLineEdit>(&dialog, "newPacks")->setText(QStringLiteral("1"));
+    find<QPushButton>(&dialog, "addLine")->click(); // the same item again is refused
+    QCOMPARE(dialog.lineCount(), 1);
+    QCOMPARE(find<QLabel>(&dialog, "total")->text(), QStringLiteral("Total TWD 3,600"));
+    find<QCheckBox>(&dialog, "hasExpected")->setChecked(true);
+    find<QLineEdit>(&dialog, "note")->setText(QStringLiteral("Morning delivery"));
+    find<QPushButton>(&dialog, "save")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    const PurchaseOrder order = m_services->orders().get(dialog.orderId());
+    QCOMPARE(order.lines.size(), 1);
+    QCOMPARE(order.lines.first().itemId, bag);
+    QVERIFY(order.expectedDate.isValid());
+
+    OrdersTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "ordersTable");
+    QCOMPARE(rowCount(table), 1);
+    table->selectRow(0);
+    QVERIFY(find<QPushButton>(&tab, "editOrder")->isEnabled());
+    QVERIFY(!find<QPushButton>(&tab, "receive")->isEnabled());
+    find<QPushButton>(&tab, "markSent")->click();
+    QCOMPARE(m_services->orders().get(order.id).status, OrderStatus::Sent);
+    QVERIFY(find<QPushButton>(&tab, "receive")->isEnabled());
+    QVERIFY(!find<QPushButton>(&tab, "editOrder")->isEnabled());
+
+    // The order as a PDF to send.
+    const QString path = m_dir->filePath(QStringLiteral("order.pdf"));
+    QString error;
+    QVERIFY2(tab.exportPdf(order.id, path, &error), qPrintable(error));
+    QFile pdf(path);
+    QVERIFY(pdf.open(QIODevice::ReadOnly));
+    QVERIFY(pdf.read(5) == "%PDF-");
+
+    // Receiving starts from the order's outstanding lines.
+    ReceiptDialog receive(*m_services, order.id);
+    QCOMPARE(find<QComboBox>(&receive, "order")->currentData().toLongLong(), order.id);
+    QCOMPARE(receive.lineCount(), 1);
+    QTableWidget *lines = find<QTableWidget>(&receive, "linesTable");
+    QCOMPARE(lines->item(0, 1)->text(), QStringLiteral("4"));
+    lines->item(0, 1)->setText(QStringLiteral("3"));
+    find<QPushButton>(&receive, "post")->click();
+    QCOMPARE(receive.result(), int(QDialog::Accepted));
+    QCOMPARE(m_services->orders().get(order.id).status, OrderStatus::PartlyReceived);
+
+    tab.refresh();
+    table->selectRow(0);
+    find<QPushButton>(&tab, "cancelOrder")->click();
+    QCOMPARE(m_services->orders().get(order.id).status, OrderStatus::Cancelled);
+    QCOMPARE(rowCount(table), 0); // closed orders are hidden
+    find<QCheckBox>(&tab, "showClosed")->setChecked(true);
+    QCOMPARE(rowCount(table), 1);
+}
+
+void TestScreens::returnScreens()
+{
+    createAccount();
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    const qint64 bag = makeItem(farm, flour, 25 * kKg);
+    const qint64 receiptId = postDelivery(farm, bag, 1000, 900);
+
+    ReturnDialog dialog(*m_services, receiptId);
+    dialog.show();
+    QCOMPARE(find<QComboBox>(&dialog, "receipt")->currentData().toLongLong(), receiptId);
+    QCOMPARE(find<QComboBox>(&dialog, "line")->count(), 1);
+    find<QLineEdit>(&dialog, "quantity")->setText(QStringLiteral("5"));
+    QCOMPARE(find<QLineEdit>(&dialog, "credit")->text(), QStringLiteral("180")); // 5 of 25 kg at 900
+    find<QPushButton>(&dialog, "post")->click();
+    QVERIFY(dialog.isVisible()); // a reason is needed
+    find<QLineEdit>(&dialog, "reason")->setText(QStringLiteral("Bag torn"));
+    find<QPushButton>(&dialog, "post")->click();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    QCOMPARE(m_services->ingredients().get(flour).onHand, 20 * kKg);
+
+    ReturnsTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "returnsTable");
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 5), QStringLiteral("NT$ 180"));
+    table->selectRow(0);
+    find<QPushButton>(&tab, "reverseReturn")->click();
+    QCOMPARE(cellText(table, 0, 7), QStringLiteral("Reversed"));
+    QCOMPARE(m_services->ingredients().get(flour).onHand, 25 * kKg);
+
+    // The price changes tab lists alerts.
+    postDelivery(farm, bag, 1000, 1000);
+    PriceChangesTab changes(*m_services);
+    changes.show();
+    QCOMPARE(rowCount(find<QTableView>(&changes, "changesTable")), 1);
+    QCOMPARE(cellText(find<QTableView>(&changes, "changesTable"), 0, 4), QStringLiteral("+11.11%"));
+}
+
+void TestScreens::lowStockOrders()
+{
+    createAccount();
+    const qint64 flour = makeIngredient(QStringLiteral("Flour"));
+    const qint64 salt = makeIngredient(QStringLiteral("Salt"));
+    const qint64 farm = makeSupplier(QStringLiteral("Fresh Farm"));
+    makeItem(farm, flour, 25 * kKg, 900);
+    for (qint64 id : { flour, salt }) {
+        Ingredient i = m_services->ingredients().get(id);
+        i.reorderLevel = 10 * kKg;
+        if (id == flour)
+            i.supplierId = farm;
+        m_services->ingredients().update(i);
+    }
+
+    LowStockTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "lowStockTable");
+    QCOMPARE(rowCount(table), 2);
+    QCOMPARE(cellText(table, 0, 4), QStringLiteral("Fresh Farm"));
+    find<QPushButton>(&tab, "createOrders")->click();
+    const QString message = find<QLabel>(&tab, "message")->text();
+    QVERIFY(message.contains(QStringLiteral("PO-")));
+    QVERIFY(message.contains(QStringLiteral("Salt")));
+    const QList<PurchaseOrder> orders = m_services->orders().list();
+    QCOMPARE(orders.size(), 1);
+    QCOMPARE(orders.first().lines.first().packs, qint64(1000)); // 20 kg suggested: one 25 kg bag
+}
+
+void TestScreens::priceAlertSetting()
+{
+    createAccount();
+    SettingsPage page(*m_services);
+    page.show();
+    QLineEdit *alert = find<QLineEdit>(&page, "priceAlert");
+    QCOMPARE(alert->text(), QStringLiteral("5"));
+    alert->setText(QStringLiteral("2.5"));
+    find<QPushButton>(&page, "savePriceAlert")->click();
+    QCOMPARE(m_services->settings().priceAlertBasisPoints(), 250);
+    alert->setText(QStringLiteral("0"));
+    find<QPushButton>(&page, "savePriceAlert")->click();
+    QCOMPARE(m_services->settings().priceAlertBasisPoints(), 250);
 }
 
 int main(int argc, char *argv[])

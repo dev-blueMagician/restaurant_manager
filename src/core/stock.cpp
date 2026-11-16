@@ -162,8 +162,11 @@ QString StockService::formatHomeMoney(qint64 minor) const
 qint64 StockService::insertMovement(const NewMovement &m)
 {
     Query query(m_db, QStringLiteral("INSERT INTO stock_movements (ingredient_id, business_date, kind, quantity, value, "
-                                     "reason_id, note, count_id, reverses_id, created_at) VALUES (:ingredient, :date, "
-                                     ":kind, :quantity, :value, :reason, :note, :count, :reverses, :now)"));
+                                     "reason_id, note, count_id, reverses_id, receipt_line_id, return_id, created_at) "
+                                     "VALUES (:ingredient, :date, :kind, :quantity, :value, :reason, :note, :count, "
+                                     ":reverses, :receipt_line, :return, :now)"));
+    query.bind(QStringLiteral(":receipt_line"), m.receiptLineId == 0 ? nullInteger() : QVariant(m.receiptLineId));
+    query.bind(QStringLiteral(":return"), m.returnId == 0 ? nullInteger() : QVariant(m.returnId));
     query.bind(QStringLiteral(":ingredient"), m.ingredientId);
     query.bind(QStringLiteral(":date"), toDateText(m.date));
     query.bind(QStringLiteral(":kind"), QString::fromLatin1(movementKindCode(m.kind)));

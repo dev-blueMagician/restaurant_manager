@@ -2,7 +2,7 @@
 
 TEMPLATE = app
 TARGET = RestaurantManager
-QT += widgets sql
+QT += widgets sql printsupport
 
 include($$RM_ROOT/common.pri)
 include($$RM_ROOT/src/app/use_app.pri)

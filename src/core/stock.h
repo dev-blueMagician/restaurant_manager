@@ -56,6 +56,8 @@ struct NewMovement
     QString note;
     qint64 countId = 0;
     qint64 reversesId = 0;
+    qint64 receiptLineId = 0; // for deliveries
+    qint64 returnId = 0;      // for returns to supplier
 };
 
 struct MovementFilter

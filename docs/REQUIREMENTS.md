@@ -164,7 +164,8 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
 - **FR-I6** **Low stock.** Ingredients at or below their reorder level are listed, with a suggested quantity to
   order, and counted on the home screen. The suggestion is the reorder quantity, or enough to bring the stock to
   twice the reorder level if none is set. An ingredient with no reorder level is never low. *(Should)* A purchase
-  order to the preferred supplier can be created straight from that list.
+  order to the preferred supplier can be created straight from that list: one draft per supplier, rounded up to
+  whole packs of one of its catalogue items.
 - **FR-I7** **Sales consumption may take stock below zero.** That is flagged, never blocked. Waste, staff meals,
   kitchen use and returns can't take more than is on hand.
 - **FR-I8** **Movement history** for each ingredient or for all of them, filtered by date and type, and exportable
@@ -183,15 +184,19 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   - the ingredient it supplies
   - the supplier's own code and name for it
   - a pack description and the pack size in the ingredient's unit, such as "Case 6 x 1 L" = 6000 ml
-  - the last price per pack and its currency, updated from receipts.
+  - the last price per pack and its currency, updated from receipts. Before the first delivery, a quoted price can
+    be entered by hand.
   One ingredient may come from several suppliers. A **price comparison** shows the cost per base unit in the home
-  currency from each of them.
+  currency from each of them, at the exchange rate of each price's date.
 - **FR-P3** *(Should)* A **purchase order** has:
   - supplier, order date and expected delivery date
   - lines of catalogue items, with number of packs and expected price
   - a note.
   Its status goes draft, then sent, then partly received, then received, or it is cancelled. It can be printed or
   saved as a PDF to send to the supplier.
+  - Packs may be fractional, such as 2.5 cases. Only a draft can be changed or deleted, and goods can be received
+    only against a sent order.
+  - A cancelled order is final. A received order opens again if one of its deliveries is reversed.
 - **FR-P4** A **goods receipt** records a delivery against a purchase order, in which case its outstanding lines are
   filled in, or a direct purchase with no order. It has:
   - date, supplier invoice number and invoice date
@@ -204,14 +209,26 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   - records the amount owed to the supplier
   - updates the catalogue's last price
   - updates the purchase order's received quantities.
+  The discount, like the charges, is spread over the lines by value. The home-currency total is split over the
+  lines so that they add up to it exactly. The amount owed is due on the invoice date plus the supplier's payment
+  terms.
 - **FR-P5** **Price change alert.** When a received price per base unit differs from that supplier's previous price
   by more than a threshold (5% by default), the line is highlighted. The change is listed on the home screen and in
-  the price change report.
+  the price change report. The comparison is with the same supplier's latest earlier delivery of the same
+  ingredient. It uses the price before discount and charges, in the invoice currency when both are in the same one,
+  and in the home currency otherwise.
 - **FR-P6** **Return to supplier**: the item, quantity, reason and the receipt it came from. It takes stock out, and
-  reduces what you owe by a credit in that receipt's currency. The credit defaults to quantity times the price paid.
+  reduces what you owe by a credit in that receipt's currency. The credit defaults to quantity times the price paid,
+  after the line's share of discount and charges. The stock goes out at the average cost (FR-I2). A return can be
+  reversed.
 - **FR-P7** **Posted receipts are not edited.** A mistake is corrected by reversing the receipt, which keeps it on
   record, and entering it again. A receipt can't be reversed once a payment has been allocated to it, or if its date
   is closed by a stock count.
+  - A reversal needs a reason.
+  - It is refused while returns against the receipt stand; those are reversed first.
+  - It is also refused once some of the receipt's stock has been used. The corrected receipt is entered first, then
+    the wrong one is reversed.
+  - The catalogue's last price goes back to the latest delivery that still stands.
 
 ## 7. Recipes, menu and daily sales
 

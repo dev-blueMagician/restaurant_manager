@@ -38,6 +38,15 @@ const char MovementReversed[] = "movement_reversed";
 const char CountCreated[] = "count_created";
 const char CountDeleted[] = "count_deleted";
 const char CountPosted[] = "count_posted";
+const char SupplierAdded[] = "supplier_added";
+const char SupplierChanged[] = "supplier_changed";
+const char CatalogueChanged[] = "catalogue_changed";
+const char OrderCreated[] = "order_created";
+const char OrderChanged[] = "order_changed";
+const char ReceiptPosted[] = "receipt_posted";
+const char ReceiptReversed[] = "receipt_reversed";
+const char ReturnPosted[] = "return_posted";
+const char ReturnReversed[] = "return_reversed";
 } // namespace audit
 
 // Writes the audit log (FR-A6). It never records passwords, licence keys or codes.
