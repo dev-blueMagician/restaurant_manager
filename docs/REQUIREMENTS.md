@@ -99,7 +99,8 @@ less essential ones, and are built last within each step if time is short. Secti
   - price and recipe changes
   - posting and reversing receipts, returns, payments, expenses and sales
   - stock adjustments, restores and settings changes.
-  It never records passwords, keys or codes. The manager can view and filter it.
+  It never records passwords, keys or codes. The manager can view and filter it (Settings > Audit log: by dates,
+  by what was done, and by words in the details).
 
 ## 4. Currencies and money
 
@@ -398,6 +399,21 @@ grouped by day, week or month. Every report exports to CSV and, *(Should)*, prin
 - **Restore** needs the password. The chosen file is checked thoroughly first: its schema, integrity, foreign keys
   and ledger totals. If any check fails, nothing changes. A backup can be restored on another licensed PC, because
   the data isn't tied to the licence.
+  - Backups are whole copies of the database made with SQLite's `VACUUM INTO`, so they are consistent while the
+    app is in use. Automatic ones are `backups\restaurant-YYYY-MM-DD.db`. A failed automatic backup is logged and
+    doesn't stop the app.
+  - The checks are:
+    - the file is a Restaurant Manager database of this version or older
+    - `PRAGMA integrity_check` and `PRAGMA foreign_key_check` pass
+    - stock levels equal the stock ledger, deliveries equal their lines, and no payment pays more than its amount
+    - there is a manager account.
+  - The password asked for is the signed-in manager's, and wrong tries count toward the sign-in wait (FR-A2).
+  - The checked backup is staged in the data folder. The app then starts again and puts it in place before
+    opening the database, checking it once more. The data as it was is kept as
+    `backups\restaurant-before-restore-<date-time>.db`. An older backup is brought up to date by the usual
+    migrations. After a restore, sign in with the account that was in the backup.
+- **Demo data.** Settings > Backup can fill a new, empty database with two months of example data, for trying
+  the app in a separate data folder.
 - **Nothing that has been used is deleted.** Records are deactivated, voided or reversed. Only drafts can be deleted.
 
 ## 11. Not in the first version
@@ -557,8 +573,12 @@ elsewhere. It holds:
 - `restaurant.log`
 - the single-copy lock file.
 
+While a restore is waiting for the app to start again, the folder also holds `restore-pending.db` and
+`restore-pending.txt`.
+
 The release is a zip of the folder `windeployqt` produces, plus the Qt licence notice. `RMKeygen.exe`, its private
-key file and its log stay with the vendor.
+key file and its log stay with the vendor. `tools\package.ps1` makes it as `dist\RestaurantManager-<version>.zip`,
+with a README for restaurants, the third-party notices and the licence texts.
 
 ## 14. Build order
 

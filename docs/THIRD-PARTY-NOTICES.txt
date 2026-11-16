@@ -1,0 +1,24 @@
+Restaurant Manager uses the following software. Their licence texts are in the "licences" folder.
+
+Qt 5.12.12
+    Copyright (C) The Qt Company Ltd. and other contributors.
+    Used under the GNU Lesser General Public License version 3 (licences\LGPL-3.0.txt), which adds to the GNU
+    General Public License version 3 (licences\GPL-3.0.txt).
+    The Qt libraries are the Qt5*.dll files and the plugins in the platforms, sqldrivers, printsupport, styles and
+    imageformats folders. Restaurant Manager uses them unchanged and only links to them, so you may replace them
+    with other builds of Qt 5.12 that are compatible with them.
+    The source code of Qt 5.12.12 is available from https://download.qt.io/archive/qt/5.12/5.12.12/single/ and,
+    on request, from the supplier of this copy of Restaurant Manager.
+
+SQLite 3.36
+    Part of Qt's SQLite driver (sqldrivers\qsqlite.dll). SQLite is in the public domain.
+
+MinGW-w64 runtime and the GCC runtime libraries
+    libgcc_s_seh-1.dll and libstdc++-6.dll are part of GCC and used under the GCC Runtime Library Exception
+    (licences\GCC-RUNTIME-LIBRARY-EXCEPTION.txt) to the GNU General Public License version 3.
+    libwinpthread-1.dll is from the MinGW-w64 project (licences\winpthreads.txt, licences\MinGW-w64-runtime.txt).
+
+Monocypher 4.0.2
+    Copyright (c) 2017-2023 Loup Vaillant, Michael Savage, Fabio Scotoni.
+    Used under the 2-clause BSD licence, or CC0 (licences\Monocypher.txt). Built into RestaurantManager.exe for
+    the licence check and password hashing.

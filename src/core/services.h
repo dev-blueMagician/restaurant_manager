@@ -3,6 +3,7 @@
 
 #include "account.h"
 #include "audit.h"
+#include "backup.h"
 #include "currencies.h"
 #include "db/database.h"
 #include "expenses.h"
@@ -55,6 +56,7 @@ public:
     SalesService &sales() { return m_sales; }
     ExpenseService &expenses() { return m_expenses; }
     ReportService &reports() { return m_reports; }
+    BackupService &backup() { return m_backup; }
 
 private:
     static QString prepareDatabasePath(const QString &dataDir);
@@ -78,6 +80,7 @@ private:
     SalesService m_sales;
     ExpenseService m_expenses;
     ReportService m_reports;
+    BackupService m_backup;
 
     Q_DISABLE_COPY(Services)
 };

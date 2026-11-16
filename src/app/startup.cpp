@@ -1,6 +1,8 @@
 #include "startup.h"
 
 #include "activationdialog.h"
+#include "audit.h"
+#include "backup.h"
 #include "clock.h"
 #include "datadir.h"
 #include "error.h"
@@ -142,53 +144,83 @@ int runApplication(QApplication &app)
     qInfo() << "Starting" << QCoreApplication::applicationVersion() << "with data in" << dataDir;
 
     SystemClock clock;
-    QScopedPointer<Services> services;
-    try {
-        services.reset(new Services(dataDir, clock));
-    } catch (const Error &e) {
-        qCritical() << "Opening the database failed:" << e.what();
-        ui::showError(nullptr, QCoreApplication::translate("Startup", "Your data can't be opened.\n\n%1")
-                                   .arg(e.message()));
-        return 1;
-    }
+    // Normally once; again after a restore was staged, which is put in place before the database is opened.
+    for (;;) {
+        QString restored;
+        try {
+            restored = BackupService::applyStagedRestore(dataDir, clock.nowUtc());
+        } catch (const Error &e) {
+            qCritical() << "Restore failed:" << e.what();
+            ui::showError(nullptr, e.message());
+        }
+        if (!restored.isEmpty())
+            qInfo() << restored;
 
-    QString machineCode;
-    try {
-        machineCode = MachineCode::current();
-    } catch (const Error &e) {
-        ui::showError(nullptr, e.message());
-        return 1;
-    }
+        QScopedPointer<Services> services;
+        try {
+            services.reset(new Services(dataDir, clock));
+            if (!restored.isEmpty())
+                services->audit().record(audit::Restored, restored);
+        } catch (const Error &e) {
+            qCritical() << "Opening the database failed:" << e.what();
+            ui::showError(nullptr, QCoreApplication::translate("Startup", "Your data can't be opened.\n\n%1")
+                                       .arg(e.message()));
+            return 1;
+        }
 
-    const QByteArray publicKey = licence::vendorPublicKey();
-    QString problem;
-    if (!checkLicence(services->licenceKeyPath(), machineCode, publicKey, &problem)) {
-        if (!problem.isEmpty())
-            qWarning() << "Licence check failed:" << problem;
-        ActivationDialog activation(*services, machineCode, publicKey, problem);
-        if (activation.exec() != QDialog::Accepted)
-            return 0;
-    }
+        // Section 10: a dated backup on the first start each day. A failure is logged, not shown: it mustn't stop
+        // the restaurant working.
+        try {
+            const QString made = services->backup().makeDailyBackup();
+            if (!made.isEmpty())
+                qInfo() << "Daily backup" << made;
+        } catch (const Error &e) {
+            qWarning() << "The daily backup failed:" << e.what();
+        }
 
-    if (!services->account().hasAccount()) {
-        FirstRunDialog firstRun(*services);
-        if (firstRun.exec() != QDialog::Accepted)
-            return 0;
-    } else {
-        SignInDialog signIn(*services, machineCode, publicKey);
-        if (signIn.exec() != QDialog::Accepted)
-            return 0;
-    }
+        QString machineCode;
+        try {
+            machineCode = MachineCode::current();
+        } catch (const Error &e) {
+            ui::showError(nullptr, e.message());
+            return 1;
+        }
 
-    MainWindow window(*services);
-    IdleLock idleLock(*services, &window);
-    idleLock.setTimeoutMinutes(services->settings().idleLockMinutes());
-    QObject::connect(&window, &MainWindow::lockRequested, &idleLock, &IdleLock::lock);
-    QObject::connect(&window, &MainWindow::idleMinutesChanged, &idleLock, &IdleLock::setTimeoutMinutes);
-    window.show();
-    const int result = app.exec();
-    qInfo() << "Stopping";
-    return result;
+        const QByteArray publicKey = licence::vendorPublicKey();
+        QString problem;
+        if (!checkLicence(services->licenceKeyPath(), machineCode, publicKey, &problem)) {
+            if (!problem.isEmpty())
+                qWarning() << "Licence check failed:" << problem;
+            ActivationDialog activation(*services, machineCode, publicKey, problem);
+            if (activation.exec() != QDialog::Accepted)
+                return 0;
+        }
+
+        if (!services->account().hasAccount()) {
+            FirstRunDialog firstRun(*services);
+            if (firstRun.exec() != QDialog::Accepted)
+                return 0;
+        } else {
+            SignInDialog signIn(*services, machineCode, publicKey);
+            if (signIn.exec() != QDialog::Accepted)
+                return 0;
+        }
+
+        MainWindow window(*services);
+        IdleLock idleLock(*services, &window);
+        idleLock.setTimeoutMinutes(services->settings().idleLockMinutes());
+        QObject::connect(&window, &MainWindow::lockRequested, &idleLock, &IdleLock::lock);
+        QObject::connect(&window, &MainWindow::idleMinutesChanged, &idleLock, &IdleLock::setTimeoutMinutes);
+        QObject::connect(&window, &MainWindow::restartRequested, &app,
+                         [&app]() { app.exit(MainWindow::kRestartExitCode); });
+        window.show();
+        const int result = app.exec();
+        if (result != MainWindow::kRestartExitCode) {
+            qInfo() << "Stopping";
+            return result;
+        }
+        qInfo() << "Starting again to restore a backup";
+    }
 }
 
 } // namespace rm

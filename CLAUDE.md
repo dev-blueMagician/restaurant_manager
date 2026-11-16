@@ -13,13 +13,17 @@ past decisions, and none of its code is reused.
 
 - `docs/REQUIREMENTS.md` was confirmed by the user on 2026-11-15 (English only; all Must and Should items in
   scope; sales in the home currency with no separate tax).
-- Build steps 1 (foundation), 2 (stock), 3 (suppliers), 4 (recipes and sales), 5 (finance) and 6 (reports) are
-  done: they build with no warnings and all 303 tests pass (2026-11-16). The next step is build step 7
-  (finishing).
+- All seven build steps of section 14 are done (2026-11-16): the code builds with no warnings and all 317 tests
+  pass. `tools\package.ps1` makes `dist\RestaurantManager-1.0.0.zip`; the packaged program was smoke-started on
+  its own DLLs.
 - `PaymentService` is built before `ReceiptService`, which uses it: posting a delivery uses the supplier's
   credit, a return on a paid delivery frees credit, and a paid delivery can't be reversed.
 - Reports are `Report` values (sections of formatted rows plus a chart) built by `ReportService::run()`; the
   Reports page, CSV, PDF and printing all show the same `Report`.
+- A restore is staged by `BackupService::stageRestore()`. The main window then asks the app to start again
+  (`MainWindow::kRestartExitCode`), and `runApplication()` puts it in place with `applyStagedRestore()` before
+  opening the database.
+- Demo data: Settings > Backup > Load demo data, only into an empty database (`DemoData`).
 - Windows Defender sometimes holds a newly built .exe for a minute while it scans it. Linking or running then fails
   with "Permission denied" or "Device or resource busy". Wait and retry; nothing is wrong with the build.
 - Monocypher 4.0.2 is vendored; see `3rdparty/monocypher/README.md` for where it came from and its hashes.
@@ -59,6 +63,10 @@ past decisions, and none of its code is reused.
   5.12.12 is tested.
 - Python 3.14, for helper scripts only: `C:\Users\a\AppData\Local\Programs\Python\Python314\python.exe`. It is
   not on PATH.
+- The Bash tool can change backslash escapes inside heredocs (`\\` and `\n`). Edit text with backslashes, such
+  as `.pro` line continuations and C++ escapes, with the Edit tool instead.
+- The release's `windeployqt` folder has no offscreen platform plugin. To smoke-test the packaged program, copy
+  the folder, add `plugins\platforms\qoffscreen.dll` to the copy, and run it with `QT_QPA_PLATFORM=offscreen`.
 
 ## Ground rules
 

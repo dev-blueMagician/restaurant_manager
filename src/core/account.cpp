@@ -163,6 +163,11 @@ AccountService::Result AccountService::unlock(const QString &password, int *wait
     return attempt(nullptr, password, waitSeconds, audit::Unlocked);
 }
 
+AccountService::Result AccountService::confirmPassword(const QString &password, int *waitSeconds)
+{
+    return attempt(nullptr, password, waitSeconds, nullptr);
+}
+
 AccountService::Result AccountService::attempt(const QString *username, const QString &password, int *waitSeconds,
                                                const char *successAction)
 {
@@ -190,7 +195,8 @@ AccountService::Result AccountService::attempt(const QString *username, const QS
     Transaction transaction(m_db);
     if (ok) {
         execSql(m_db, QStringLiteral("UPDATE manager SET failed_count = 0, last_failed_at = NULL WHERE id = 1"));
-        m_audit.record(successAction);
+        if (successAction)
+            m_audit.record(successAction);
         transaction.commit();
         *waitSeconds = 0;
         return Result::Ok;

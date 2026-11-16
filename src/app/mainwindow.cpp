@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 
+#include "backuptab.h"
 #include "currenciestab.h"
 #include "error.h"
 #include "financepage.h"
@@ -115,6 +116,10 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             settingsTabs->addTab(new CurrenciesTab(services), tr("C&urrencies"));
             settingsTabs->addTab(new ListsTab(services), tr("Li&sts"));
             settingsTabs->addTab(new SupplierTiersTab(services), tr("Supplier &tiers"));
+            BackupTab *backupTab = new BackupTab(services);
+            connect(backupTab, &BackupTab::restoreStaged, this, &MainWindow::restartRequested);
+            settingsTabs->addTab(backupTab, tr("&Backup"));
+            settingsTabs->addTab(new AuditTab(services), tr("&Audit log"));
             connect(settingsTabs, &QTabWidget::currentChanged, settingsTabs, [settingsTabs](int) {
                 QMetaObject::invokeMethod(settingsTabs->currentWidget(), "refresh");
             });

@@ -1,6 +1,7 @@
 # Build output. Build in build/ (see CLAUDE.md) or in a folder outside the repository.
 /build/
 /build-*/
+/dist/
 /lib/
 /bin/
 *.o
@@ -23,6 +24,8 @@ issued_keys.csv
 # Local app data, if RESTAURANT_DATA_DIR points inside the repository
 restaurant.db
 restaurant.db-journal
+restore-pending.*
+backups/
 licence.key
 restaurant.log*
 restaurant.lock

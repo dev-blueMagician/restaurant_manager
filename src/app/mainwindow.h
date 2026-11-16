@@ -37,9 +37,14 @@ public:
     int currentPage() const;
     QWidget *page(int page) const;
 
+    // Returned by QApplication::exec() when the app must start again, after a restore was staged.
+    static const int kRestartExitCode = 0x52455354;
+
 signals:
     void lockRequested();
     void idleMinutesChanged(int minutes);
+    // A backup will be restored when the app starts again.
+    void restartRequested();
 
 protected:
     void closeEvent(QCloseEvent *event) override;

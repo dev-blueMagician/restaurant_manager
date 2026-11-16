@@ -53,6 +53,10 @@ public:
     // The same, for the lock screen, which only asks for the password. Shares the failure count with signIn().
     Result unlock(const QString &password, int *waitSeconds);
 
+    // The same again, for actions that ask for the password once more, such as a restore (section 10). Success
+    // isn't written to the audit log; the action is.
+    Result confirmPassword(const QString &password, int *waitSeconds);
+
     // Seconds before another try is allowed, or 0.
     int secondsToWait() const;
 

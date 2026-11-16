@@ -7,6 +7,8 @@
 #include "countstab.h"
 #include "currencies.h"
 #include "currenciestab.h"
+#include "backup.h"
+#include "backuptab.h"
 #include "chartview.h"
 #include "expenses.h"
 #include "financepage.h"
@@ -220,6 +222,11 @@ private slots:
     void reportsPage();
     void chartRendering();
     void tiersTab();
+
+    // Step 7
+    void backupTab();
+    void demoDataButton();
+    void auditTab();
 
 private:
     void createAccount();
@@ -1074,7 +1081,7 @@ void TestScreens::stockPage()
 
     window.showPage(MainWindow::PageSettings);
     QTabWidget *settings = find<QTabWidget>(&window, "settingsTabs");
-    QCOMPARE(settings->count(), 4);
+    QCOMPARE(settings->count(), 6);
     for (int tab = 0; tab < settings->count(); ++tab) {
         settings->setCurrentIndex(tab);
         QVERIFY(settings->currentWidget()->isVisible());
@@ -2233,6 +2240,104 @@ void TestScreens::tiersTab()
     SuppliersTab suppliers(*m_services);
     suppliers.show();
     QCOMPARE(cellText(find<QTableView>(&suppliers, "suppliersTable"), 0, 6), QStringLiteral("Platinum"));
+}
+
+// --- Step 7 ---
+
+void TestScreens::backupTab()
+{
+    createAccount();
+    makeIngredient(QStringLiteral("Rice"));
+    m_services->backup().makeDailyBackup();
+    BackupTab tab(*m_services);
+    tab.show();
+    QCOMPARE(rowCount(find<QTableView>(&tab, "backupsTable")), 1);
+    QVERIFY(find<QLabel>(&tab, "backupFolder")->text().contains(QStringLiteral("last 30 are kept")));
+
+    const QString folder = m_dir->filePath(QStringLiteral("usb"));
+    QVERIFY(!tab.backUpTo(folder)); // no such folder yet
+    QDir().mkpath(folder);
+    QVERIFY(tab.backUpTo(folder));
+    const QStringList made = QDir(folder).entryList(QStringList() << QStringLiteral("*.db"));
+    QCOMPARE(made.size(), 1);
+    const QString backup = QDir(folder).filePath(made.first());
+
+    // A file that isn't a backup can't be restored.
+    const QString junk = m_dir->filePath(QStringLiteral("junk.db"));
+    QFile file(junk);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(QByteArray(1000, 'x'));
+    file.close();
+    QVERIFY(!tab.checkFile(junk));
+    QVERIFY(find<QLabel>(&tab, "checkResult")->text().startsWith(QStringLiteral("This backup can't be restored")));
+    QVERIFY(!find<QPushButton>(&tab, "restore")->isEnabled());
+    QVERIFY(!tab.restore(kPassword));
+
+    QVERIFY(tab.checkFile(backup));
+    QVERIFY(find<QLabel>(&tab, "checkResult")->text().contains(QStringLiteral("Golden Dragon, signed in as manager")));
+    QVERIFY(find<QPushButton>(&tab, "restore")->isEnabled());
+    QSignalSpy spy(&tab, &BackupTab::restoreStaged);
+    QVERIFY(!tab.restore(QStringLiteral("wrong password")));
+    QCOMPARE(spy.count(), 0);
+    m_answer = false; // the manager changes their mind
+    QVERIFY(!tab.restore(kPassword));
+    QVERIFY(!m_services->backup().hasStagedRestore());
+    m_answer = true;
+    QVERIFY(tab.restore(kPassword));
+    QCOMPARE(spy.count(), 1);
+    QVERIFY(m_services->backup().hasStagedRestore());
+    QVERIFY(m_messages.last().contains(QStringLiteral("Replace all the data on this PC")));
+
+    // In the main window, a staged restore asks the app to start again.
+    MainWindow window(*m_services);
+    QSignalSpy restart(&window, &MainWindow::restartRequested);
+    BackupTab *inWindow = window.findChild<BackupTab *>();
+    QVERIFY(inWindow);
+    QVERIFY(inWindow->checkFile(backup));
+    QVERIFY(inWindow->restore(kPassword));
+    QCOMPARE(restart.count(), 1);
+}
+
+void TestScreens::demoDataButton()
+{
+    createAccount();
+    BackupTab tab(*m_services);
+    tab.show();
+    QPushButton *demo = find<QPushButton>(&tab, "loadDemo");
+    QVERIFY(demo->isEnabled());
+    demo->click();
+    QCOMPARE(m_services->ingredients().list().size(), 12);
+    QVERIFY(!demo->isEnabled()); // only into an empty database
+
+    // The home page and reports have something to show.
+    HomePage home(*m_services);
+    home.show();
+    QVERIFY(rowCount(find<QTableView>(&home, "payablesDue")) > 0);
+    ReportsPage reports(*m_services);
+    reports.show();
+    reports.selectReport(ReportId::DishPerformance);
+    reports.setPeriod(PeriodPreset::ThisYear);
+    QCOMPARE(reports.report().sections.first().rows.size(), 10); // nine dishes and the total
+}
+
+void TestScreens::auditTab()
+{
+    createAccount();
+    makeIngredient(QStringLiteral("Brown sugar"));
+    AuditTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "auditTable");
+    QVERIFY(rowCount(table) >= 2);
+    QCOMPARE(cellText(table, 0, 1), QStringLiteral("Ingredient added"));
+    chooseData(find<QComboBox>(&tab, "action"), QString::fromLatin1(audit::FirstRun));
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 1), QStringLiteral("First run"));
+    chooseData(find<QComboBox>(&tab, "action"), QString());
+    find<QLineEdit>(&tab, "search")->setText(QStringLiteral("sugar"));
+    QCOMPARE(rowCount(table), 1);
+    find<QLineEdit>(&tab, "search")->setText(QStringLiteral("nothing like this"));
+    QCOMPARE(rowCount(table), 0);
+    QCOMPARE(find<QLabel>(&tab, "summary")->text(), QStringLiteral("0 entr(ies)."));
 }
 
 int main(int argc, char *argv[])

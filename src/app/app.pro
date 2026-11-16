@@ -25,6 +25,7 @@ HEADERS += \
     chartview.h \
     reportspage.h \
     tierstab.h \
+    backuptab.h \
     settingspage.h \
     currenciestab.h \
     liststab.h \
@@ -60,6 +61,7 @@ SOURCES += \
     chartview.cpp \
     reportspage.cpp \
     tierstab.cpp \
+    backuptab.cpp \
     settingspage.cpp \
     currenciestab.cpp \
     liststab.cpp \

@@ -1,9 +1,12 @@
 #ifndef RM_AUDIT_H
 #define RM_AUDIT_H
 
+#include <QCoreApplication>
+#include <QDate>
 #include <QDateTime>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 namespace rm {
 
@@ -55,11 +58,17 @@ const char PaymentVoided[] = "payment_voided";
 const char CreditApplied[] = "credit_applied";
 const char ExpenseRecorded[] = "expense_recorded";
 const char ExpenseVoided[] = "expense_voided";
+const char BackupMade[] = "backup_made";
+const char RestoreStaged[] = "restore_staged";
+const char Restored[] = "restored";
+const char DemoDataLoaded[] = "demo_data_loaded";
 } // namespace audit
 
 // Writes the audit log (FR-A6). It never records passwords, licence keys or codes.
 class AuditLog
 {
+    Q_DECLARE_TR_FUNCTIONS(AuditLog)
+
 public:
     AuditLog(Database &db, const Clock &clock);
 
@@ -80,6 +89,23 @@ public:
 
     // The newest entries first.
     QList<Entry> recent(int limit) const;
+
+    // For the audit view: entries on local dates from `from` to `to`, of one action (or all, if empty), whose
+    // details contain `text` (ignoring case). Newest first, at most `limit`.
+    struct Filter
+    {
+        QDate from;
+        QDate to;
+        QString action;
+        QString text;
+        int limit = 2000;
+    };
+    QList<Entry> search(const Filter &filter) const;
+
+    // Every action code, in the order of the list above.
+    static QStringList actions();
+    // "Signed in", for an action code. An unknown code is shown as it is.
+    static QString actionName(const QString &code);
 
 private:
     Database &m_db;
