@@ -87,10 +87,9 @@ aren't needed; any text editor works.
 
 Then build and run the tests as above. Every test should pass: the tests use their own key pair, so they don't
 need a licence. To run the app itself, the new PC needs its own licence key, because the key is tied to the
-machine code. Start `build\bin\RMKeygen.exe`, choose **Open key file...**, and pick
-`RMKeygen\vendor_private.key` from the repository. Then issue a key for the machine code that the app shows,
-using the passphrase in [RMKeygen/README.md](RMKeygen/README.md). Set `RESTAURANT_DATA_DIR` to a scratch folder
-so test data stays apart, as described below.
+machine code. [RMKeygen/README.md](RMKeygen/README.md), "Activating another PC for development", gives the
+steps; you can issue the key with RMKeygen on the new PC itself. Set `RESTAURANT_DATA_DIR` to a scratch folder so
+test data stays apart, as described below.
 
 Claude Code needs an internet connection, so on an offline PC changes are made by hand. CLAUDE.md,
 docs/REQUIREMENTS.md and this README hold what is needed to pick the work up again.
@@ -104,7 +103,8 @@ another one. To try the app without touching real data:
 RESTAURANT_DATA_DIR="$HOME/rm-demo" build/bin/RestaurantManager.exe
 ```
 
-Activate with a key from RMKeygen for the machine code shown, complete the first run setup, then go to
+Activate with a key from RMKeygen for the machine code shown (see
+[RMKeygen/README.md](RMKeygen/README.md)), complete the first run setup, then go to
 **Settings > Backup > Load demo data**. That fills an empty database with two months of example suppliers,
 deliveries, sales, a stock count, payments and expenses.
 
