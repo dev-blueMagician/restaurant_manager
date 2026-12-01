@@ -46,14 +46,16 @@ QGroupBox *box(const QString &title, QWidget *content, QLabel **titleLabel = nul
     return group;
 }
 
-QString comparison(const QString &previousName, const RevenueComparison &c, const CurrencyService &currencies)
+// A revenue card: the figure, and under it what it is compared with.
+void showRevenue(QLabel *figure, QLabel *detail, const QString &previousName, const RevenueComparison &c,
+                 const CurrencyService &currencies)
 {
     // FR-M4: revenue from bills shows what was charged in each currency.
-    const QString current = c.currentHasB ? currencies.bothNative(c.current, c.currentB) : currencies.both(c.current);
-    QString text = T("homepage.against").arg(current, currencies.both(c.previous), previousName);
+    figure->setText(c.currentHasB ? currencies.bothNative(c.current, c.currentB) : currencies.both(c.current));
+    QString text = T("homepage.compared").arg(currencies.both(c.previous), previousName);
     if (c.previous > 0)
         text += QStringLiteral(" (%1)").arg(ui::percentText(mulDiv(c.current - c.previous, 10000, c.previous)));
-    return text;
+    detail->setText(text);
 }
 
 } // namespace
@@ -76,10 +78,35 @@ HomePage::HomePage(Services &services, QWidget *parent)
     m_month->setObjectName(QStringLiteral("revenueMonth"));
     m_foodCost = figureLabel();
     m_foodCost->setObjectName(QStringLiteral("foodCost"));
-    figures->addWidget(box(T("homepage.revenue_today"), m_today), 1);
-    figures->addWidget(box(T("homepage.this_week"), m_week), 1);
-    figures->addWidget(box(T("homepage.this_month"), m_month), 1);
-    figures->addWidget(box(T("homepage.food_cost_this_month"), m_foodCost), 1);
+    m_todayDetail = ui::hintLabel(QString());
+    m_todayDetail->setObjectName(QStringLiteral("revenueTodayDetail"));
+    m_weekDetail = ui::hintLabel(QString());
+    m_weekDetail->setObjectName(QStringLiteral("revenueWeekDetail"));
+    m_monthDetail = ui::hintLabel(QString());
+    m_monthDetail->setObjectName(QStringLiteral("revenueMonthDetail"));
+    m_foodCostDetail = ui::hintLabel(QString());
+    m_foodCostDetail->setObjectName(QStringLiteral("foodCostDetail"));
+    const struct
+    {
+        QString title;
+        QLabel *figure;
+        QLabel *detail;
+        const char *accent;
+    } cards[] = { { T("homepage.revenue_today"), m_today, m_todayDetail, "primary" },
+                  { T("homepage.this_week"), m_week, m_weekDetail, "teal" },
+                  { T("homepage.this_month"), m_month, m_monthDetail, "info" },
+                  { T("homepage.food_cost_this_month"), m_foodCost, m_foodCostDetail, "violet" } };
+    for (const auto &card : cards) {
+        QWidget *content = new QWidget;
+        QVBoxLayout *contentLayout = new QVBoxLayout(content);
+        contentLayout->setContentsMargins(0, 0, 0, 0);
+        contentLayout->addWidget(card.figure);
+        contentLayout->addWidget(card.detail);
+        contentLayout->addStretch(1);
+        QGroupBox *group = box(card.title, content);
+        group->setProperty("accent", QLatin1String(card.accent));
+        figures->addWidget(group, 1);
+    }
     layout->addLayout(figures);
 
     QGridLayout *grid = new QGridLayout;
@@ -170,18 +197,19 @@ void HomePage::refresh()
         const Currency home = m_services.currencies().home();
         const Dashboard d = m_services.reports().dashboard();
         const QDate today = localToday(m_services.clock());
-        m_today->setText(comparison(T("homepage.yesterday"), d.today, m_services.currencies()));
-        m_week->setText(comparison(T("homepage.same_days_last_week"), d.week, m_services.currencies()));
-        m_month->setText(comparison(T("homepage.same_days_last_month"), d.month, m_services.currencies()));
+        showRevenue(m_today, m_todayDetail, T("homepage.yesterday"), d.today, m_services.currencies());
+        showRevenue(m_week, m_weekDetail, T("homepage.same_days_last_week"), d.week, m_services.currencies());
+        showRevenue(m_month, m_monthDetail, T("homepage.same_days_last_month"), d.month, m_services.currencies());
         const int target = m_services.settings().targetFoodCostBasisPoints();
         if (d.monthDishRevenue > 0) {
             const qint64 foodCost = mulDiv(d.monthFoodCost, 10000, d.monthDishRevenue);
-            m_foodCost->setText(T("homepage.of_dish_sales_target")
-                                    .arg(formatScaled(foodCost, 2, 0) + QLatin1Char('%'),
-                                         formatScaled(target, 2, 0) + QLatin1Char('%'),
-                                         foodCost > target ? T("homepage.above_target") : QString()));
+            m_foodCost->setText(formatScaled(foodCost, 2, 0) + QLatin1Char('%'));
+            m_foodCostDetail->setText(T("homepage.of_dish_sales_target")
+                                          .arg(formatScaled(target, 2, 0) + QLatin1Char('%'),
+                                               foodCost > target ? T("homepage.above_target") : QString()));
         } else {
-            m_foodCost->setText(T("homepage.no_dish_sales_this_month"));
+            m_foodCost->setText(T("homepage.no_figure"));
+            m_foodCostDetail->setText(T("homepage.no_dish_sales_this_month"));
         }
 
         for (const StockService::LowStock &l : d.lowStock) {

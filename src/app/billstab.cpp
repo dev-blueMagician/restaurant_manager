@@ -77,11 +77,13 @@ BillsTab::BillsTab(Services &services, QWidget *parent)
     // --- The day's bills ---
     QVBoxLayout *left = new QVBoxLayout;
     QHBoxLayout *dateRow = new QHBoxLayout;
-    m_previous = button(QStringLiteral("<"), "previousDay");
+    m_previous = button(QString(), "previousDay");
+    m_previous->setIcon(ui::themeIcon(QStringLiteral("chevron-left"), QStringLiteral("text")));
     m_previous->setToolTip(T("billstab.previous_day"));
     m_dateEdit = ui::dateEdit(localToday(services.clock()));
     m_dateEdit->setObjectName(QStringLiteral("billDate"));
-    m_next = button(QStringLiteral(">"), "nextDay");
+    m_next = button(QString(), "nextDay");
+    m_next->setIcon(ui::themeIcon(QStringLiteral("chevron-right"), QStringLiteral("text")));
     m_next->setToolTip(T("billstab.next_day"));
     m_today = button(T("billstab.today"), "today");
     dateRow->addWidget(m_previous);
@@ -349,6 +351,9 @@ void BillsTab::fillList()
                 << ui::cell(m_services.currencies().bothNative(b.paidA(), b.paidB()), true)
                 << ui::cell(due.settled || b.cancelled ? QString() : m_services.currencies().bothNative(due.a, due.b), true)
                 << ui::cell(status);
+            row.at(ListStatus)->setForeground(
+                ui::themeColor(due.settled ? QStringLiteral("success") : QStringLiteral("warning")));
+            row.at(ListOwed)->setForeground(ui::themeColor(QStringLiteral("danger")));
             if (b.cancelled) {
                 for (QStandardItem *item : row)
                     item->setForeground(grey);
@@ -812,7 +817,7 @@ void BillsTab::updateTotals()
         m_total->setText(m_services.currencies().bothNative(totalA, totalB));
         qint64 paidA = 0, paidB = 0;
         if (!readPaid(&paidA, &paidB)) {
-            m_owed->setText(T("billstab.check_paid"));
+            setOwed(T("billstab.check_paid"), "owing");
             return;
         }
         // A saved bill may also have been paid by customer payments since.
@@ -823,13 +828,22 @@ void BillsTab::updateTotals()
         }
         const BillDue due = billDue(totalA, totalB, paidA, paidB);
         if (due.overpaid)
-            m_owed->setText(T("billstab.paid_too_much"));
+            setOwed(T("billstab.paid_too_much"), "owing");
         else if (due.settled)
-            m_owed->setText(T("billstab.nothing_owed"));
+            setOwed(T("billstab.nothing_owed"), "settled");
         else
-            m_owed->setText(m_services.currencies().bothNative(due.a, due.b));
+            setOwed(m_services.currencies().bothNative(due.a, due.b), "owing");
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
+    }
+}
+
+void BillsTab::setOwed(const QString &text, const char *state)
+{
+    m_owed->setText(text);
+    if (m_owed->property("state").toString() != QLatin1String(state)) {
+        m_owed->setProperty("state", QLatin1String(state));
+        ui::repolish(m_owed);
     }
 }
 

@@ -53,6 +53,13 @@ Forgotten passwords
   steps: your supplier can issue a one-time reset code.
 
 
+Upgrading from an earlier version
+---------------------------------
+Unzip the new version into its own folder and start it. The first time it opens your data, it copies the data as
+it was to %APPDATA%\RestaurantManager\backups\restaurant-before-upgrade-<date>-schema<N>.db before changing
+anything. To go back, start the earlier version and restore that file (Settings > Backup > Restore).
+
+
 Your data
 ---------
 Everything is kept in one database file in your Windows profile:
@@ -75,7 +82,8 @@ Changing the wording and the fonts
 ----------------------------------
 - texts\en.json holds every text the program shows. Change a text after its colon, keeping the quotes and any
   %1 or %n, which is where a name or number goes.
-- theme.json holds the two fonts (text and headings) and the three sizes (small, normal and large).
+- theme.json holds the two fonts (text and headings), the three sizes (small, normal and large) and the
+  colours, such as "primary" (the orange of the main buttons). Write a colour as #RRGGBB.
 
 Restart the program to see the change. If a file can't be read, the program uses its own built-in texts or fonts
 and notes the problem in restaurant.log in the data folder. Keep a copy of a file before changing it.

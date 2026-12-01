@@ -2,5 +2,26 @@
 <RCC version="1.0">
     <qresource prefix="/">
         <file alias="theme.json">../../resources/theme.json</file>
+        <file alias="style.qss">../../resources/style.qss</file>
+        <file alias="icons/arrow-down.svg">../../resources/icons/arrow-down.svg</file>
+        <file alias="icons/arrow-up.svg">../../resources/icons/arrow-up.svg</file>
+        <file alias="icons/chevron-left.svg">../../resources/icons/chevron-left.svg</file>
+        <file alias="icons/chevron-right.svg">../../resources/icons/chevron-right.svg</file>
+        <file alias="icons/customers.svg">../../resources/icons/customers.svg</file>
+        <file alias="icons/finance.svg">../../resources/icons/finance.svg</file>
+        <file alias="icons/home.svg">../../resources/icons/home.svg</file>
+        <file alias="icons/hotkeys.svg">../../resources/icons/hotkeys.svg</file>
+        <file alias="icons/lock.svg">../../resources/icons/lock.svg</file>
+        <file alias="icons/logo.svg">../../resources/icons/logo.svg</file>
+        <file alias="icons/password.svg">../../resources/icons/password.svg</file>
+        <file alias="icons/purchasing.svg">../../resources/icons/purchasing.svg</file>
+        <file alias="icons/recipes.svg">../../resources/icons/recipes.svg</file>
+        <file alias="icons/reports.svg">../../resources/icons/reports.svg</file>
+        <file alias="icons/sales.svg">../../resources/icons/sales.svg</file>
+        <file alias="icons/settings.svg">../../resources/icons/settings.svg</file>
+        <file alias="icons/signout.svg">../../resources/icons/signout.svg</file>
+        <file alias="icons/stock.svg">../../resources/icons/stock.svg</file>
+        <file alias="icons/suppliers.svg">../../resources/icons/suppliers.svg</file>
+        <file alias="icons/user.svg">../../resources/icons/user.svg</file>
     </qresource>
 </RCC>

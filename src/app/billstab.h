@@ -79,6 +79,8 @@ private:
     bool readPaid(qint64 *a, qint64 *b) const;
     void setDirty(bool dirty);
     void changeQuantity(int delta);
+    // "owing" shows in red, "settled" in green (style.qss).
+    void setOwed(const QString &text, const char *state);
     bool askToLeave();
 
     Services &m_services;

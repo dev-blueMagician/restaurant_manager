@@ -168,6 +168,8 @@ int runApplication(QApplication &app)
         QScopedPointer<Services> services;
         try {
             services.reset(new Services(dataDir, clock));
+            if (!services->upgradeBackup().isEmpty())
+                qInfo() << "Upgraded the data; the data as it was is in" << services->upgradeBackup();
             if (!restored.isEmpty())
                 services->audit().record(audit::Restored, restored);
         } catch (const Error &e) {

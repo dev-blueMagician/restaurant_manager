@@ -1,4 +1,5 @@
 #include "chartview.h"
+#include "theme.h"
 #include "texts.h"
 
 #include "decimal.h"
@@ -15,11 +16,7 @@ namespace rm {
 
 namespace {
 
-const QColor kSeriesColors[] = {
-    QColor(31, 119, 180), QColor(255, 127, 14), QColor(44, 160, 44), QColor(214, 39, 40), QColor(148, 103, 189),
-    QColor(140, 86, 75),
-};
-const int kSeriesColorCount = 6;
+// The series take the theme's chart colours in turn (theme.json, "chart").
 
 // A "nice" step for about `ticks` gridlines over the range: 1, 2 or 5 times a power of 10.
 qint64 niceStep(qint64 range, int ticks)
@@ -103,7 +100,7 @@ void paintChart(QPainter *p, const QRect &area, const ReportChart &chart, const 
         int x = area.left() + 4;
         const int y = area.top() + line + 6;
         for (int i = 0; i < chart.seriesNames.size(); ++i) {
-            const QColor color = kSeriesColors[i % kSeriesColorCount];
+            const QColor color = ui::chartColor(i);
             p->fillRect(QRect(x, y + line / 4, line / 2, line / 2), color);
             x += line / 2 + 4;
             const QString name = fm.elidedText(chart.seriesNames.at(i), Qt::ElideRight, 160);
@@ -144,7 +141,7 @@ void paintChart(QPainter *p, const QRect &area, const ReportChart &chart, const 
         const double groupWidth = slot * 0.75;
         const double barWidth = groupWidth / seriesCount;
         for (int s = 0; s < chart.series.size(); ++s) {
-            const QColor color = kSeriesColors[s % kSeriesColorCount];
+            const QColor color = ui::chartColor(s);
             for (int i = 0; i < n && i < chart.series.at(s).size(); ++i) {
                 const qint64 v = chart.series.at(s).at(i);
                 if (v == ReportChart::kNoValue)
@@ -156,7 +153,7 @@ void paintChart(QPainter *p, const QRect &area, const ReportChart &chart, const 
         }
     } else {
         for (int s = 0; s < chart.series.size(); ++s) {
-            const QColor color = kSeriesColors[s % kSeriesColorCount];
+            const QColor color = ui::chartColor(s);
             p->setPen(QPen(color, 2));
             QPainterPath path;
             bool drawing = false;

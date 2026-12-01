@@ -42,6 +42,7 @@ private slots:
     void auditSearch();
     void demoData();
     void demoDataInAnotherCurrency();
+    void upgradeMakesABackupFirst();
 
 private:
     Services &s() { return *m_services; }
@@ -392,6 +393,33 @@ void TestBackup::demoDataInAnotherCurrency()
         if (d.name == QLatin1String("Braised pork rice"))
             QCOMPARE(d.price, 563LL);
     }
+}
+
+void TestBackup::upgradeMakesABackupFirst()
+{
+    // A version 1 database: opening it in this version copies it before upgrading it.
+    QTemporaryDir dir;
+    {
+        Database db(dir.filePath(QStringLiteral("restaurant.db")));
+        migrate(db, 6);
+    }
+    QString copy;
+    {
+        Services old(dir.path(), m_clock);
+        copy = old.upgradeBackup();
+        QVERIFY(QFileInfo(copy).fileName().startsWith(QStringLiteral("restaurant-before-upgrade-")));
+        QVERIFY(QFileInfo(copy).fileName().endsWith(QStringLiteral("-schema6.db")));
+        QCOMPARE(schemaVersion(old.database()), latestSchemaVersion());
+        // Not one of the daily backups, so it is never deleted with them.
+        QVERIFY(old.backup().dailyBackups().isEmpty());
+    }
+    {
+        Database saved(copy);
+        QCOMPARE(schemaVersion(saved), 6);
+    }
+    // Opening it again upgrades nothing, so no new copy.
+    Services again(dir.path(), m_clock);
+    QVERIFY(again.upgradeBackup().isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TestBackup)

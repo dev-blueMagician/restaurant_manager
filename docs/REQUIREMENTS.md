@@ -638,12 +638,15 @@ Decisions confirmed by the user on 2026-12-01:
     - what users type, such as dish names
     - audit log details, which are stored records
     - the database's own rule messages, a safety net that users don't normally see.
-- **FR-T2** **Fonts are set in one place**, `theme.json`, built in and overridable in the same way as the texts.
+- **FR-T2** **Fonts and colours are set in one place**, `theme.json`, built in and overridable in the same way as
+  the texts.
   - There are two font styles: **text** for everything ordinary, and **heading** for titles and key figures.
   - There are three sizes: **small** for hints and notes, **normal** for most things, and **large** for page
     headings.
   - Each screen element uses one combination, as listed in [UI-DESIGN.md](UI-DESIGN.md), so changing the file
     changes every screen.
+  - The colours are named, such as `primary` or `danger`. A style sheet built into the program (`style.qss`) gives
+    each kind of widget its look from those names, so changing a colour in the file changes it everywhere.
 - This replaces NFR-10's use of Qt's translation system.
 
 ### 15.2 Users and roles

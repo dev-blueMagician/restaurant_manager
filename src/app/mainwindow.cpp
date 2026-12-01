@@ -12,6 +12,7 @@
 #include "liststab.h"
 #include "reportspage.h"
 #include "roomstab.h"
+#include "theme.h"
 #include "tierstab.h"
 #include "userstab.h"
 #include "services.h"
@@ -27,6 +28,7 @@
 #include <QTabWidget>
 
 #include <QCloseEvent>
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -45,64 +47,90 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("mainWindow"));
     setMinimumSize(960, 600);
 
+    // Section 3 of UI-DESIGN.md: the sidebar down the left, with the header and the page to its right.
     QWidget *central = new QWidget;
-    QVBoxLayout *outer = new QVBoxLayout(central);
+    QHBoxLayout *outer = new QHBoxLayout(central);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
 
-    // Header: restaurant name on the left; who is signed in and the Lock button on the right.
+    QWidget *sidebar = new QWidget;
+    sidebar->setObjectName(QStringLiteral("sidebar"));
+    sidebar->setAttribute(Qt::WA_StyledBackground, true);
+    sidebar->setFixedWidth(220);
+    QVBoxLayout *side = new QVBoxLayout(sidebar);
+    side->setContentsMargins(0, 0, 0, 0);
+    side->setSpacing(0);
+    QWidget *brand = new QWidget;
+    brand->setObjectName(QStringLiteral("brand"));
+    QHBoxLayout *brandLayout = new QHBoxLayout(brand);
+    brandLayout->setContentsMargins(16, 16, 16, 16);
+    brandLayout->setSpacing(10);
+    QLabel *logo = new QLabel;
+    logo->setPixmap(ui::logoPixmap(32));
+    brandLayout->addWidget(logo);
+    brandLayout->addWidget(ui::titleLabel(T("mainwindow.restaurant_manager")), 1);
+    side->addWidget(brand);
+    m_navigation = new QListWidget;
+    m_navigation->setObjectName(QStringLiteral("navigation"));
+    m_navigation->setIconSize(QSize(20, 20));
+    m_navigation->setFrameShape(QFrame::NoFrame);
+    side->addWidget(m_navigation, 1);
+    QLabel *version = ui::hintLabel(T("mainwindow.version").arg(QCoreApplication::applicationVersion()));
+    version->setObjectName(QStringLiteral("version"));
+    version->setContentsMargins(18, 8, 16, 12);
+    side->addWidget(version);
+    outer->addWidget(sidebar);
+
+    QWidget *column = new QWidget;
+    QVBoxLayout *columnLayout = new QVBoxLayout(column);
+    columnLayout->setContentsMargins(0, 0, 0, 0);
+    columnLayout->setSpacing(0);
+
+    // Header: the restaurant's name on the left; who is signed in and the buttons on the right.
     QWidget *header = new QWidget;
     header->setObjectName(QStringLiteral("header"));
-    header->setAutoFillBackground(true);
-    QPalette headerPalette = header->palette();
-    headerPalette.setColor(QPalette::Window, headerPalette.color(QPalette::Window).darker(108));
-    header->setPalette(headerPalette);
+    header->setAttribute(Qt::WA_StyledBackground, true);
     QHBoxLayout *headerLayout = new QHBoxLayout(header);
+    headerLayout->setContentsMargins(20, 10, 16, 10);
+    headerLayout->setSpacing(6);
     m_restaurant = ui::headingLabel(QString());
     m_restaurant->setObjectName(QStringLiteral("headerRestaurant"));
     headerLayout->addWidget(m_restaurant);
     headerLayout->addStretch(1);
     m_user = ui::plainLabel();
+    m_user->setObjectName(QStringLiteral("userChip"));
     headerLayout->addWidget(m_user);
-    QPushButton *hotkeysButton = new QPushButton(T("mainwindow.hotkeys"));
-    hotkeysButton->setObjectName(QStringLiteral("hotkeysButton"));
-    hotkeysButton->setToolTip(T("mainwindow.hotkeys_tip"));
-    hotkeysButton->setAutoDefault(false);
+    headerLayout->addSpacing(8);
+    auto headerButton = [](const QString &text, const char *name, const char *icon, const QString &tip) {
+        QPushButton *button = new QPushButton(text);
+        button->setObjectName(QLatin1String(name));
+        button->setIcon(ui::themeIcon(QLatin1String(icon)));
+        button->setToolTip(tip);
+        button->setAutoDefault(false);
+        return button;
+    };
+    QPushButton *hotkeysButton = headerButton(T("mainwindow.hotkeys"), "hotkeysButton", "hotkeys", T("mainwindow.hotkeys_tip"));
     connect(hotkeysButton, &QPushButton::clicked, this, [this]() {
         ui::HotkeyGuide guide(this);
         guide.exec();
     });
     headerLayout->addWidget(hotkeysButton);
-    QPushButton *passwordButton = new QPushButton(T("mainwindow.password"));
-    passwordButton->setObjectName(QStringLiteral("passwordButton"));
-    passwordButton->setToolTip(T("mainwindow.password_tip"));
-    passwordButton->setAutoDefault(false);
+    QPushButton *passwordButton =
+        headerButton(T("mainwindow.password"), "passwordButton", "password", T("mainwindow.password_tip"));
     connect(passwordButton, &QPushButton::clicked, this, &MainWindow::changePassword);
     headerLayout->addWidget(passwordButton);
-    QPushButton *signOutButton = new QPushButton(T("mainwindow.sign_out"));
-    signOutButton->setObjectName(QStringLiteral("signOutButton"));
-    signOutButton->setToolTip(T("mainwindow.sign_out_tip"));
-    signOutButton->setAutoDefault(false);
+    QPushButton *signOutButton =
+        headerButton(T("mainwindow.sign_out"), "signOutButton", "signout", T("mainwindow.sign_out_tip"));
     connect(signOutButton, &QPushButton::clicked, this, &MainWindow::signOutRequested);
     headerLayout->addWidget(signOutButton);
-    QPushButton *lockButton = new QPushButton(T("mainwindow.lock"));
-    lockButton->setObjectName(QStringLiteral("lockButton"));
-    lockButton->setToolTip(T("mainwindow.lock_screen_ctrl_l"));
-    lockButton->setAutoDefault(false);
+    QPushButton *lockButton = headerButton(T("mainwindow.lock"), "lockButton", "lock", T("mainwindow.lock_screen_ctrl_l"));
     headerLayout->addWidget(lockButton);
-    outer->addWidget(header);
+    columnLayout->addWidget(header);
 
-    QHBoxLayout *body = new QHBoxLayout;
-    body->setContentsMargins(0, 0, 0, 0);
-    body->setSpacing(0);
-    m_navigation = new QListWidget;
-    m_navigation->setObjectName(QStringLiteral("navigation"));
-    m_navigation->setFixedWidth(200);
     m_pages = new QStackedWidget;
     m_pages->setObjectName(QStringLiteral("pages"));
-    body->addWidget(m_navigation);
-    body->addWidget(m_pages, 1);
-    outer->addLayout(body, 1);
+    columnLayout->addWidget(m_pages, 1);
+    outer->addWidget(column, 1);
     setCentralWidget(central);
 
     // The pages, in the order of the Page enum.
@@ -113,7 +141,12 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
     };
     SettingsPage *settingsPage = nullptr;
     for (int i = 0; i < PageCount; ++i) {
-        m_navigation->addItem(names[i]);
+        // Line icons drawn in the sidebar's colours: brighter for the page shown.
+        const char *const icons[PageCount] = { "home",      "sales",      "customers", "stock",   "recipes",
+                                               "suppliers", "purchasing", "finance",   "reports", "settings" };
+        m_navigation->addItem(new QListWidgetItem(
+            ui::themeIcon(QLatin1String(icons[i]), QStringLiteral("sidebarText"), QStringLiteral("sidebarTextActive")),
+            names[i]));
         QWidget *page = nullptr;
         if (!canSee(i)) {
             // FR-U4: a page the user may not see isn't even built, so its data is never read.

@@ -29,6 +29,7 @@ FirstRunDialog::FirstRunDialog(Services &services, QWidget *parent)
     setWindowTitle(T("firstrundialog.set_up_restaurant_manager"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
+    layout->addWidget(ui::brandBanner());
     layout->addWidget(ui::headingLabel(T("firstrundialog.welcome")));
     QLabel *intro = ui::plainLabel(T("firstrundialog.enter_your_restaurant_s_details"));
     intro->setWordWrap(true);

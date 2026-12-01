@@ -63,6 +63,8 @@ public:
     ExpenseService &expenses() { return m_expenses; }
     ReportService &reports() { return m_reports; }
     BackupService &backup() { return m_backup; }
+    // The copy made before this version upgraded the data, or an empty string if nothing was upgraded.
+    QString upgradeBackup() const { return m_upgradeBackup; }
 
 private:
     static QString prepareDatabasePath(const QString &dataDir);
@@ -90,6 +92,7 @@ private:
     ExpenseService m_expenses;
     ReportService m_reports;
     BackupService m_backup;
+    QString m_upgradeBackup;
 
     Q_DISABLE_COPY(Services)
 };

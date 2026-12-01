@@ -248,6 +248,7 @@ private slots:
     void ctrlPlusMinus();
     void hotkeys();
     void hotkeyGuide();
+    void themeLook();
 
     // Step 10
     void usersTab();
@@ -2211,9 +2212,11 @@ void TestScreens::homePage()
     page.show();
     QVERIFY2(find<QLabel>(&page, "revenueWeek")->text().contains(QStringLiteral("NT$")),
              qPrintable(find<QLabel>(&page, "revenueWeek")->text()));
-    QVERIFY(find<QLabel>(&page, "revenueToday")->text().startsWith(QStringLiteral("NT$ 0 against NT$ 500 yesterday")));
-    QVERIFY2(find<QLabel>(&page, "foodCost")->text().startsWith(QStringLiteral("8% of dish sales (target 30%)")),
-             qPrintable(find<QLabel>(&page, "foodCost")->text()));
+    QCOMPARE(find<QLabel>(&page, "revenueToday")->text(), QStringLiteral("NT$ 0"));
+    QVERIFY(find<QLabel>(&page, "revenueTodayDetail")->text().startsWith(QStringLiteral("against NT$ 500 yesterday")));
+    QCOMPARE(find<QLabel>(&page, "foodCost")->text(), QStringLiteral("8%"));
+    QVERIFY2(find<QLabel>(&page, "foodCostDetail")->text().startsWith(QStringLiteral("of dish sales, target 30%")),
+             qPrintable(find<QLabel>(&page, "foodCostDetail")->text()));
     QCOMPARE(rowCount(find<QTableView>(&page, "lowStock")), 1);
     QCOMPARE(rowCount(find<QTableView>(&page, "payablesDue")), 1);
     QVERIFY2(find<QLabel>(&page, "missingSales")->text().contains(toDateText(localToday(m_clock).addDays(-2))),
@@ -2677,6 +2680,57 @@ void TestScreens::hotkeyGuide()
     createAccount();
     MainWindow window(*m_services);
     QVERIFY(find<QPushButton>(&window, "hotkeysButton") != nullptr);
+}
+
+void TestScreens::themeLook()
+{
+    // Every colour the style sheet names is in theme.json.
+    const QString qss = ui::styleSheet();
+    QVERIFY(qss.contains(QStringLiteral("QPushButton")));
+    QVERIFY2(!qss.contains(QLatin1Char('@')), "style.qss names a colour that theme.json lacks");
+    QCOMPARE(ui::themeColor(QStringLiteral("primary")), QColor(QStringLiteral("#E8590C")));
+    QCOMPARE(ui::themeColor(QStringLiteral("no such colour")), ui::themeColor(QStringLiteral("text")));
+    QVERIFY(ui::chartColor(0).isValid());
+    QVERIFY(!ui::themeIcon(QStringLiteral("home")).isNull());
+    QVERIFY(ui::themeIcon(QStringLiteral("no such icon")).isNull());
+    QCOMPARE(ui::logoPixmap(32).width(), 32);
+
+    QCOMPARE(ui::buttonVariant(QStringLiteral("saveBill")), QStringLiteral("primary"));
+    QCOMPARE(ui::buttonVariant(QStringLiteral("newCustomer")), QStringLiteral("primary"));
+    QCOMPARE(ui::buttonVariant(QStringLiteral("savePdf")), QString());
+    QCOMPARE(ui::buttonVariant(QStringLiteral("deleteRoom")), QStringLiteral("danger"));
+    QCOMPARE(ui::buttonVariant(QStringLiteral("voidPayment")), QStringLiteral("danger"));
+    QCOMPARE(ui::buttonVariant(QStringLiteral("lockButton")), QStringLiteral("ghost"));
+    QCOMPARE(ui::buttonVariant(QStringLiteral("addCustomer")), QString());
+    QCOMPARE(ui::buttonVariant(QStringLiteral("edit")), QString());
+
+    // Buttons get their look as they are shown, even when named late; messages show as errors or successes.
+    QWidget form;
+    QVBoxLayout *layout = new QVBoxLayout(&form);
+    QPushButton *save = new QPushButton(QStringLiteral("Save"));
+    layout->addWidget(save);
+    save->ensurePolished();
+    save->setObjectName(QStringLiteral("save"));
+    QPushButton *remove = new QPushButton(QStringLiteral("Delete"));
+    remove->setObjectName(QStringLiteral("deleteDish"));
+    layout->addWidget(remove);
+    QLabel *message = ui::messageLabel();
+    layout->addWidget(message);
+    form.show();
+    QCoreApplication::processEvents();
+    QCOMPARE(save->property("variant").toString(), QStringLiteral("primary"));
+    QCOMPARE(remove->property("variant").toString(), QStringLiteral("danger"));
+    ui::setMessage(message, QStringLiteral("Wrong"));
+    QCOMPARE(message->property("kind").toString(), QStringLiteral("error"));
+    ui::setMessage(message, QStringLiteral("Saved"), false);
+    QCOMPARE(message->property("kind").toString(), QStringLiteral("success"));
+
+    // Each page has its icon in the sidebar.
+    createAccount();
+    MainWindow window(*m_services);
+    QListWidget *navigation = find<QListWidget>(&window, "navigation");
+    for (int row = 0; row < navigation->count(); ++row)
+        QVERIFY(!navigation->item(row)->icon().isNull());
 }
 
 // --- Step 10 ---

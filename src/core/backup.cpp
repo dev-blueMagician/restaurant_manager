@@ -99,6 +99,21 @@ QString BackupService::makeDailyBackup()
     return made;
 }
 
+QString BackupService::makeUpgradeBackup(int schemaVersion)
+{
+    const QString folder = backupDirectory();
+    if (!QDir().mkpath(folder))
+        throw Error(T("backup.backup_folder_can_t_be").arg(QDir::toNativeSeparators(folder)));
+    const QString stem = QStringLiteral("restaurant-before-upgrade-%1-schema%2")
+                             .arg(toDateText(localToday(m_clock)))
+                             .arg(schemaVersion);
+    QString path = QDir(folder).filePath(stem + QStringLiteral(".db"));
+    for (int n = 2; QFileInfo::exists(path); ++n)
+        path = QDir(folder).filePath(QStringLiteral("%1 (%2).db").arg(stem).arg(n));
+    vacuumInto(path);
+    return path;
+}
+
 QString BackupService::backupTo(const QString &folder)
 {
     if (folder.trimmed().isEmpty() || !QFileInfo(folder).isDir())

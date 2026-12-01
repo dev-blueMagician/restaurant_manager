@@ -34,6 +34,7 @@ ActivationDialog::ActivationDialog(Services &services, const QString &machineCod
     setWindowTitle(T("activationdialog.activate_restaurant_manager"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
+    layout->addWidget(ui::brandBanner());
     layout->addWidget(ui::headingLabel(T("activationdialog.this_pc_needs_licence_key")));
 
     QLabel *intro = ui::plainLabel(T("activationdialog.send_machine_code_below_to"));

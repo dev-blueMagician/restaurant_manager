@@ -9,6 +9,7 @@
 #include "reportview.h"
 #include "services.h"
 #include "settings.h"
+#include "theme.h"
 #include "uihelpers.h"
 
 #include <QCheckBox>
@@ -575,6 +576,11 @@ void CustomersPage::refresh()
                                                              : QString(),
                             true)
                 << ui::cell(oldest) << ui::cell(b.customer.active ? QString() : T("customerspage.inactive"));
+            const bool overdue = b.oldestUnpaid.isValid() && b.oldestUnpaid.daysTo(today) > 30;
+            row.at(2)->setForeground(ui::themeColor(overdue ? QStringLiteral("danger") : QStringLiteral("warning")));
+            row.at(3)->setForeground(ui::themeColor(QStringLiteral("success")));
+            if (overdue)
+                row.at(4)->setForeground(ui::themeColor(QStringLiteral("danger")));
             if (!b.customer.active) {
                 for (QStandardItem *item : row)
                     item->setForeground(grey);

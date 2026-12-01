@@ -1,6 +1,7 @@
 #include "uihelpers.h"
 
 #include "money.h"
+#include "texts.h"
 #include "theme.h"
 
 #include <QApplication>
@@ -8,6 +9,7 @@
 #include <QDateEdit>
 #include <QDialog>
 #include <QFontDatabase>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -15,6 +17,7 @@
 #include <QStandardItem>
 #include <QStandardItemModel>
 #include <QTableView>
+#include <QVBoxLayout>
 
 namespace rm {
 namespace ui {
@@ -111,6 +114,7 @@ QLabel *headingLabel(const QString &text, QWidget *parent)
 {
     QLabel *label = plainLabel(text, parent);
     label->setFont(themeFont(FontStyle::Heading, FontSize::Large));
+    label->setProperty("role", QStringLiteral("heading"));
     return label;
 }
 
@@ -118,6 +122,7 @@ QLabel *titleLabel(const QString &text, QWidget *parent)
 {
     QLabel *label = plainLabel(text, parent);
     label->setFont(themeFont(FontStyle::Heading, FontSize::Normal));
+    label->setProperty("role", QStringLiteral("title"));
     return label;
 }
 
@@ -125,6 +130,7 @@ QLabel *figureLabel(const QString &text, QWidget *parent)
 {
     QLabel *label = plainLabel(text, parent);
     label->setFont(themeFont(FontStyle::Heading, FontSize::Large));
+    label->setProperty("role", QStringLiteral("figure"));
     return label;
 }
 
@@ -133,6 +139,7 @@ QLabel *hintLabel(const QString &text, QWidget *parent)
     QLabel *label = plainLabel(text, parent);
     label->setFont(themeFont(FontStyle::Text, FontSize::Small));
     label->setWordWrap(true);
+    label->setProperty("role", QStringLiteral("hint"));
     return label;
 }
 
@@ -149,10 +156,35 @@ void setMessage(QLabel *label, const QString &text, bool isError)
 {
     QPalette palette = label->palette();
     palette.setColor(QPalette::WindowText,
-                     isError ? QColor(176, 0, 32) : QApplication::palette().color(QPalette::WindowText));
+                     isError ? themeColor(QStringLiteral("danger")) : QApplication::palette().color(QPalette::WindowText));
     label->setPalette(palette);
+    const QString kind = text.isEmpty() ? QString() : isError ? QStringLiteral("error") : QStringLiteral("success");
+    if (label->property("kind").toString() != kind) {
+        label->setProperty("kind", kind.isEmpty() ? QVariant() : QVariant(kind));
+        repolish(label);
+    }
     label->setText(text);
     label->setVisible(!text.isEmpty());
+}
+
+QWidget *brandBanner(const QString &subtitle, QWidget *parent)
+{
+    QWidget *banner = new QWidget(parent);
+    banner->setObjectName(QStringLiteral("brandBanner"));
+    banner->setAttribute(Qt::WA_StyledBackground, true);
+    QHBoxLayout *layout = new QHBoxLayout(banner);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(12);
+    QLabel *logo = new QLabel;
+    logo->setPixmap(logoPixmap(44));
+    layout->addWidget(logo);
+    QVBoxLayout *text = new QVBoxLayout;
+    text->setSpacing(0);
+    text->addWidget(headingLabel(T("uihelpers.app_name")));
+    if (!subtitle.isEmpty())
+        text->addWidget(hintLabel(subtitle));
+    layout->addLayout(text, 1);
+    return banner;
 }
 
 namespace {

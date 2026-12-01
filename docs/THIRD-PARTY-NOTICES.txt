@@ -4,8 +4,8 @@ Qt 5.12.12
     Copyright (C) The Qt Company Ltd. and other contributors.
     Used under the GNU Lesser General Public License version 3 (licences\LGPL-3.0.txt), which adds to the GNU
     General Public License version 3 (licences\GPL-3.0.txt).
-    The Qt libraries are the Qt5*.dll files and the plugins in the platforms, sqldrivers, printsupport, styles and
-    imageformats folders. Restaurant Manager uses them unchanged and only links to them, so you may replace them
+    The Qt libraries are the Qt5*.dll files and the plugins in the platforms, sqldrivers, printsupport, styles,
+    iconengines and imageformats folders. Restaurant Manager uses them unchanged and only links to them, so you may replace them
     with other builds of Qt 5.12 that are compatible with them.
     The source code of Qt 5.12.12 is available from https://download.qt.io/archive/qt/5.12/5.12.12/single/ and,
     on request, from the supplier of this copy of Restaurant Manager.

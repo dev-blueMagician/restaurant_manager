@@ -1104,7 +1104,6 @@
     "quit": "&Quit"
   },
   "homepage": {
-    "against": "%1 against %2 %3",
     "home": "Home",
     "revenue_today": "Revenue today",
     "this_week": "This week",
@@ -1132,7 +1131,7 @@
     "yesterday": "yesterday",
     "same_days_last_week": "the same days last week",
     "same_days_last_month": "the same days last month",
-    "of_dish_sales_target": "%1 of dish sales (target %2)%3",
+    "of_dish_sales_target": "of dish sales, target %1%2",
     "above_target": ": above target",
     "no_dish_sales_this_month": "No dish sales this month yet.",
     "nothing_is_at_or_below": "Nothing is at or below its reorder level.",
@@ -1168,7 +1167,9 @@
     "customers_owe_long": {
       "one": "%n customer has owed for more than 30 days.",
       "other": "%n customers have owed for more than 30 days."
-    }
+    },
+    "compared": "against %1 %2",
+    "no_figure": "-"
   },
   "ingredientstab": {
     "inactive": "%1 (inactive)",
@@ -1280,7 +1281,8 @@
     "sign_out_tip": "Sign out, so someone else can sign in",
     "users": "&Users",
     "customers": "Customers",
-    "rooms_tables": "Rooms and tables"
+    "rooms_tables": "Rooms and tables",
+    "version": "Version %1"
   },
   "movementstab": {
     "all_types": "All types",
@@ -2197,5 +2199,8 @@
     "choose_payment": "Choose a payment first.",
     "void_question": "Void this payment? What it paid will be owed again.",
     "payment_voided": "Payment voided."
+  },
+  "uihelpers": {
+    "app_name": "Restaurant Manager"
   }
 }

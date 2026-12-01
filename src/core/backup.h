@@ -56,6 +56,9 @@ public:
     QString makeDailyBackup();
     // A backup to any folder, such as a USB stick. Returns the file made. Throws Error.
     QString backupTo(const QString &folder);
+    // A copy of the data as it is, made before a newer version of the program upgrades it:
+    // backups\restaurant-before-upgrade-<date>-schema<N>.db. It is kept until deleted by hand. Throws Error.
+    QString makeUpgradeBackup(int schemaVersion);
 
     // Checks a backup thoroughly without changing it: that it is a Restaurant Manager database this version can
     // read, its integrity, its foreign keys and its ledger totals, and that it has a manager account.

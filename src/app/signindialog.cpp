@@ -33,7 +33,7 @@ SignInDialog::SignInDialog(Services &services, const QString &machineCode, const
         restaurant = services.settings().restaurantName();
     } catch (const Error &) {
     }
-    layout->addWidget(ui::headingLabel(restaurant.isEmpty() ? T("signindialog.restaurant_manager") : restaurant));
+    layout->addWidget(ui::brandBanner(restaurant.isEmpty() ? T("signindialog.restaurant_manager") : restaurant));
 
     QFormLayout *form = new QFormLayout;
     m_username = new QLineEdit;

@@ -18,7 +18,7 @@ past decisions, and none of its code is reused.
   its own DLLs.
 - **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01, and all of it is
   done (2026-12-01): texts and fonts, easier input, users and roles, two currencies, bills and customers,
-  statistics, and the docs and demo data. It builds with no warnings and all 363 tests pass.
+  statistics, and the docs and demo data. It builds with no warnings and all 365 tests pass.
   `tools\package.ps1` makes `dist\RestaurantManager-2.0.0.zip`; the packaged program was smoke-started on its
   own DLLs. The plain guides are docs/SETUP.md and docs/GLOSSARY.md (which also goes in the zip).
 - Second currency: `CurrencyService::second()` (setting `second_currency`). Show money with
@@ -42,6 +42,11 @@ past decisions, and none of its code is reused.
 - A restore is staged by `BackupService::stageRestore()`. The main window then asks the app to start again
   (`MainWindow::kRestartExitCode`), and `runApplication()` puts it in place with `applyStagedRestore()` before
   opening the database.
+- Opening data from an older version first copies it to `backups\restaurant-before-upgrade-<date>-schema<N>.db`
+  (`Services::upgradeBackup()`), which is never deleted automatically.
+- `tools\run-dev.cmd` starts the development build by double-click: it puts Qt on PATH (the build folder has no Qt
+  DLLs, so the .exe alone fails with "Qt5Core.dll was not found") and uses `%USERPROFILE%\Restaurant Manager dev`
+  as the data folder, copying this PC's licence key there.
 - Demo data: Settings > Backup > Load demo data, only into an empty database (`DemoData`). It adds a clerk,
   `clerk` with the mock password `noodles 2026`, and enters its bills with `BillService::deferSales()` so each
   day's sales are updated once instead of once a bill.
@@ -115,6 +120,12 @@ for Windows, and bring the repository with its `.git` folder or as a `git bundle
   A `refresh()` slot is called by F5.
 - No font settings in the code (FR-T2). Use `ui::headingLabel`, `titleLabel`, `figureLabel` and `hintLabel`, or
   `ui::themeFont(style, size)` from `theme.h`.
+- No colours in the code either. The look is `resources/style.qss` (Fusion style underneath), with colours named
+  from `resources/theme.json`; in code use `ui::themeColor("success")` and the like. A button's look comes from
+  its object name (`ui::buttonVariant()`: primary, danger, ghost), set by the InputHelper when it is shown. A
+  widget whose look depends on a property (`role`, `kind`, `state`, `accent`) needs `ui::repolish()` after the
+  property changes. Icons are our own SVG line drawings in `resources/icons`, listed in `src/app/theme.qrc`, and
+  drawn with `ui::themeIcon(name, colour)`; `app.ico` is made from `logo.svg`.
 - The real vendor private key and its keygen log are never committed. The only exception is the mock
   development pair in `RMKeygen/`. Tests use their own test key pair.
 - Build in the order of section 14. Each step ends with its tests passing, then a commit.

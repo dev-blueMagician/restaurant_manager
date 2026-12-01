@@ -126,8 +126,18 @@ The tests don't need a licence key: they use their own.
 
 ### 5.1 Starting it with a separate data folder
 
-The app keeps its data in `%APPDATA%\RestaurantManager`, the restaurant's real data. To try things out without
-touching it, give it another folder:
+The app keeps its data in `%APPDATA%\RestaurantManager`, the restaurant's real data.
+
+**The easy way: double-click `tools\run-dev.cmd`.** Double-clicking `build\bin\RestaurantManager.exe` itself
+doesn't work: Windows says "Qt5Core.dll was not found", because a development build has no Qt files beside it.
+`run-dev.cmd` adds Qt's folder first, and starts the program on its own data folder,
+`%USERPROFILE%\Restaurant Manager dev`, so the real data is never touched. It also copies this PC's licence key
+there, so it doesn't ask for one. You can make a desktop shortcut to it: right-click it, **Send to > Desktop**.
+
+**For real use, run the release** made in section 7 (`dist\RestaurantManager-2.0.0\RestaurantManager.exe`): it
+carries its own Qt files, so double-clicking it works. It uses the real data folder.
+
+**The command-line way**, from Git Bash, with any folder you like:
 
 ```sh
 cd ~/Documents/restaurant_manager
@@ -258,6 +268,10 @@ again.
 - **Fonts**: `resources\theme.json` in the repository, and `theme.json` next to `RestaurantManager.exe` in a
   release. It sets the two font families (one for text, one for headings) and the three sizes (small, normal
   and large).
+
+- **Colours**: also in `theme.json`, under `"colors"`, by name: `primary` is the main orange, `sidebar` the dark
+  side bar, `danger` the red of errors, and so on. Write a colour as `#RRGGBB`. docs/UI-DESIGN.md, section 2,
+  lists what each name is used for.
 
 Restart the app to see the change. A file next to the program wins over the one built into it, so in a
 release you only edit those two files; a text missing from it comes from the built-in one. If a file can't be

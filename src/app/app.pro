@@ -4,7 +4,7 @@
 TEMPLATE = lib
 TARGET = rmapp
 CONFIG += staticlib
-QT += widgets sql printsupport
+QT += widgets sql printsupport svg
 
 include($$RM_ROOT/common.pri)
 

@@ -26,6 +26,7 @@
 #include <QTableView>
 #include <QTableWidget>
 #include <QTextCharFormat>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 namespace rm {
@@ -68,6 +69,11 @@ DaySummaryTab::DaySummaryTab(Services &services, QWidget *parent)
     m_calendar->setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
     m_calendar->setFirstDayOfWeek(Qt::Monday);
     m_calendar->setMaximumDate(localToday(services.clock()));
+    m_calendar->setMinimumWidth(330);
+    if (QToolButton *previous = m_calendar->findChild<QToolButton *>(QStringLiteral("qt_calendar_prevmonth")))
+        previous->setIcon(ui::themeIcon(QStringLiteral("chevron-left"), QStringLiteral("primaryText")));
+    if (QToolButton *next = m_calendar->findChild<QToolButton *>(QStringLiteral("qt_calendar_nextmonth")))
+        next->setIcon(ui::themeIcon(QStringLiteral("chevron-right"), QStringLiteral("primaryText")));
     left->addWidget(m_calendar);
     QLabel *legend = ui::hintLabel(T("salespage.green_sales_entered_orange_no"));
     legend->setWordWrap(true);

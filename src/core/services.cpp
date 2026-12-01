@@ -36,6 +36,10 @@ Services::Services(const QString &dataDir, const Clock &clock)
                 m_receipts, m_payments, m_expenses, m_sales, m_menu, m_lists, m_bills, m_customers, m_rooms, clock)
     , m_backup(m_db, m_audit, m_dataDir, clock)
 {
+    // Data from an older version is copied first, so the upgrade can always be undone by restoring the copy.
+    const int current = schemaVersion(m_db);
+    if (current > 0 && current < latestSchemaVersion())
+        m_upgradeBackup = m_backup.makeUpgradeBackup(current);
     migrate(m_db);
 }
 

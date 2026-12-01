@@ -16,32 +16,81 @@ How the screens look and behave from version 2 on (FR-X4). The requirements are 
   wrong and how to fix it. Mistakes are shown next to the box they are about.
 - **Show each role only its own pages.** A clerk only sees what a clerk may use (section 3).
 
-## 2. Theme: fonts
+## 2. Theme: fonts, colours and icons
 
-`theme.json` has two font styles and three sizes. Each screen element uses one combination:
+The look is warm and clear: a dark sidebar, white cards on a light grey page, and one brand colour (orange) for the
+main action on each screen. Everything comes from two files built into the program:
+
+- `resources/theme.json`: the fonts, the colours and the chart colours. A `theme.json` beside the program, in the
+  same shape, replaces any value it gives.
+- `resources/style.qss`: how each kind of widget looks, using the colours by name (`@primary`). The program fills
+  the names in from `theme.json` when it starts.
+
+The program uses Qt's Fusion style under the style sheet, so it looks the same on every Windows PC.
+
+### 2.1 Fonts
+
+Two font styles and three sizes. Each screen element uses one combination:
 
 | Element | Style | Size |
 | --- | --- | --- |
 | Page heading ("Daily sales") | heading | large |
 | Section title, dialog heading | heading | normal |
 | Key figures (bill total, still owed, home screen figures) | heading | large |
-| Everything else: labels, boxes, group box titles, tables, buttons, navigation | text | normal |
-| Hints, notes under a form, footnotes of reports, the hotkey guide's descriptions | text | small |
+| Everything else: labels, boxes, card titles, tables, buttons, navigation | text | normal |
+| Hints, notes under a form, the comparison under a home figure, footnotes of reports | text | small |
 | Messages under the buttons | text | normal |
 
-The built-in file:
+Sizes are in points: small 9, normal 10, large 14, all in Segoe UI. The style sheet sets no fonts.
 
-```json
-{
-  "fonts": {
-    "text":    { "family": "Segoe UI", "weight": "normal" },
-    "heading": { "family": "Segoe UI", "weight": "bold" }
-  },
-  "sizes": { "small": 9, "normal": 10, "large": 14 }
-}
-```
+### 2.2 Colours
 
-Sizes are in points. A `theme.json` beside the program, in the same shape, replaces any value it gives.
+| Name | Colour | Used for |
+| --- | --- | --- |
+| `primary` | orange `#E8590C` | Main buttons, the selected tab and navigation item, focus, the calendar's bar |
+| `primaryHover`, `primaryPressed`, `primaryTint` | darker and paler orange | Hover and pressed states, the user chip, hover backgrounds |
+| `sidebar`, `sidebarHover`, `sidebarActive` | dark slate `#1E2533` | The sidebar, the brand banner, tooltips |
+| `sidebarText`, `sidebarTextActive` | grey-blue, white | Sidebar text and icons |
+| `page` | light grey `#F3F4F6` | Window and page background |
+| `surface` | white | Cards, tables, boxes |
+| `border`, `borderStrong`, `gridline` | greys | Card and box borders, table lines |
+| `text`, `heading`, `muted` | near-black, black, grey | Text, headings and figures, hints and column headers |
+| `selection`, `altRow`, `tableHeader` | pale orange, off-whites | Selected rows, every other row, column headers |
+| `success` | green `#2B8A3E` | "Saved" messages, paid bills, nothing owed, credit |
+| `warning` | dark orange | Bills and customers that owe |
+| `danger` | red `#C92A2A` | Error messages, still owed, overdue, delete and void buttons |
+| `info`, `teal`, `violet` | blue, teal, violet | The coloured stripes of the home screen's figure cards |
+
+The charts use the `chart` list in order: orange, teal, blue, violet, amber, green, raspberry, grey.
+
+### 2.3 Components
+
+- **Sidebar.** The logo and program name at the top, one row per page with a line icon, the version at the
+  bottom. The page shown has a lighter background, white text and an orange bar on its left.
+- **Header.** White, with the restaurant's name on the left. On the right: who is signed in, in an orange chip,
+  then Hotkeys, Password, Sign out and Lock as quiet buttons with icons.
+- **Cards.** Group boxes are white cards with rounded corners and their title inside, in grey. The home screen's
+  four figure cards each have a coloured stripe on top, a large figure, and a small line comparing it.
+- **Buttons.** A button's look follows its name, so new screens get it without extra code:
+  - **primary** (orange, white text): saving, adding, starting something new, and confirming, such as Sign in,
+    Post or Take payment
+  - **danger** (red outline): Delete, Void, Reverse, Remove and Cancel bill
+  - **ghost** (no border): the header's buttons
+  - **normal** (white with a grey border): everything else.
+- **Boxes.** White with a grey border and rounded corners; the border turns orange while the box has the cursor.
+- **Tables.** White, with grey column headers, every other row slightly tinted, and the selected row pale orange.
+  Statuses are coloured: paid in green, owing in orange, still owed and overdue in red, cancelled rows in grey.
+- **Messages.** A rounded band under the form: red on pale red for errors, green on pale green for the rest.
+- **Still owed** on a bill is red while something is owed, and a green "Nothing" once it is paid.
+- **Brand banner.** The sign-in, set-up, activation and lock windows start with a dark band holding the logo and
+  the program's name.
+
+### 2.4 Icons
+
+The icons are simple line drawings made for this program, in `resources/icons` as SVG files on a 24-point grid.
+They are drawn in theme colours when the program starts (the word `currentColor` in a file is replaced with the
+colour). `logo.svg` is the program's logo, a bowl with chopsticks on orange; `app.ico` holds it at every size
+Windows uses, for Explorer and the taskbar.
 
 ## 3. Main window
 

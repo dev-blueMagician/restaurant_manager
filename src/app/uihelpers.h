@@ -58,9 +58,14 @@ QLabel *figureLabel(const QString &text = QString(), QWidget *parent = nullptr);
 // A hint or note under a form: text style, small. It wraps.
 QLabel *hintLabel(const QString &text, QWidget *parent = nullptr);
 
-// A plain-text label for messages inside a form. Hidden while empty.
+// A plain-text label for messages inside a form. Hidden while empty. An error shows in red, other messages in
+// green.
 QLabel *messageLabel(QWidget *parent = nullptr);
 void setMessage(QLabel *label, const QString &text, bool isError = true);
+
+// The dark band with the logo and the program's name at the top of the sign-in, set-up, activation and lock
+// windows, with a line under the name if given.
+QWidget *brandBanner(const QString &subtitle = QString(), QWidget *parent = nullptr);
 
 // Message boxes that show their text as plain text.
 void showError(QWidget *parent, const QString &message);

@@ -35,6 +35,10 @@ private:
     QLabel *m_week;
     QLabel *m_month;
     QLabel *m_foodCost;
+    QLabel *m_todayDetail;
+    QLabel *m_weekDetail;
+    QLabel *m_monthDetail;
+    QLabel *m_foodCostDetail;
     QLabel *m_lowStockTitle;
     QTableView *m_lowStock;
     QStandardItemModel *m_lowStockModel;

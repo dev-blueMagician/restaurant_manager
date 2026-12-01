@@ -72,6 +72,7 @@ LockDialog::LockDialog(AccountService &account, QWidget *parent)
     setObjectName(QStringLiteral("lockDialog"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
+    layout->addWidget(ui::brandBanner());
     layout->addWidget(ui::headingLabel(T("lockscreen.restaurant_manager_is_locked")));
     QString username;
     try {

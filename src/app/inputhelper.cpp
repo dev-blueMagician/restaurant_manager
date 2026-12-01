@@ -285,6 +285,7 @@ bool InputHelper::eventFilter(QObject *watched, QEvent *event)
         if (QComboBox *combo = qobject_cast<QComboBox *>(watched))
             makeSearchable(combo);
         else if (QAbstractButton *button = qobject_cast<QAbstractButton *>(watched)) {
+            polishButton(button);
             if (!button->property(kTooltipDone).toBool()) {
                 button->setProperty(kTooltipDone, true);
                 for (Hotkey key : { Hotkey::New, Hotkey::Save, Hotkey::SaveNext, Hotkey::Print }) {
@@ -296,6 +297,12 @@ bool InputHelper::eventFilter(QObject *watched, QEvent *event)
                 }
             }
         }
+        return false;
+    }
+    // A button named after it was first styled, such as a dialog's Save, gets its look when shown.
+    if (event->type() == QEvent::Show) {
+        if (QAbstractButton *button = qobject_cast<QAbstractButton *>(watched))
+            polishButton(button);
         return false;
     }
     if (event->type() != QEvent::KeyPress || !watched->isWidgetType())

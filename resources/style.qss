@@ -1,0 +1,371 @@
+/*
+ * The look of every screen (docs/UI-DESIGN.md, section 2). A name after an at sign is a colour from "colors" in
+ * theme.json, so the colours are changed there. Fonts are not set here: they come from theme.json too.
+ */
+
+/* --- Windows and pages --- */
+
+QMainWindow, QDialog {
+    background: @page;
+}
+QWidget {
+    color: @text;
+}
+#pages {
+    background: @page;
+}
+QToolTip {
+    background: @sidebar;
+    color: @sidebarTextActive;
+    border: none;
+    padding: 4px 8px;
+}
+
+/* --- The sidebar --- */
+
+#sidebar {
+    background: @sidebar;
+}
+#brand QLabel {
+    color: @sidebarTextActive;
+}
+#version {
+    color: @sidebarText;
+}
+#navigation {
+    background: @sidebar;
+    border: none;
+    color: @sidebarText;
+    outline: 0;
+    padding: 4px 0;
+}
+#navigation::item {
+    padding: 9px 14px;
+    border-left: 3px solid transparent;
+    margin: 1px 0;
+}
+#navigation::item:hover {
+    background: @sidebarHover;
+    color: @sidebarTextActive;
+}
+#navigation::item:selected {
+    background: @sidebarActive;
+    color: @sidebarTextActive;
+    border-left: 3px solid @primary;
+}
+
+/* --- The header --- */
+
+#header {
+    background: @surface;
+    border-bottom: 1px solid @border;
+}
+#userChip {
+    background: @primaryTint;
+    color: @primaryPressed;
+    border-radius: 12px;
+    padding: 4px 12px;
+}
+
+/* --- Labels --- */
+
+QLabel[role="heading"] {
+    color: @heading;
+}
+QLabel[role="title"] {
+    color: @heading;
+}
+QLabel[role="figure"] {
+    color: @heading;
+}
+QLabel[role="hint"] {
+    color: @muted;
+}
+QLabel[kind="error"] {
+    color: @danger;
+    background: @dangerTint;
+    border: 1px solid @danger;
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+QLabel[kind="success"] {
+    color: @success;
+    background: @successTint;
+    border: 1px solid @success;
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+QLabel#stillOwed[state="owing"] {
+    color: @danger;
+}
+QLabel#stillOwed[state="settled"] {
+    color: @success;
+}
+
+/* --- Buttons --- */
+
+QPushButton {
+    background: @surface;
+    color: @text;
+    border: 1px solid @borderStrong;
+    border-radius: 6px;
+    padding: 5px 14px;
+    min-height: 20px;
+}
+QPushButton:hover {
+    border-color: @primary;
+    color: @primaryPressed;
+}
+QPushButton:pressed {
+    background: @primaryTint;
+}
+QPushButton:focus {
+    border-color: @primary;
+}
+QPushButton:disabled {
+    color: @disabled;
+    background: @disabledBackground;
+    border-color: @border;
+}
+QPushButton[variant="primary"] {
+    background: @primary;
+    color: @primaryText;
+    border: 1px solid @primary;
+}
+QPushButton[variant="primary"]:hover {
+    background: @primaryHover;
+    border-color: @primaryHover;
+    color: @primaryText;
+}
+QPushButton[variant="primary"]:pressed {
+    background: @primaryPressed;
+}
+QPushButton[variant="primary"]:disabled {
+    background: @disabledBackground;
+    color: @disabled;
+    border-color: @border;
+}
+QPushButton[variant="danger"] {
+    color: @danger;
+    border-color: @danger;
+}
+QPushButton[variant="danger"]:hover {
+    background: @dangerTint;
+    color: @danger;
+}
+QPushButton[variant="danger"]:disabled {
+    color: @disabled;
+    border-color: @border;
+    background: @disabledBackground;
+}
+QPushButton[variant="ghost"] {
+    background: transparent;
+    border: 1px solid transparent;
+    color: @muted;
+    padding: 5px 10px;
+}
+QPushButton[variant="ghost"]:hover {
+    background: @primaryTint;
+    color: @primaryPressed;
+}
+
+/* --- Boxes --- */
+
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QPlainTextEdit, QTextEdit {
+    background: @surface;
+    border: 1px solid @borderStrong;
+    border-radius: 6px;
+    padding: 4px 8px;
+    selection-background-color: @selection;
+    selection-color: @text;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus, QPlainTextEdit:focus,
+QTextEdit:focus {
+    border: 1px solid @primary;
+}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDateEdit:disabled, QPlainTextEdit:disabled {
+    background: @disabledBackground;
+    color: @disabled;
+}
+QLineEdit:read-only {
+    background: @disabledBackground;
+}
+QSpinBox, QDoubleSpinBox {
+    padding-right: 22px;
+}
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 20px;
+    border: none;
+    border-left: 1px solid @border;
+    border-top-right-radius: 6px;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 20px;
+    border: none;
+    border-left: 1px solid @border;
+    border-bottom-right-radius: 6px;
+}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::up-button:hover,
+QDoubleSpinBox::down-button:hover {
+    background: @primaryTint;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    image: url(:/icons/arrow-up.svg);
+    width: 10px;
+    height: 10px;
+}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+    image: url(:/icons/arrow-down.svg);
+    width: 10px;
+    height: 10px;
+}
+QListWidget::item {
+    padding: 4px 6px;
+}
+QComboBox QAbstractItemView {
+    background: @surface;
+    border: 1px solid @border;
+    selection-background-color: @selection;
+    selection-color: @text;
+    outline: 0;
+}
+
+/* --- Tables and lists --- */
+
+QTableView, QTableWidget, QListView, QListWidget, QTreeView {
+    background: @surface;
+    alternate-background-color: @altRow;
+    border: 1px solid @border;
+    border-radius: 6px;
+    gridline-color: @gridline;
+    selection-background-color: @selection;
+    selection-color: @text;
+}
+QHeaderView::section {
+    background: @tableHeader;
+    color: @muted;
+    border: none;
+    border-bottom: 1px solid @border;
+    border-right: 1px solid @gridline;
+    padding: 6px 8px;
+}
+QTableCornerButton::section {
+    background: @tableHeader;
+    border: none;
+}
+
+/* --- Tabs and cards --- */
+
+QTabWidget::pane {
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 8px;
+    top: -1px;
+}
+QTabBar::tab {
+    background: transparent;
+    color: @muted;
+    padding: 8px 16px;
+    border: none;
+    border-bottom: 2px solid transparent;
+}
+QTabBar::tab:hover {
+    color: @text;
+}
+QTabBar::tab:selected {
+    color: @primaryPressed;
+    border-bottom: 2px solid @primary;
+}
+QGroupBox {
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 8px;
+    margin-top: 0;
+    padding: 30px 12px 12px 12px;
+}
+QGroupBox::title {
+    subcontrol-origin: padding;
+    subcontrol-position: top left;
+    left: 14px;
+    top: 9px;
+    color: @muted;
+}
+QGroupBox[accent="primary"] {
+    border-top: 4px solid @primary;
+}
+QGroupBox[accent="teal"] {
+    border-top: 4px solid @teal;
+}
+QGroupBox[accent="info"] {
+    border-top: 4px solid @info;
+}
+QGroupBox[accent="violet"] {
+    border-top: 4px solid @violet;
+}
+
+/* --- Brand banner on the sign-in and set-up dialogs --- */
+
+#brandBanner {
+    background: @sidebar;
+    border-radius: 8px;
+}
+#brandBanner QLabel {
+    color: @sidebarTextActive;
+}
+#brandBanner QLabel[role="hint"] {
+    color: @sidebarText;
+}
+
+/* --- Calendar --- */
+
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background: @primary;
+}
+QCalendarWidget QToolButton {
+    color: @primaryText;
+    background: transparent;
+    border: none;
+    padding: 4px 8px;
+}
+QCalendarWidget QToolButton:hover {
+    background: @primaryHover;
+    border-radius: 4px;
+}
+QCalendarWidget QAbstractItemView {
+    selection-background-color: @primary;
+    selection-color: @primaryText;
+}
+
+/* --- Scroll bars --- */
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+QScrollBar::handle:vertical {
+    background: @borderStrong;
+    border-radius: 3px;
+    min-height: 30px;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 2px;
+}
+QScrollBar::handle:horizontal {
+    background: @borderStrong;
+    border-radius: 3px;
+    min-width: 30px;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}
