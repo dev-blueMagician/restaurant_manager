@@ -260,6 +260,9 @@ private slots:
     void roomsTab();
     void customersPage();
 
+    // Step 13
+    void statisticsScreens();
+
 private:
     void createAccount();
     void makeTradingDay();
@@ -2940,6 +2943,43 @@ void TestScreens::customersPage()
     reports.setCustomer(chen);
     QCOMPARE(reports.report().sections.size(), 1);
     QVERIFY(reports.report().subtitle.startsWith(QStringLiteral("Mr Chen, 0912 345 678")));
+}
+
+// --- Step 13 ---
+
+void TestScreens::statisticsScreens()
+{
+    createAccount();
+    Dish tea;
+    tea.name = QStringLiteral("Tea");
+    tea.categoryId = m_services->menu().categories().at(3).id;
+    tea.price = 40;
+    const qint64 teaId = m_services->menu().createDish(tea);
+    Customer c;
+    c.name = QStringLiteral("Mr Chen");
+    const qint64 chen = m_services->customers().add(c);
+    BillInput bill;
+    bill.date = localToday(m_clock).addDays(-45);
+    bill.customerId = chen;
+    bill.lines << m_services->bills().dishLine(teaId, 2);
+    m_services->bills().save(bill);
+
+    HomePage home(*m_services);
+    home.show();
+    QTableView *overdue = find<QTableView>(&home, "overdueCustomers");
+    QCOMPARE(rowCount(overdue), 1);
+    QCOMPARE(cellText(overdue, 0, 4), QStringLiteral("45"));
+
+    ReportsPage reports(*m_services);
+    reports.show();
+    reports.setPeriod(PeriodPreset::ThisYear);
+    reports.setCustomPeriod(localToday(m_clock).addDays(-60), localToday(m_clock));
+    for (ReportId id : { ReportId::SalesByRoom, ReportId::MoneyReceived, ReportId::CustomerBalances }) {
+        QVERIFY(reports.selectReport(id));
+        QVERIFY(!reports.report().sections.isEmpty());
+        QVERIFY(find<QTableView>(&reports, "section0"));
+    }
+    QCOMPARE(reports.report().sections.first().rows.size(), 2); // Mr Chen, and the total
 }
 
 int main(int argc, char *argv[])

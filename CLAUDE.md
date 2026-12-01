@@ -18,7 +18,7 @@ past decisions, and none of its code is reused.
   its own DLLs.
 - **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01. Done so far:
   step 8, texts and fonts; step 9, easier input; step 10, users and roles; step 11, two currencies; step 12,
-  bills and customers.
+  bills and customers; step 13, statistics (RP-5, RP-6, RC-1, RC-2 and the home screen).
 - Second currency: `CurrencyService::second()` (setting `second_currency`). Show money with
   `currencies().both(homeMinor, date)` ("NT$ 450 | CN¥ 100.00", B at the latest rate on or before the date) or
   `bothNative(a, b)` for amounts kept in both. Without a second currency both show A only, as in version 1.

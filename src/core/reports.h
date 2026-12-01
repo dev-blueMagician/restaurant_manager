@@ -1,6 +1,7 @@
 #ifndef RM_REPORTS_H
 #define RM_REPORTS_H
 
+#include "customers.h"
 #include "payments.h"
 #include "receipts.h"
 #include "stock.h"
@@ -124,7 +125,10 @@ enum class ReportId {
     SpendTrend,          // RS-3
     SupplierStatement,   // RS-4
     PriceComparison,     // RS-5
-    CustomerStatement    // RC-2
+    CustomerStatement,   // RC-2
+    SalesByRoom,         // RP-5
+    MoneyReceived,       // RP-6
+    CustomerBalances     // RC-1
 };
 
 struct ReportInfo
@@ -177,8 +181,12 @@ struct SalesFigures
     qint64 cost = 0; // food cost from the recipes when the sales were saved
     qint64 portions = 0;
     int days = 0;    // days with sales saved
+    int sheetDays = 0; // of those, days entered on the version 1 sheet
+    qint64 revenueB = 0; // in the second currency, as charged on the bills of the other days
 
     qint64 revenue() const { return dishRevenue + otherRevenue; }
+    // Revenue was charged in both currencies on every day (FR-M4).
+    bool hasRevenueB() const { return days > 0 && sheetDays == 0; }
 };
 
 struct DishFigures
@@ -215,6 +223,8 @@ struct RevenueComparison
 {
     qint64 current = 0;
     qint64 previous = 0;
+    qint64 currentB = 0;       // as charged, when every day of the current period is from bills
+    bool currentHasB = false;
 };
 
 // The home screen (section 9).
@@ -232,6 +242,7 @@ struct Dashboard
     int draftCounts = 0;
     int draftOrders = 0;
     int openOrders = 0; // sent or partly received
+    QList<CustomerBalance> overdueCustomers; // owing for more than 30 days, longest first (section 15.7)
 };
 
 // Statistics and reports (section 9).
@@ -288,6 +299,11 @@ private:
     Report supplierStatement(const ReportOptions &o) const;
     Report priceComparison(const ReportOptions &o) const;
     Report customerStatement(const ReportOptions &o) const;
+    Report salesByRoom(const ReportOptions &o) const;
+    Report moneyReceived(const ReportOptions &o) const;
+    Report customerBalances(const ReportOptions &o) const;
+    // Revenue as charged in both currencies when it was (FR-M4), otherwise converted.
+    QString revenueText(qint64 a, qint64 b, bool hasB) const;
 
     QString money(qint64 minor) const;
     // Amounts kept in both currencies, as they were recorded (FR-M4).

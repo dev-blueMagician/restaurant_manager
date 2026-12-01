@@ -46,11 +46,13 @@ QGroupBox *box(const QString &title, QWidget *content, QLabel **titleLabel = nul
     return group;
 }
 
-QString comparison(const QString &previousName, qint64 current, qint64 previous, const CurrencyService &currencies)
+QString comparison(const QString &previousName, const RevenueComparison &c, const CurrencyService &currencies)
 {
-    QString text = T("homepage.against").arg(currencies.both(current), currencies.both(previous), previousName);
-    if (previous > 0)
-        text += QStringLiteral(" (%1)").arg(ui::percentText(mulDiv(current - previous, 10000, previous)));
+    // FR-M4: revenue from bills shows what was charged in each currency.
+    const QString current = c.currentHasB ? currencies.bothNative(c.current, c.currentB) : currencies.both(c.current);
+    QString text = T("homepage.against").arg(current, currencies.both(c.previous), previousName);
+    if (c.previous > 0)
+        text += QStringLiteral(" (%1)").arg(ui::percentText(mulDiv(c.current - c.previous, 10000, c.previous)));
     return text;
 }
 
@@ -130,6 +132,14 @@ HomePage::HomePage(Services &services, QWidget *parent)
     otherLayout->addLayout(buttons);
     otherLayout->addStretch(1);
     grid->addWidget(box(T("homepage.to_do"), other), 1, 1);
+    m_customers = ui::tableView();
+    m_customers->setObjectName(QStringLiteral("overdueCustomers"));
+    m_customersModel = new QStandardItemModel(this);
+    m_customersModel->setHorizontalHeaderLabels(QStringList() << T("homepage.customer") << T("homepage.phone")
+                                                              << T("homepage.still_owed") << T("homepage.oldest_unpaid")
+                                                              << T("homepage.days"));
+    m_customers->setModel(m_customersModel);
+    grid->addWidget(box(T("homepage.customers_owing_long"), m_customers, &m_customersTitle), 2, 0, 1, 2);
     grid->setColumnStretch(0, 1);
     grid->setColumnStretch(1, 1);
     layout->addLayout(grid, 1);
@@ -160,9 +170,9 @@ void HomePage::refresh()
         const Currency home = m_services.currencies().home();
         const Dashboard d = m_services.reports().dashboard();
         const QDate today = localToday(m_services.clock());
-        m_today->setText(comparison(T("homepage.yesterday"), d.today.current, d.today.previous, m_services.currencies()));
-        m_week->setText(comparison(T("homepage.same_days_last_week"), d.week.current, d.week.previous, m_services.currencies()));
-        m_month->setText(comparison(T("homepage.same_days_last_month"), d.month.current, d.month.previous, m_services.currencies()));
+        m_today->setText(comparison(T("homepage.yesterday"), d.today, m_services.currencies()));
+        m_week->setText(comparison(T("homepage.same_days_last_week"), d.week, m_services.currencies()));
+        m_month->setText(comparison(T("homepage.same_days_last_month"), d.month, m_services.currencies()));
         const int target = m_services.settings().targetFoodCostBasisPoints();
         if (d.monthDishRevenue > 0) {
             const qint64 foodCost = mulDiv(d.monthFoodCost, 10000, d.monthDishRevenue);
@@ -200,6 +210,19 @@ void HomePage::refresh()
         m_payablesTitle->setText(d.payablesDue.isEmpty()
                                      ? T("homepage.nothing_is_overdue_or_due")
                                      : T("homepage.overdue_due_within_7_days").arg(overdue).arg(d.payablesDue.size() - overdue));
+
+        m_customersModel->removeRows(0, m_customersModel->rowCount());
+        for (const CustomerBalance &b : d.overdueCustomers) {
+            m_customersModel->appendRow(QList<QStandardItem *>()
+                                        << ui::cell(b.customer.name, false, b.customer.id) << ui::cell(b.customer.phone)
+                                        << ui::cell(m_services.currencies().bothNative(b.owedA, b.owedB), true)
+                                        << ui::cell(toDateText(b.oldestUnpaid))
+                                        << ui::cell(QString::number(b.oldestUnpaid.daysTo(today)), true));
+        }
+        m_customersTitle->setText(d.overdueCustomers.isEmpty()
+                                      ? T("homepage.no_customer_owes_long")
+                                      : T("homepage.customers_owe_long", d.overdueCustomers.size()));
+        m_customers->resizeColumnsToContents();
 
         for (const PriceChange &c : d.priceRises) {
             m_pricesModel->appendRow(QList<QStandardItem *>()

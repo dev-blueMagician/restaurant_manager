@@ -44,6 +44,9 @@ private:
     QLabel *m_pricesTitle;
     QTableView *m_prices;
     QStandardItemModel *m_pricesModel;
+    QLabel *m_customersTitle;
+    QTableView *m_customers;
+    QStandardItemModel *m_customersModel;
     QLabel *m_missingSales;
     QLabel *m_drafts;
     QLabel *m_message;

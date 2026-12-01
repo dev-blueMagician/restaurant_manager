@@ -9,6 +9,7 @@
 #include "error.h"
 #include "ingredients.h"
 #include "menu.h"
+#include "reports.h"
 #include "rooms.h"
 #include "sales.h"
 #include "services.h"
@@ -49,6 +50,7 @@ private slots:
     void clerkRules();
     void statement();
     void upgradeKeepsSheetSales();
+    void statistics();
 
 private:
     Services &s() { return *m_services; }
@@ -560,6 +562,79 @@ void TestBills::upgradeKeepsSheetSales()
                              DatabaseError);
     QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("DELETE FROM sales_lines")), DatabaseError);
     QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("DELETE FROM sales_days")), DatabaseError);
+}
+
+// Step 13: RP-1 in both currencies, RP-5, RP-6, RC-1 and the home screen (section 15.7).
+void TestBills::statistics()
+{
+    const qint64 chen = customer(QStringLiteral("Mr Chen"));
+    const qint64 room8 = s().rooms().addRoom(QStringLiteral("Room 8"));
+    // 40 days ago: Mr Chen didn't pay, in Room 8.
+    m_clock.advance(-40 * 24 * 3600);
+    BillInput old = bill(QList<BillLine>() << rice(2), 0, 0, chen); // 300 | 70.00
+    old.roomId = room8;
+    old.tableId = 0;
+    s().bills().save(old);
+    m_clock.advance(40 * 24 * 3600);
+    // Today: one paid in NT$ in the hall, one paid in yuan with no room, and NT$ 100 from Mr Chen.
+    s().bills().save(bill(QList<BillLine>() << tea(1), 40));
+    BillInput yuan = bill(QList<BillLine>() << rice(1), 0, 3500);
+    yuan.roomId = 0;
+    yuan.tableId = 0;
+    s().bills().save(yuan);
+    CustomerPaymentInput pay;
+    pay.customerId = chen;
+    pay.date = today();
+    pay.amountA = 100;
+    s().customers().takePayment(pay);
+
+    ReportOptions o;
+    o.period.from = today().addDays(-60);
+    o.period.to = today();
+    o.grouping = Grouping::Month;
+
+    // RP-1: revenue as it was charged, in both currencies.
+    Report r = s().reports().run(ReportId::SalesSummary, o);
+    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("NT$ 490 | CN\xC2\xA5" " 114.00"));
+
+    // RP-5
+    r = s().reports().run(ReportId::SalesByRoom, o);
+    const ReportSection &rooms = r.sections.first();
+    QCOMPARE(rooms.rows.size(), 4);
+    QCOMPARE(rooms.rows.at(0).at(0), QStringLiteral("Main hall"));
+    QCOMPARE(rooms.rows.at(1).at(2), QString::fromUtf8("NT$ 300 | CN\xC2\xA5" " 70.00"));
+    QCOMPARE(rooms.rows.at(2).at(0), QStringLiteral("(no room)"));
+    QCOMPARE(rooms.rows.at(3).at(1), QStringLiteral("3"));
+    QCOMPARE(r.chart.series.size(), 3);
+    QVERIFY(r.sections.at(1).rows.size() >= 3);
+
+    // RP-6: what came in, in each currency.
+    r = s().reports().run(ReportId::MoneyReceived, o);
+    const QStringList received = r.sections.first().rows.last();
+    QCOMPARE(received.at(1), QString::fromUtf8("NT$ 40 | CN\xC2\xA5" " 35.00"));
+    QCOMPARE(received.at(2), QString::fromUtf8("NT$ 100 | CN\xC2\xA5" " 0.00"));
+    QCOMPARE(received.at(3), QString::fromUtf8("NT$ 140 | CN\xC2\xA5" " 35.00"));
+    QCOMPARE(r.sections.size(), 2); // and by method
+    QCOMPARE(r.sections.at(1).rows.first().at(0), QStringLiteral("Cash"));
+
+    // RC-1
+    r = s().reports().run(ReportId::CustomerBalances, o);
+    const QStringList chenRow = r.sections.first().rows.first();
+    QCOMPARE(chenRow.at(0), QStringLiteral("Mr Chen"));
+    QCOMPARE(chenRow.at(2), QString::fromUtf8("NT$ 300 | CN\xC2\xA5" " 70.00"));
+    QCOMPARE(chenRow.at(3), QString::fromUtf8("NT$ 100 | CN\xC2\xA5" " 0.00"));
+    QCOMPARE(chenRow.at(4), QString::fromUtf8("NT$ 200 | CN\xC2\xA5" " 46.67"));
+    QCOMPARE(chenRow.at(6), toDateText(today().addDays(-40)));
+    QCOMPARE(chenRow.at(7), QStringLiteral("40"));
+    QVERIFY(r.summary.join(QLatin1Char(' ')).contains(QStringLiteral("1 of them has owed for more than 30 days")));
+
+    // The home screen.
+    const Dashboard d = s().reports().dashboard();
+    QCOMPARE(d.overdueCustomers.size(), 1);
+    QCOMPARE(d.overdueCustomers.first().customer.id, chen);
+    QVERIFY(d.today.currentHasB);
+    QCOMPARE(d.today.current, 190LL);
+    QCOMPARE(d.today.currentB, 4400LL);
 }
 
 QTEST_GUILESS_MAIN(TestBills)
