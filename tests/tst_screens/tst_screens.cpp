@@ -2725,6 +2725,17 @@ void TestScreens::themeLook()
     ui::setMessage(message, QStringLiteral("Saved"), false);
     QCOMPARE(message->property("kind").toString(), QStringLiteral("success"));
 
+    // A label with an Alt key is given the box beside it, so the "&" shows as an underline, not as itself.
+    QWidget row;
+    QHBoxLayout *rowLayout = new QHBoxLayout(&row);
+    QLabel *label = ui::plainLabel(QStringLiteral("Target &food cost:"));
+    QLineEdit *box = new QLineEdit;
+    rowLayout->addWidget(label);
+    rowLayout->addWidget(box);
+    row.show();
+    QCoreApplication::processEvents();
+    QCOMPARE(label->buddy(), static_cast<QWidget *>(box));
+
     // Each page has its icon in the sidebar.
     createAccount();
     MainWindow window(*m_services);

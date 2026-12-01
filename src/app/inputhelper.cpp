@@ -11,6 +11,7 @@
 #include <QComboBox>
 #include <QCompleter>
 #include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
@@ -78,6 +79,63 @@ int distance(QWidget *widget, QWidget *other)
 bool isUsable(QWidget *w)
 {
     return w->isVisible() && w->isEnabled();
+}
+
+// The first widget in a layout item that takes the cursor.
+QWidget *firstFocusable(QLayoutItem *item)
+{
+    if (!item)
+        return nullptr;
+    if (QWidget *widget = item->widget())
+        return widget->focusPolicy() != Qt::NoFocus ? widget : nullptr;
+    if (QLayout *layout = item->layout()) {
+        for (int i = 0; i < layout->count(); ++i) {
+            if (QWidget *widget = firstFocusable(layout->itemAt(i)))
+                return widget;
+        }
+    }
+    return nullptr;
+}
+
+// The layout, within `layout`, that holds `widget` as one of its own items.
+QLayout *layoutHolding(QLayout *layout, QWidget *widget)
+{
+    if (!layout)
+        return nullptr;
+    if (layout->indexOf(widget) >= 0)
+        return layout;
+    for (int i = 0; i < layout->count(); ++i) {
+        if (QLayout *found = layoutHolding(layout->itemAt(i)->layout(), widget))
+            return found;
+    }
+    return nullptr;
+}
+
+// A label with an Alt key (such as "Target &food cost:") that wasn't given the box it names would show the "&".
+// Its box is the field of its row in a form, or otherwise the next box after it in its row.
+void giveBuddy(QLabel *label)
+{
+    if (label->buddy() || !label->parentWidget())
+        return;
+    static const QRegularExpression mnemonic(QStringLiteral("&[^&\\s]"));
+    if (!label->text().contains(mnemonic))
+        return;
+    QLayout *layout = layoutHolding(label->parentWidget()->layout(), label);
+    if (!layout)
+        return;
+    QWidget *buddy = nullptr;
+    if (QFormLayout *form = qobject_cast<QFormLayout *>(layout)) {
+        int row = -1;
+        QFormLayout::ItemRole role = QFormLayout::LabelRole;
+        form->getWidgetPosition(label, &row, &role);
+        if (row >= 0 && role == QFormLayout::LabelRole)
+            buddy = firstFocusable(form->itemAt(row, QFormLayout::FieldRole));
+    } else {
+        for (int i = layout->indexOf(label) + 1; i < layout->count() && !buddy; ++i)
+            buddy = firstFocusable(layout->itemAt(i));
+    }
+    if (buddy)
+        label->setBuddy(buddy);
 }
 
 } // namespace
@@ -284,6 +342,8 @@ bool InputHelper::eventFilter(QObject *watched, QEvent *event)
     if (event->type() == QEvent::Polish && watched->isWidgetType()) {
         if (QComboBox *combo = qobject_cast<QComboBox *>(watched))
             makeSearchable(combo);
+        else if (QLabel *label = qobject_cast<QLabel *>(watched))
+            giveBuddy(label);
         else if (QAbstractButton *button = qobject_cast<QAbstractButton *>(watched)) {
             polishButton(button);
             if (!button->property(kTooltipDone).toBool()) {

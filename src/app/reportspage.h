@@ -57,6 +57,7 @@ private slots:
 
 private:
     void fillPickers();
+    void fitList();
     void showReport();
     QString restaurantName() const;
 

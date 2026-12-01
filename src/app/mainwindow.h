@@ -68,6 +68,7 @@ private:
     Services &m_services;
     QListWidget *m_navigation;
     QStackedWidget *m_pages;
+    QList<QWidget *> m_pageWidgets; // each page, inside the scroll area m_pages holds
     QLabel *m_restaurant;
     QLabel *m_user;
 };

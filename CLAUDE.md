@@ -126,6 +126,9 @@ for Windows, and bring the repository with its `.git` folder or as a `git bundle
   widget whose look depends on a property (`role`, `kind`, `state`, `accent`) needs `ui::repolish()` after the
   property changes. Icons are our own SVG line drawings in `resources/icons`, listed in `src/app/theme.qrc`, and
   drawn with `ui::themeIcon(name, colour)`; `app.ico` is made from `logo.svg`.
+- Screens must work at 1200 x 720, the window's first size. Each page sits in a `ui::FitScroll`, which scrolls only
+  below the page's minimum size; a tab taller than its page lays out on `ui::scrollingContent(this)`. Check new
+  screens at that size. A label with an Alt key ("&") gets the box beside it as its buddy from the InputHelper.
 - The real vendor private key and its keygen log are never committed. The only exception is the mock
   development pair in `RMKeygen/`. Tests use their own test key pair.
 - Build in the order of section 14. Each step ends with its tests passing, then a commit.

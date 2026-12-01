@@ -29,6 +29,7 @@
 #include <QPushButton>
 #include <QRegExp>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalBlocker>
 #include <QStandardItemModel>
 #include <QTableView>
@@ -57,7 +58,7 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
 
     m_list = new QListWidget;
     m_list->setObjectName(QStringLiteral("reportList"));
-    m_list->setFixedWidth(260);
+    m_list->setFixedWidth(260); // until it is shown, when it fits its longest name (fitList())
     QString group;
     for (const ReportInfo &info : reportList()) {
         if (info.group != group) {
@@ -210,9 +211,17 @@ void ReportsPage::fillPickers()
     }
 }
 
+void ReportsPage::fitList()
+{
+    const int width = m_list->sizeHintForColumn(0) + 2 * m_list->frameWidth()
+        + m_list->verticalScrollBar()->sizeHint().width() + 12;
+    m_list->setFixedWidth(qBound(240, width, 440));
+}
+
 void ReportsPage::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
+    fitList();
     refresh();
 }
 

@@ -25,7 +25,7 @@ SettingsPage::SettingsPage(Services &services, QWidget *parent)
     , m_services(services)
 {
     setObjectName(QStringLiteral("settingsPage"));
-    QVBoxLayout *layout = new QVBoxLayout(this);
+    QVBoxLayout *layout = new QVBoxLayout(ui::scrollingContent(this));
     layout->setContentsMargins(24, 24, 24, 24);
     layout->addWidget(ui::headingLabel(T("settingspage.settings")));
 

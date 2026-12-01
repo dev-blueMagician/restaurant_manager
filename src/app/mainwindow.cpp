@@ -33,12 +33,14 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSettings>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
 namespace rm {
+
 
 MainWindow::MainWindow(Services &services, QWidget *parent)
     : QMainWindow(parent)
@@ -191,7 +193,11 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             });
             page = settingsTabs;
         }
-        m_pages->addWidget(page);
+        // A page that doesn't fit the window scrolls, rather than squeezing its tables and boxes over each other.
+        ui::FitScroll *scroll = new ui::FitScroll(page);
+        scroll->setObjectName(QStringLiteral("pageScroll"));
+        m_pages->addWidget(scroll);
+        m_pageWidgets << page;
 
         // Ctrl+1 to Ctrl+9, and Ctrl+0 for the tenth, open the pages.
         QShortcut *shortcut = new QShortcut(QKeySequence(Qt::CTRL + (i < 9 ? Qt::Key_1 + i : Qt::Key_0)), this);
@@ -242,7 +248,7 @@ int MainWindow::currentPage() const
 
 QWidget *MainWindow::page(int page) const
 {
-    return m_pages->widget(page);
+    return m_pageWidgets.value(page);
 }
 
 void MainWindow::refreshHeader()

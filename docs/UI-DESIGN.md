@@ -85,7 +85,16 @@ The charts use the `chart` list in order: orange, teal, blue, violet, amber, gre
 - **Brand banner.** The sign-in, set-up, activation and lock windows start with a dark band holding the logo and
   the program's name.
 
-### 2.4 Icons
+### 2.4 Small windows
+
+Every screen works in the window's first size, 1200 by 720, and on a smaller screen nothing is squeezed:
+
+- A page that doesn't fit scrolls (the page's minimum size decides, not its preferred size).
+- A tab taller than the rest of its page, such as Settings > General or Stock in & out, scrolls inside its tab, so
+  the tabs stay in view.
+- Tables keep room for a header and four rows, and the reports list is as wide as its longest name.
+
+### 2.5 Icons
 
 The icons are simple line drawings made for this program, in `resources/icons` as SVG files on a 24-point grid.
 They are drawn in theme colours when the program starts (the word `currentColor` in a file is replaced with the

@@ -44,7 +44,7 @@ StockEntryTab::StockEntryTab(Services &services, QWidget *parent)
     , m_services(services)
 {
     setObjectName(QStringLiteral("stockEntryTab"));
-    QVBoxLayout *layout = new QVBoxLayout(this);
+    QVBoxLayout *layout = new QVBoxLayout(ui::scrollingContent(this));
 
     QGroupBox *formBox = new QGroupBox(T("stockentrytab.record_stock"));
     QFormLayout *form = new QFormLayout(formBox);

@@ -45,6 +45,9 @@ QTableView *tableView(QWidget *parent)
     table->horizontalHeader()->setStretchLastSection(true);
     table->horizontalHeader()->setHighlightSections(false);
     table->setTabKeyNavigation(false);
+    // Never squeezed below a header and four rows: a page that doesn't fit scrolls instead.
+    table->setMinimumHeight(table->horizontalHeader()->sizeHint().height()
+                            + 4 * table->verticalHeader()->defaultSectionSize() + 2 * table->frameWidth());
     return table;
 }
 
@@ -165,6 +168,48 @@ void setMessage(QLabel *label, const QString &text, bool isError)
     }
     label->setText(text);
     label->setVisible(!text.isEmpty());
+}
+
+FitScroll::FitScroll(QWidget *content, QWidget *parent)
+    : QScrollArea(parent)
+{
+    setFrameShape(QFrame::NoFrame);
+    setWidgetResizable(false);
+    setWidget(content);
+    content->installEventFilter(this);
+    viewport()->installEventFilter(this);
+}
+
+bool FitScroll::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((watched == widget() && event->type() == QEvent::LayoutRequest)
+        || (watched == viewport() && event->type() == QEvent::Resize))
+        fit();
+    return QScrollArea::eventFilter(watched, event);
+}
+
+void FitScroll::fit()
+{
+    QWidget *content = widget();
+    if (!content)
+        return;
+    const QSize minimum = content->minimumSizeHint().expandedTo(content->minimumSize());
+    const QSize size(qMax(viewport()->width(), minimum.width()), qMax(viewport()->height(), minimum.height()));
+    if (content->size() != size)
+        content->resize(size);
+}
+
+QWidget *scrollingContent(QWidget *owner)
+{
+    QVBoxLayout *layout = new QVBoxLayout(owner);
+    layout->setContentsMargins(0, 0, 0, 0);
+    QWidget *content = new QWidget;
+    FitScroll *scroll = new FitScroll(content);
+    scroll->setObjectName(QStringLiteral("tabScroll"));
+    scroll->viewport()->setAutoFillBackground(false);
+    content->setAutoFillBackground(false);
+    layout->addWidget(scroll);
+    return content;
 }
 
 QWidget *brandBanner(const QString &subtitle, QWidget *parent)

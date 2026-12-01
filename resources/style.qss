@@ -11,8 +11,13 @@ QMainWindow, QDialog {
 QWidget {
     color: @text;
 }
-#pages {
+#pages, #pageScroll, #pageScroll > QWidget {
     background: @page;
+    border: none;
+}
+#tabScroll, #tabScroll > QWidget {
+    background: transparent;
+    border: none;
 }
 QToolTip {
     background: @sidebar;
@@ -109,7 +114,7 @@ QPushButton {
     color: @text;
     border: 1px solid @borderStrong;
     border-radius: 6px;
-    padding: 5px 14px;
+    padding: 5px 12px;
     min-height: 20px;
 }
 QPushButton:hover {

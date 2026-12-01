@@ -17,6 +17,8 @@ class QStandardItem;
 class QTableView;
 class QWidget;
 
+#include <QScrollArea>
+
 namespace rm {
 
 struct Currency;
@@ -28,6 +30,7 @@ namespace ui {
 void setMessageHandlerForTests(std::function<bool(const QString &)> handler);
 
 // A read-only table set up the same way everywhere: whole rows selected, one at a time.
+// It keeps room for a few rows however small the window is.
 QTableView *tableView(QWidget *parent = nullptr);
 // A read-only cell. Numbers are right-aligned. The id, if any, is kept in Qt::UserRole.
 QStandardItem *cell(const QString &text, bool number = false, const QVariant &id = QVariant());
@@ -77,6 +80,26 @@ QLineEdit *passwordEdit(QWidget *parent = nullptr);
 
 // A fixed-width font for codes and keys.
 QFont codeFont();
+
+// Holds a page or a tab's content. The content fills the space there is, and only scrolls when the window is smaller
+// than the content's minimum size, so tables and boxes are never squeezed over each other. (QScrollArea's own
+// resizing uses the content's preferred height as soon as it has wrapping text, so it would scroll content that
+// fits.)
+class FitScroll : public QScrollArea
+{
+public:
+    explicit FitScroll(QWidget *content, QWidget *parent = nullptr);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void fit();
+};
+
+// Lays `owner` out as a FitScroll filling it, and returns the widget to put the content on: for a tab taller than a
+// small window, so that it scrolls on its own and the rest of the page doesn't have to.
+QWidget *scrollingContent(QWidget *owner);
 
 // Removes the "?" button Windows puts in dialog title bars.
 void prepareDialog(QDialog *dialog);
