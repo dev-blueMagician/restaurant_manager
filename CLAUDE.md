@@ -16,9 +16,11 @@ past decisions, and none of its code is reused.
 - All seven build steps of section 14 are done (2026-11-16): the code builds with no warnings and all 317 tests
   pass. `tools\package.ps1` makes `dist\RestaurantManager-1.0.0.zip`; the packaged program was smoke-started on
   its own DLLs.
-- **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01. Done so far:
-  step 8, texts and fonts; step 9, easier input; step 10, users and roles; step 11, two currencies; step 12,
-  bills and customers; step 13, statistics (RP-5, RP-6, RC-1, RC-2 and the home screen).
+- **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01, and all of it is
+  done (2026-12-01): texts and fonts, easier input, users and roles, two currencies, bills and customers,
+  statistics, and the docs and demo data. It builds with no warnings and all 363 tests pass.
+  `tools\package.ps1` makes `dist\RestaurantManager-2.0.0.zip`; the packaged program was smoke-started on its
+  own DLLs. The plain guides are docs/SETUP.md and docs/GLOSSARY.md (which also goes in the zip).
 - Second currency: `CurrencyService::second()` (setting `second_currency`). Show money with
   `currencies().both(homeMinor, date)` ("NT$ 450 | CN¥ 100.00", B at the latest rate on or before the date) or
   `bothNative(a, b)` for amounts kept in both. Without a second currency both show A only, as in version 1.
@@ -40,7 +42,9 @@ past decisions, and none of its code is reused.
 - A restore is staged by `BackupService::stageRestore()`. The main window then asks the app to start again
   (`MainWindow::kRestartExitCode`), and `runApplication()` puts it in place with `applyStagedRestore()` before
   opening the database.
-- Demo data: Settings > Backup > Load demo data, only into an empty database (`DemoData`).
+- Demo data: Settings > Backup > Load demo data, only into an empty database (`DemoData`). It adds a clerk,
+  `clerk` with the mock password `noodles 2026`, and enters its bills with `BillService::deferSales()` so each
+  day's sales are updated once instead of once a bill.
 - Windows Defender sometimes holds a newly built .exe for a minute while it scans it. Linking or running then fails
   with "Permission denied" or "Device or resource busy". Wait and retry; nothing is wrong with the build.
 - Monocypher 4.0.2 is vendored; see `3rdparty/monocypher/README.md` for where it came from and its hashes.
@@ -53,8 +57,8 @@ past decisions, and none of its code is reused.
 
 ## Toolchain (already installed)
 
-These notes are for the original development PC. README.md, "Setting up another PC", covers another PC,
-including one without internet: copy `C:\Qt` (about 5.5 GB, with the fixes below already in it), install Git
+These notes are for the original development PC. docs/SETUP.md covers another PC step by step, including one
+without internet: copy `C:\Qt` (about 5.5 GB, with the fixes below already in it), install Git
 for Windows, and bring the repository with its `.git` folder or as a `git bundle`.
 
 - Qt 5.12.12, MinGW 7.3 64-bit: `C:\Qt\5.12.12\mingw73_64`

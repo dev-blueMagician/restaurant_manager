@@ -1,10 +1,15 @@
 # Restaurant Manager
 
-A back-office desktop app for one restaurant manager on one Windows PC. It covers:
+A back-office desktop app for one restaurant on one Windows PC. It covers:
 
+- bills for each table or customer, in two currencies, which make up the day's sales and take the stock the
+  recipes use
+- customers who eat on account, their payments in either currency, balances and statements
+- rooms and tables
+- admins and clerks, each signing in with their own password
 - ingredients and stock, with a ledger that can't be edited and weighted average cost
 - suppliers, catalogues, purchase orders, deliveries and returns, in more than one currency
-- menu, recipes, prep recipes and costing, and the daily sales sheet
+- menu, recipes, prep recipes and costing
 - payables, payments, expenses and supplier statements
 - reports, with the dashboard, charts, CSV and PDF
 - backups and restore, and the audit log.
@@ -12,8 +17,13 @@ A back-office desktop app for one restaurant manager on one Windows PC. It cover
 It is written in C++11 with Qt 5 Widgets and SQLite, and has no network code. A licence key ties each copy to one
 PC; keys come from a separate vendor-only program, `RMKeygen.exe`.
 
-The full specification, including the data model and the build order, is
-[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
+| Document | What it is for |
+| --- | --- |
+| [docs/SETUP.md](docs/SETUP.md) | Step by step: preparing a PC, building, testing, running the app, the key generator and the release |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | The business and accounting words the app uses, in plain language |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | The full specification, including the data model and the build order |
+| [docs/UI-DESIGN.md](docs/UI-DESIGN.md) | How the screens look and behave |
+| [CLAUDE.md](CLAUDE.md) | Notes for working on the code |
 
 ## Before giving it to a restaurant
 
@@ -36,10 +46,11 @@ the repository can issue licence keys for this build. Replace it first:
 | `src/main` | `RestaurantManager.exe` |
 | `keygen` | `RMKeygen.exe`, the vendor's licence key and reset code generator |
 | `RMKeygen` | The mock development key pair and its log, for development only |
+| `resources` | The texts the app shows (`texts/en.json`) and its fonts (`theme.json`) |
 | `tests` | QtTest programs: the rules, the database, the licence and every screen |
 | `3rdparty/monocypher` | Monocypher 4.0.2, the only source of cryptography |
 | `tools` | `package.ps1`, which makes the release zip |
-| `docs` | The requirements, and the README and notices that go in the release |
+| `docs` | The guides above, and the README and notices that go in the release |
 
 ## Building
 
@@ -59,40 +70,19 @@ CLAUDE.md explains the quirks of the Qt install on the development PC.
 
 ## Setting up another PC, including one without internet
 
-The build downloads nothing: Monocypher is in the repository, and SQLite comes with Qt. Once the PC has the three
-things below, everything works offline: building, testing, running the app, issuing development licence keys and
-making the release. Get them while you are online, or copy them from the existing development PC.
+The build downloads nothing: Monocypher is in the repository, and SQLite comes with Qt. A PC needs three things,
+which can all be brought on a USB stick:
 
-1. **Qt 5.12.12 with MinGW 7.3, 64-bit, in `C:\Qt`.** Either:
-   - **Copy `C:\Qt` from the existing development PC** to `C:\Qt` on the new one (about 5.5 GB: Qt is
-     `5.12.12\mingw73_64`, and the compiler is `Tools\mingw730_64`). It already has the two hand fixes
-     described in CLAUDE.md: `bin\qt.conf` and the edited `mkspecs\qconfig.pri`. It is many small files, so zip
-     it, copy the zip, and unzip it there; that is much quicker.
-   - **Or install it** with Qt's offline installer for 5.12.12 (`qt-opensource-windows-x86-5.12.12.exe`, from
-     the Qt download archive), choosing "MinGW 7.3.0 64-bit" and the MinGW 7.3.0 64-bit tool. A normal install
-     shouldn't need the hand fixes.
+1. Qt 5.12.12 with MinGW 7.3, 64-bit, in `C:\Qt`. Copying `C:\Qt` from the development PC is easiest: it already
+   has the two hand fixes CLAUDE.md describes.
+2. Git for Windows.
+3. The repository, with its `.git` folder, or as a `git bundle`.
 
-   Keep it at `C:\Qt`: the commands here and in CLAUDE.md, and the defaults of `tools\package.ps1`, use that
-   path. Elsewhere, change the `PATH` line above and pass `-Qt` and `-MinGW` to `package.ps1`.
-2. **Git for Windows**, which also gives Git Bash for the commands above. The development PC has Git 2.54.
-3. **The repository.** Without internet, GitHub can't be reached, so bring it on a USB stick. Either:
-   - copy the project folder with its hidden `.git` folder (`build` and `dist` can be left out), or
-   - make one file with `git bundle create restaurant_manager.bundle --all` and run
-     `git clone restaurant_manager.bundle restaurant_manager` on the new PC.
-
-   Push the new commits when you are online again.
-
-PowerShell 5.1, which `tools\package.ps1` uses, comes with Windows. Python, CMake, Visual Studio and Qt Creator
-aren't needed; any text editor works.
-
-Then build and run the tests as above. Every test should pass: the tests use their own key pair, so they don't
-need a licence. To run the app itself, the new PC needs its own licence key, because the key is tied to the
-machine code. [RMKeygen/README.md](RMKeygen/README.md), "Activating another PC for development", gives the
-steps; you can issue the key with RMKeygen on the new PC itself. Set `RESTAURANT_DATA_DIR` to a scratch folder so
-test data stays apart, as described below.
+[docs/SETUP.md](docs/SETUP.md) gives every step. Each PC that runs the app needs its own licence key; SETUP.md,
+section 6, and [RMKeygen/README.md](RMKeygen/README.md) explain how to make one with the mock key file, offline.
 
 Claude Code needs an internet connection, so on an offline PC changes are made by hand. CLAUDE.md,
-docs/REQUIREMENTS.md and this README hold what is needed to pick the work up again.
+docs/REQUIREMENTS.md and the guides above hold what is needed to pick the work up again.
 
 ## Running a development build
 
@@ -106,7 +96,9 @@ RESTAURANT_DATA_DIR="$HOME/rm-demo" build/bin/RestaurantManager.exe
 Activate with a key from RMKeygen for the machine code shown (see
 [RMKeygen/README.md](RMKeygen/README.md)), complete the first run setup, then go to
 **Settings > Backup > Load demo data**. That fills an empty database with two months of example suppliers,
-deliveries, sales, a stock count, payments and expenses.
+deliveries, bills in two currencies, customers and their payments, rooms and tables, a stock count, supplier
+payments and expenses. It also adds a clerk, username `clerk` and the mock password `noodles 2026`, to see what a
+clerk sees.
 
 ## Making the release
 
@@ -114,11 +106,12 @@ deliveries, sales, a stock count, payments and expenses.
 powershell -ExecutionPolicy Bypass -File tools\package.ps1
 ```
 
-This takes `build\bin\RestaurantManager.exe` and makes `dist\RestaurantManager-1.0.0.zip`. The zip holds:
+This takes `build\bin\RestaurantManager.exe` and makes `dist\RestaurantManager-2.0.0.zip`. The zip holds:
 
 - the program, with the Qt DLLs and plugins that `windeployqt` gathers and the MinGW runtime
 - a `qt.conf`
-- the README for restaurants (`docs/README-release.txt`)
+- `texts\en.json` and `theme.json`, which change the app's wording and fonts without building it again
+- the README for restaurants (`docs/README-release.txt`) and the glossary (`docs/GLOSSARY.md`, as `GLOSSARY.txt`)
 - the third-party notices, and the LGPL and other licence texts.
 
 RMKeygen and any key files are never included; the script checks this.

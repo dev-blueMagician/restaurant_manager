@@ -796,7 +796,7 @@ These are added to section 9. All reports show money in both currencies (FR-M4).
 
   | Key | What it does |
   | --- | --- |
-  | Ctrl+1 to Ctrl+9 | Go to a page |
+  | Ctrl+1 to Ctrl+9, Ctrl+0 | Go to a page (Ctrl+0 is the tenth, Settings) |
   | Ctrl+N | Start something new, such as a new bill |
   | Ctrl+S | Save |
   | Ctrl+Enter | Save the bill and start the next one |

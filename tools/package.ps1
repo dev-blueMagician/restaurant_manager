@@ -6,7 +6,7 @@
 # The program must already be built in build\ (see CLAUDE.md). The result is dist\RestaurantManager-<version>.zip.
 
 param(
-    [string]$Version = "1.0.0",
+    [string]$Version = "2.0.0",
     [string]$Qt = "C:\Qt\5.12.12\mingw73_64",
     [string]$MinGW = "C:\Qt\Tools\mingw730_64"
 )
@@ -48,6 +48,8 @@ Copy-Item "$MinGW\licenses\winpthreads\COPYING" (Join-Path $licences "winpthread
 Copy-Item "$MinGW\licenses\mingw-w64\COPYING.MinGW-w64-runtime.txt" (Join-Path $licences "MinGW-w64-runtime.txt")
 Copy-Item (Join-Path $root "3rdparty\monocypher\LICENCE.md") (Join-Path $licences "Monocypher.txt")
 Copy-Item (Join-Path $root "docs\README-release.txt") (Join-Path $folder "README.txt")
+# The words the program uses, explained for the people who use it.
+Copy-Item (Join-Path $root "docs\GLOSSARY.md") (Join-Path $folder "GLOSSARY.txt")
 
 # The texts and fonts (FR-T1, FR-T2). They are also built into the program; these copies can be edited to change
 # wording or fonts without rebuilding.

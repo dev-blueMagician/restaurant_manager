@@ -15,7 +15,7 @@ Application::Application(int &argc, char **argv)
 {
     setApplicationName(QStringLiteral("RestaurantManager"));
     setApplicationDisplayName(T("application.restaurant_manager"));
-    setApplicationVersion(QStringLiteral("1.0.0"));
+    setApplicationVersion(QStringLiteral("2.0.0"));
 }
 
 bool Application::notify(QObject *receiver, QEvent *event)
