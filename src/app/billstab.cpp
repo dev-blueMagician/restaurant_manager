@@ -485,9 +485,10 @@ void BillsTab::load(const Bill &b)
 void BillsTab::setEditable(bool editable)
 {
     m_editable = editable;
-    for (QWidget *w : QList<QWidget *>() << m_room << m_table << m_customer << m_addCustomer << m_dish << m_quantity
-                                         << m_addLine << m_removeLine << m_paidA << m_paidB << m_allA << m_allB << m_note
-                                         << m_save << m_saveNext)
+    QWidget *const widgets[] = { m_room,    m_table,      m_customer, m_addCustomer, m_dish,
+                                 m_quantity, m_addLine,   m_removeLine, m_paidA,     m_paidB,
+                                 m_allA,     m_allB,      m_note,       m_save,      m_saveNext };
+    for (QWidget *w : widgets)
         w->setEnabled(editable);
 }
 

@@ -130,9 +130,16 @@ public:
     // FR-K3: the customer's unused payments pay their unpaid bills, oldest first.
     void settle(qint64 customerId);
 
+    // For entering many bills at once, such as demo data: while on, saving or cancelling a bill leaves the day's
+    // sales and stock to be brought up to date when it is turned off, once a day rather than once a bill.
+    void deferSales(bool defer);
+    // Turns deferring off without updating anything, when the bills entered meanwhile are being rolled back.
+    void discardDeferredSales();
+
 private:
     QList<Bill> read(const QString &where, qint64 id, const QDate &date) const;
     void deleteAllocations(qint64 billId);
+    void updateSales(const QDate &date);
 
     Database &m_db;
     AuditLog &m_audit;
@@ -143,6 +150,8 @@ private:
     RoomService &m_rooms;
     AccountService &m_account;
     const Clock &m_clock;
+    bool m_deferSales;
+    QList<QDate> m_deferredDates;
 };
 
 } // namespace rm

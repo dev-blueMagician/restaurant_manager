@@ -326,6 +326,15 @@ void TestBackup::demoData()
     QCOMPARE(s().menu().dishes().size(), 9);
     QCOMPARE(s().sales().daysWithSales(today.addDays(-59), today).size(), 57);
     QVERIFY(!s().sales().hasSales(today));
+    // Version 2: rooms, customers, a clerk, a second currency, and the days' sales from bills.
+    QCOMPARE(s().currencies().second().code, QStringLiteral("CNY"));
+    QCOMPARE(s().rooms().rooms().size(), 3);
+    QCOMPARE(s().customers().customers().size(), 4);
+    QCOMPARE(s().account().users().size(), 2);
+    QVERIFY(s().sales().day(today.addDays(-1)).fromBills);
+    QVERIFY(s().bills().bills(today.addDays(-1)).size() > 10);
+    for (const Dish &dish : s().menu().dishes())
+        QVERIFY(dish.priceB > 0);
     QVERIFY(s().receipts().list().size() > 15);
     QVERIFY(s().payments().list().size() > 10);
     QVERIFY(s().expenses().list().size() >= 8);
@@ -341,6 +350,8 @@ void TestBackup::demoData()
     QVERIFY(!d.payablesDue.isEmpty());
     QVERIFY(!d.priceRises.isEmpty());
     QCOMPARE(d.draftCounts, 1);
+    QCOMPARE(d.overdueCustomers.size(), 1); // Mrs Wang
+    QCOMPARE(d.overdueCustomers.first().customer.name, QStringLiteral("Mrs Wang"));
 
     // Every report runs on it, and the menu engineering finds stars.
     ReportOptions o;

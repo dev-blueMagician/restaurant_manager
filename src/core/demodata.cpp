@@ -1,4 +1,7 @@
 #include "demodata.h"
+#include "bills.h"
+#include "customers.h"
+#include "rooms.h"
 #include "texts.h"
 
 #include "audit.h"
@@ -157,12 +160,17 @@ qint64 listId(Services &s, ListKind kind, const char *name)
 
 } // namespace
 
+const char DemoData::kClerkName[] = "clerk";
+const char DemoData::kClerkPassword[] = "noodles 2026";
+
 bool DemoData::canLoad(Services &s)
 {
     return scalar(s.database(), QStringLiteral("SELECT (SELECT count(*) FROM ingredients) + (SELECT count(*) FROM suppliers) "
                                                "+ (SELECT count(*) FROM dishes) + (SELECT count(*) FROM sales_days) "
                                                "+ (SELECT count(*) FROM stock_movements) + (SELECT count(*) FROM expenses) "
-                                               "+ (SELECT count(*) FROM payments) + (SELECT count(*) FROM prep_recipes)"))
+                                               "+ (SELECT count(*) FROM payments) + (SELECT count(*) FROM prep_recipes) "
+                                               "+ (SELECT count(*) FROM bills) + (SELECT count(*) FROM customers) "
+                                               "+ (SELECT count(*) FROM rooms)"))
                .toLongLong()
         == 0
         && s.account().hasAccount();
@@ -183,6 +191,12 @@ void DemoData::load(Services &s)
     Sequence random(20261115u);
 
     Transaction transaction(s.database());
+    // If loading stops half way, bills go back to updating the day's sales at once.
+    struct DeferGuard
+    {
+        BillService &bills;
+        ~DeferGuard() { bills.discardDeferredSales(); }
+    } deferGuard{ s.bills() };
 
     if (s.settings().restaurantAddress().isEmpty())
         s.settings().setRestaurantDetails(s.settings().restaurantName(), QStringLiteral("No. 1, Demo Road\nTaipei"));
@@ -205,6 +219,34 @@ void DemoData::load(Services &s)
         parseRate(QString::fromLatin1(rates[week % 5]), &rate);
         s.currencies().saveRate(foreign.code, start.addDays(-7 + week * 7), rate);
     }
+
+    // FR-M1: customers also pay in a second currency, Chinese yuan (or US dollars where the yuan is the main one).
+    const QString secondCode = home.code == QLatin1String("CNY") ? QStringLiteral("USD") : QStringLiteral("CNY");
+    if (!s.currencies().find(secondCode).isValid()) {
+        for (const Currency &c : commonCurrencies()) {
+            if (c.code == secondCode)
+                s.currencies().add(c);
+        }
+    }
+    const char *const cnyInTwd[] = { "4.45", "4.43", "4.47", "4.44", "4.46" };
+    const char *const usdInCny[] = { "7.20", "7.18", "7.23", "7.21", "7.19" };
+    for (int week = 0; start.addDays(-7 + week * 7) <= today; ++week) {
+        qint64 rate = 0;
+        if (secondCode == QLatin1String("CNY")) {
+            parseRate(QString::fromLatin1(cnyInTwd[week % 5]), &rate);
+            if (!homeIsTwd)
+                rate = mulDiv(rate, 1, 32);
+        } else {
+            parseRate(QString::fromLatin1(usdInCny[week % 5]), &rate);
+        }
+        s.currencies().saveRate(secondCode, start.addDays(-7 + week * 7), rate);
+    }
+    s.currencies().setSecond(secondCode);
+    // Prices in the second currency, from the New Taiwan dollar ones, rounded to half a unit (both have 2 decimals).
+    auto secondMoney = [&](qint64 twd) {
+        const qint64 cents = secondCode == QLatin1String("CNY") ? mulDiv(twd, 10000, 445) : mulDiv(twd, 100, 32);
+        return mulDiv(cents, 1, 50) * 50;
+    };
 
     // Ingredients and suppliers.
     QList<qint64> ingredientIds;
@@ -290,6 +332,7 @@ void DemoData::load(Services &s)
         dish.name = QString::fromLatin1(spec.name);
         dish.categoryId = categories.at(qMin(spec.category, categories.size() - 1)).id;
         dish.price = homeMoney(spec.price);
+        dish.priceB = secondMoney(spec.price);
         for (const LineSpec &l : spec.lines) {
             if (!l.quantity)
                 break;
@@ -328,6 +371,56 @@ void DemoData::load(Services &s)
         s.stock().addOpeningStock(id, start, quantity, mulDiv(quantity, prices.at(item), packSizes.at(item)),
                                   T("demodata.demo_opening_stock"));
     }
+
+    // Rooms and tables (FR-R6).
+    QList<qint64> hallTables, roomTables, terraceTables;
+    const qint64 hall = s.rooms().addRoom(T("demodata.main_hall"));
+    for (int t = 1; t <= 10; ++t)
+        hallTables << s.rooms().addTable(hall, QString::number(t), 4);
+    const qint64 privateRoom = s.rooms().addRoom(T("demodata.room_8"));
+    for (const char *name : { "A", "B" })
+        roomTables << s.rooms().addTable(privateRoom, QLatin1String(name), 10);
+    const qint64 terrace = s.rooms().addRoom(T("demodata.terrace"));
+    for (int t = 1; t <= 4; ++t)
+        terraceTables << s.rooms().addTable(terrace, QStringLiteral("T%1").arg(t), 2);
+
+    // Customers with accounts (FR-K1).
+    auto customer = [&](const char *name, const char *phone, const QString &contact, const QString &note) {
+        Customer c;
+        c.name = QString::fromUtf8(name);
+        c.phone = QString::fromLatin1(phone);
+        c.contact = contact;
+        c.note = note;
+        return s.customers().add(c);
+    };
+    const qint64 chen = customer("Mr Chen", "0912 345 678", QString(), T("demodata.chen_note"));
+    const qint64 linTrading = customer("Lin Trading Co.", "02 2345 6789", T("demodata.lin_contact"), T("demodata.lin_note"));
+    const qint64 wang = customer("Mrs Wang", "0933 222 111", QString(), QString());
+    const qint64 sunrise = customer("Hotel Sunrise", "02 8765 4321", T("demodata.sunrise_contact"), T("demodata.sunrise_note"));
+
+    // A clerk, who enters bills and takes customer payments (FR-U4).
+    bool clerkTaken = false;
+    for (const User &u : s.account().users(true))
+        clerkTaken = clerkTaken || u.username.compare(QLatin1String(kClerkName), Qt::CaseInsensitive) == 0;
+    if (!clerkTaken)
+        s.account().addUser(QLatin1String(kClerkName), Role::Clerk, QLatin1String(kClerkPassword),
+                            QLatin1String(kClerkPassword));
+
+    // A customer pays what they owe, in one currency.
+    auto payUp = [&](qint64 customerId, const QDate &date, bool inB, PaymentMethod method) {
+        const CustomerBalance b = s.customers().balance(customerId);
+        if (!b.owes())
+            return;
+        CustomerPaymentInput in;
+        in.customerId = customerId;
+        in.date = date;
+        in.method = method;
+        if (inB)
+            in.amountB = b.owedB;
+        else
+            in.amountA = b.owedA;
+        s.customers().takePayment(in);
+    };
 
     const qint64 spoiled = listId(s, ListKind::WasteReason, "Spoiled");
     const qint64 expired = listId(s, ListKind::WasteReason, "Expired");
@@ -429,27 +522,96 @@ void DemoData::load(Services &s)
             s.receipts().post(in);
         }
 
-        // Sales, except on two days that were never entered.
+        // The day's bills, except on two days that were never entered (FR-B1).
         if (!closedDays.contains(day)) {
-            SalesDayInput sales;
-            sales.date = day;
+            // The day's sales and stock are brought up to date once, after its last bill.
+            s.bills().deferSales(true);
             const int weekday = day.dayOfWeek();
             const int busy = weekday == 5 || weekday == 6 ? 140 : (weekday == 7 ? 120 : (weekday == 1 ? 80 : 100));
+            QList<qint64> portions;
+            qint64 total = 0;
             for (int d = 0; d < kDishCount; ++d) {
-                SalesLineInput line;
-                line.dishId = dishIds.at(d);
-                line.quantity = qMax<qint64>(0, mulDiv(kDishes[d].perDay, busy * random.between(80, 120), 10000));
-                line.unitPrice = homeMoney(kDishes[d].price);
-                if (d == kDishCount - 2 && weekday == 2) // tea at a happy-hour price on Tuesdays
-                    line.unitPrice = mulDiv(line.unitPrice, 8000, 10000);
-                sales.lines << line;
+                portions << qMax<qint64>(0, mulDiv(kDishes[d].perDay, busy * random.between(80, 120), 10000));
+                total += portions.last();
             }
+            // About six portions a bill, each portion on a bill picked at random.
+            const int billCount = int(qMax<qint64>(1, total / 6));
+            QList<QMap<int, qint64>> onBill;
+            for (int b = 0; b < billCount; ++b)
+                onBill << QMap<int, qint64>();
+            for (int d = 0; d < kDishCount; ++d) {
+                for (qint64 p = 0; p < portions.at(d); ++p)
+                    onBill[random.between(0, billCount - 1)][d] += 1;
+            }
+            for (const QMap<int, qint64> &dishes : onBill) {
+                if (dishes.isEmpty())
+                    continue;
+                BillInput bill;
+                bill.date = day;
+                for (auto it = dishes.constBegin(); it != dishes.constEnd(); ++it) {
+                    BillLine line = s.bills().dishLine(dishIds.at(it.key()), it.value());
+                    if (it.key() == kDishCount - 2 && weekday == 2) { // tea at a happy-hour price on Tuesdays
+                        line.priceA = mulDiv(line.priceA, 8000, 10000);
+                        line.priceB = mulDiv(line.priceB, 8000, 10000);
+                    }
+                    bill.lines << line;
+                }
+                const int where = random.between(0, 99);
+                if (where < 65) {
+                    bill.roomId = hall;
+                    bill.tableId = hallTables.at(random.between(0, hallTables.size() - 1));
+                } else if (where < 80) {
+                    bill.roomId = privateRoom;
+                    bill.tableId = roomTables.at(random.between(0, roomTables.size() - 1));
+                } else if (where < 95) {
+                    bill.roomId = terrace;
+                    bill.tableId = terraceTables.at(random.between(0, terraceTables.size() - 1));
+                } // else a takeaway, with no room
+                qint64 totalA = 0, totalB = 0;
+                for (const BillLine &line : bill.lines) {
+                    totalA += line.amountA();
+                    totalB += line.amountB();
+                }
+                // FR-M3: most pay in the main currency, some in yuan, a few in both; some go on account.
+                const int how = random.between(0, 99);
+                if (how < 60) {
+                    bill.paidNowA = totalA;
+                } else if (how < 80) {
+                    bill.paidNowB = totalB;
+                } else if (how < 88) {
+                    bill.paidNowA = totalA / 2;
+                    bill.paidNowB = billDue(totalA, totalB, bill.paidNowA, 0).b;
+                } else if (how < 94) {
+                    bill.customerId = how % 2 == 0 ? chen : wang;
+                } else {
+                    bill.customerId = sunrise;
+                    bill.note = T("demodata.room_service");
+                }
+                s.bills().save(bill);
+            }
+            // A catering order every two weeks, on Lin Trading's account (FR-B6).
             if (dayIndex % 14 == 6) {
-                sales.otherRevenue = homeMoney(1500);
-                sales.otherNote = T("demodata.catering_order");
+                BillInput catering;
+                catering.date = day;
+                catering.customerId = linTrading;
+                BillLine line;
+                line.description = T("demodata.catering_order");
+                line.priceA = homeMoney(1500);
+                line.priceB = secondMoney(1500);
+                catering.lines << line;
+                s.bills().save(catering);
             }
-            s.sales().save(sales);
+            s.bills().deferSales(false);
         }
+
+        // Customers settle up: the hotel every Sunday in yuan, Lin Trading a week after each order, Mr Chen at the
+        // start of each month. Mrs Wang never has, so she shows as overdue.
+        if (day.dayOfWeek() == 7)
+            payUp(sunrise, day, true, PaymentMethod::BankTransfer);
+        if (dayIndex % 14 == 13)
+            payUp(linTrading, day, false, PaymentMethod::BankTransfer);
+        if (day.day() == 1)
+            payUp(chen, day, false, PaymentMethod::Cash);
 
         // Waste and staff meals, while there is stock.
         auto takeOut = [&](int n, MovementKind kind, const char *quantity, qint64 reason) {
@@ -555,7 +717,9 @@ void DemoData::load(Services &s)
     // Work in progress: today's count, started but not posted.
     s.counts().create(today, CountScope::All, 0, T("demodata.started_not_finished"));
 
-    s.audit().record(audit::DemoDataLoaded, QStringLiteral("Demo data loaded: two months up to %1.").arg(toDateText(today)));
+    s.audit().record(audit::DemoDataLoaded,
+                     QStringLiteral("Demo data loaded: two months up to %1, with the clerk %2.")
+                         .arg(toDateText(today), QLatin1String(kClerkName)));
     transaction.commit();
 }
 

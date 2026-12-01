@@ -13,6 +13,8 @@
 #include "sales.h"
 #include "stock.h"
 
+#include <algorithm>
+
 namespace rm {
 
 namespace {
@@ -133,7 +135,34 @@ BillService::BillService(Database &db, AuditLog &audit, CurrencyService &currenc
     , m_rooms(rooms)
     , m_account(account)
     , m_clock(clock)
+    , m_deferSales(false)
 {
+}
+
+void BillService::updateSales(const QDate &date)
+{
+    if (!m_deferSales)
+        m_sales.updateFromBills(date);
+    else if (!m_deferredDates.contains(date))
+        m_deferredDates << date;
+}
+
+void BillService::discardDeferredSales()
+{
+    m_deferSales = false;
+    m_deferredDates.clear();
+}
+
+void BillService::deferSales(bool defer)
+{
+    m_deferSales = defer;
+    if (defer)
+        return;
+    std::sort(m_deferredDates.begin(), m_deferredDates.end());
+    const QList<QDate> dates = m_deferredDates;
+    m_deferredDates.clear();
+    for (const QDate &date : dates)
+        m_sales.updateFromBills(date);
 }
 
 QList<Bill> BillService::read(const QString &where, qint64 id, const QDate &date) const
@@ -434,7 +463,7 @@ qint64 BillService::save(const BillInput &input)
     }
 
     // FR-B2: the day's sales and stock follow its bills.
-    m_sales.updateFromBills(date);
+    updateSales(date);
     if (input.customerId != 0)
         settle(input.customerId);
     if (old.customerId != 0 && old.customerId != input.customerId)
@@ -475,7 +504,7 @@ void BillService::cancel(qint64 id, const QString &reason)
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     deleteAllocations(id);
-    m_sales.updateFromBills(b.date);
+    updateSales(b.date);
     if (b.customerId != 0)
         settle(b.customerId);
     m_audit.record(audit::BillCancelled,

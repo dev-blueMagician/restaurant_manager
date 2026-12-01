@@ -327,7 +327,6 @@ void SalesService::writeDay(const QDate &date, const QList<LineWrite> &input, qi
         const bool had = existing.contains(in.dishId);
         if (!had && in.quantity == 0)
             continue;
-        const Dish dish = m_menu.dish(in.dishId);
         const SalesLine old = existing.value(in.dishId);
         if (had && old.quantity == in.quantity) {
             if (old.unitPrice != in.unitPrice || old.revenue != in.revenue || old.revenueB != in.revenueB) {
@@ -341,10 +340,33 @@ void SalesService::writeDay(const QDate &date, const QList<LineWrite> &input, qi
             }
             continue;
         }
+        const Dish dish = m_menu.dish(in.dishId);
         if (!had && !dish.active)
             throw Error(T("sales.has_been_deactivated").arg(dish.name));
 
         const DishCosting costing = m_menu.costDish(dish);
+        if (had && fromBills && in.quantity > old.quantity) {
+            // FR-B2: a new bill only takes out the stock of its own portions, from the current recipe; what earlier
+            // bills took out stays. Fewer portions (a bill changed or cancelled) are redone in full below (FR-S3).
+            const qint64 more = in.quantity - old.quantity;
+            Query q(m_db, QStringLiteral("UPDATE sales_lines SET dish_name = :name, category_name = :category, "
+                                         "quantity = :quantity, unit_price = :price, revenue = :revenue, "
+                                         "revenue_b = :revenueB, cost = :cost, has_recipe = :recipe, "
+                                         "cost_complete = :complete WHERE id = :id"));
+            q.bind(QStringLiteral(":name"), dish.name);
+            q.bind(QStringLiteral(":category"), dish.categoryName);
+            q.bind(QStringLiteral(":quantity"), in.quantity);
+            q.bind(QStringLiteral(":price"), in.unitPrice);
+            q.bind(QStringLiteral(":revenue"), in.revenue);
+            q.bind(QStringLiteral(":revenueB"), in.revenueB);
+            q.bind(QStringLiteral(":cost"), checkedAdd(old.cost, checkedMul(costing.costing.cost, more)));
+            q.bind(QStringLiteral(":recipe"), costing.hasRecipe ? 1 : 0);
+            q.bind(QStringLiteral(":complete"), (old.costComplete && costing.costing.complete) ? 1 : 0);
+            q.bind(QStringLiteral(":id"), old.id);
+            q.exec();
+            writeConsumption(old.id, date, dish.id, more);
+            continue;
+        }
         const qint64 lineCost = checkedMul(costing.costing.cost, in.quantity);
         qint64 lineId = old.id;
         if (!had) {

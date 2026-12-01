@@ -171,7 +171,16 @@
     "electricity_and_water": "Electricity and water",
     "wages_second_half_of": "Wages, second half of %1",
     "flyers": "Flyers",
-    "started_not_finished": "Started, not finished"
+    "started_not_finished": "Started, not finished",
+    "main_hall": "Main hall",
+    "room_8": "Room 8",
+    "terrace": "Terrace",
+    "chen_note": "A regular. Eats on account and pays at the start of each month.",
+    "lin_contact": "Accounts: Ms Lin, accounts@lin-trading.example",
+    "lin_note": "Catering orders on account, paid by bank transfer.",
+    "sunrise_contact": "Front desk",
+    "sunrise_note": "Room service for hotel guests. Pays every Sunday, in yuan.",
+    "room_service": "Room service"
   },
   "expenses": {
     "enter_date_of_expense": "Enter the date of the expense.",

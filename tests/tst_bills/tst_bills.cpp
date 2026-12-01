@@ -261,6 +261,8 @@ void TestBills::billsDriveSales()
     QCOMPARE(day.otherRevenueB, 2200LL);
     QCOMPARE(day.dishRevenue(), 540LL); // 2 at 150 and 1 at 120, plus the tea
     QCOMPARE(s().ingredients().get(m_riceStock).onHand, 10 * kKg - 600000);
+    // More portions only take out their own stock: nothing was reversed.
+    QCOMPARE(scalar(s().database(), QStringLiteral("SELECT count(*) FROM stock_movements WHERE reverses_id IS NOT NULL")).toInt(), 0);
 
     // Changing a bill changes the day.
     BillInput change = bill(QList<BillLine>() << rice(1) << tea(3), 270);

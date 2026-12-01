@@ -720,8 +720,13 @@ These replace the daily sales sheet (FR-S1 to FR-S3) as the way sales are entere
   - **still owed** in A and in B (FR-M3), which is the total less what was paid
   - an optional note.
 - **FR-B2** **Saving a bill updates the day's sales and stock.** The day's quantity of each dish is the sum of its
-  bills, and the stock the recipes use follows with the rules of FR-S2 and FR-S3. Days closed by a stock count
-  can't change.
+  bills, and the stock the recipes use follows:
+  - When a dish's quantity for the day goes up, only the new portions take their stock out, with the current
+    recipe (FR-S2). Earlier portions stay as they were taken out.
+  - When it goes down, because a bill was changed or cancelled, the day's movements for that dish are reversed
+    exactly and taken out again for the new quantity (FR-S3).
+
+  Days closed by a stock count can't change.
 - **FR-B3** **Changing and cancelling bills:**
   - Clerks can change a bill until the end of its business day. Admins can change it until a stock count closes
     the date.
