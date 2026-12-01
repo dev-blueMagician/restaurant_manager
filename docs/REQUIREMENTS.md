@@ -19,7 +19,8 @@ Unlike those apps it is not a till. Sales are typed in once a day.
 
 **Technology:** C++ with Qt 5.12.12 (Widgets), and SQLite through Qt's built-in driver. Section 9 has the details.
 
-**Who uses it:** one manager account. There are no staff accounts or roles.
+**Who uses it:** one manager account. There are no staff accounts or roles. *(Version 2: admins and clerks,
+section 15.2.)*
 
 **Access:** the app runs only on a PC that has been unlocked with a licence key issued for that PC by the vendor's
 key generator, and only after the manager signs in.
@@ -254,6 +255,8 @@ quantity is entered, and the app converts it. Quantities are kept to 0.001 of th
   - A component is on a recipe once; a prep recipe's measure (weight, volume or pieces) is fixed while other
     recipes use it. A prep recipe that is used can't be deleted, but it can be deactivated.
 - **FR-R5** A dish without a recipe can still have sales. It deducts no stock and is marked "no recipe".
+- *(Version 2: bills replace the daily sales sheet as the way sales are entered; see section 15.4. FR-S2 to FR-S4
+  still describe how the day's sales drive stock.)*
 - **FR-S1** **Daily sales sheet.** You pick a business date and get a grid of active dishes, grouped by category.
   - Sales are in the home currency, at the prices actually charged. Tax is not recorded separately.
   - For each dish you enter the quantity sold. The unit price is filled in from the menu and can be changed for that
@@ -419,8 +422,9 @@ grouped by day, week or month. Every report exports to CSV and, *(Should)*, prin
 
 ## 11. Not in the first version
 
-- taking orders at a till, tables, a kitchen display, online ordering
-- staff accounts, roles, payroll and scheduling
+- taking orders at a till, a kitchen display, online ordering (version 2 adds bills with rooms and tables, entered
+  after the fact or as they happen, section 15.4)
+- payroll and scheduling (version 2 adds admin and clerk accounts, section 15.2)
 - more than one restaurant or PC, network or cloud sync
 - importing sales from a POS or CSV file
 - scanning invoices, barcodes
@@ -453,7 +457,8 @@ Any of these can be added later.
 - **NFR-9** **Tests.** Business rules, money arithmetic, the licence and the database rules are tested without the
   interface. Every screen is opened in an automated test.
 - **NFR-10** The interface is in English only. Its text still goes through Qt's translation system, so a translation
-  could be added later without changing code, but none is made for the first version.
+  could be added later without changing code, but none is made for the first version. *(Version 2: texts come
+  from a JSON text file instead, FR-T1.)*
 
 ## 13. Architecture
 
@@ -593,3 +598,215 @@ Each step ends with its tests passing and a commit.
 5. **Finance.** Payables, payments, expenses and supplier statements.
 6. **Reports.** Reports, dashboard, charts, CSV and PDF.
 7. **Finishing.** Backup and restore, audit view, packaging, README and demo data.
+
+Version 2 (section 15), in this order:
+
+8. **Texts and fonts.** The text file and the theme file (FR-T1, FR-T2). Every existing text moves to the file.
+9. **Easier input.** Searchable choice lists, Ctrl and +/−, the hotkeys and their guide (FR-X1 to FR-X3).
+10. **Users and roles.** Admins and clerks, sign out, and what each may see (section 15.2).
+11. **Two currencies.** The second currency, dish prices in both, and every amount shown in both (section 15.3).
+12. **Bills and customers.** Rooms and tables, customers, bills that drive the day's sales and stock, customer
+    payments and statements (sections 15.4 to 15.6).
+13. **Statistics.** RP-5, RP-6, RC-1 and RC-2, and the home screen (section 15.7).
+14. **Documentation and demo data.** The glossary and setup guide, demo data with bills, customers, rooms and two
+    currencies, and the release.
+
+## 15. Version 2 (requested 2026-12-01)
+
+These additions were asked for after version 1 was built. Where they change an earlier requirement, that
+requirement says so. The words used here are explained in [GLOSSARY.md](GLOSSARY.md).
+
+Decisions confirmed by the user on 2026-12-01:
+
+- Dish prices are set in **both** currencies, separately.
+- **Bills replace the daily sales sheet.** The day's sales are added up from its bills.
+- A **room** is a dining room or area of the restaurant, and each table belongs to one room.
+- A **clerk** may enter bills and take customer payments, and nothing else.
+
+### 15.1 Texts and appearance
+
+- **FR-T1** **Every text the app shows comes from a text file**, not from the program code. The code refers to each
+  text by a key, such as `bills.save`. The English texts are in `texts/en.json`.
+  - The file is built into the program. A file with the same name in a `texts` folder beside the program takes its
+    place, so wording can be corrected, or a translation made, without rebuilding.
+  - A missing text falls back to the built-in English, and then to its key.
+  - Texts that depend on a number have a form for one and a form for more ("1 dish", "3 dishes").
+  - Only English is made now. The `RESTAURANT_LANGUAGE` environment variable picks another file
+    (`texts/<language>.json`); without it, English is used. The texts are needed before the database is opened,
+    so this isn't a setting inside the app.
+  - Not in the text file:
+    - what users type, such as dish names
+    - audit log details, which are stored records
+    - the database's own rule messages, a safety net that users don't normally see.
+- **FR-T2** **Fonts are set in one place**, `theme.json`, built in and overridable in the same way as the texts.
+  - There are two font styles: **text** for everything ordinary, and **heading** for titles and key figures.
+  - There are three sizes: **small** for hints and notes, **normal** for most things, and **large** for page
+    headings.
+  - Each screen element uses one combination, as listed in [UI-DESIGN.md](UI-DESIGN.md), so changing the file
+    changes every screen.
+- This replaces NFR-10's use of Qt's translation system.
+
+### 15.2 Users and roles
+
+This replaces "one manager account" (section 1, section 3) and moves "staff accounts, roles" out of section 11.
+
+- **FR-U1** **User accounts** have:
+  - a username, unique ignoring case
+  - a role: **Admin** or **Clerk**
+  - a password, with the rules of FR-A1
+  - an active flag.
+
+  There is always at least one active admin. First run creates the first admin (FR-A1). After the upgrade, the
+  version 1 manager account becomes an admin.
+- **FR-U2** **Admins manage users** in Settings > Users: add a user, change their role, set a new password for
+  them, and deactivate them. Anyone can change their own password and username (FR-A4).
+- **FR-U3** **Signing in** is per user, and the wait after failed tries (FR-A2) is counted per user. The lock
+  screen asks for the password of whoever is signed in. **Sign out** returns to the sign-in screen, so another
+  user can sign in on the same PC.
+- **FR-U4** **What each role can do:**
+  - An **admin** can do everything.
+  - A **clerk** can:
+    - enter and change bills (section 15.4) on the current business day
+    - add customers, and take customer payments (section 15.5)
+    - change their own password.
+
+    A clerk never sees the home dashboard figures, the day summary, reports, finance, costs, stock, suppliers,
+    purchasing, recipes or settings.
+- **FR-U5** **The audit log** (FR-A6) records which user did each thing.
+- **FR-U6** **A forgotten password:**
+  - A clerk asks an admin to set a new one.
+  - An admin asks another admin. If there is none, the reset code process of FR-A5 is used.
+
+### 15.3 Two currencies
+
+This extends section 4.
+
+- **FR-M1** **The main currency** (A) is the home currency chosen at first run, such as USD. The accounts are kept
+  in it: stock value, costs, supplier balances, expenses and profit.
+  - **The second currency** (B), such as Chinese yuan (RMB, code CNY), is chosen in Settings > Currencies from the
+    active currencies.
+  - The rate between them is the one in the rate list (FR-C3), one rate a day.
+- **FR-M2** **Dish prices** (and the prices of extra charges on bills) are set in both currencies, separately:
+  for example USD 3.50 and ¥ 25.00.
+- **FR-M3** **Customers pay in either currency, or both.** Every payment has two boxes, one for each currency.
+  - The part paid in B is converted at the bill's own price ratio: its B total divided by its A total. So paying
+    the whole bill in either currency settles it exactly, and no daily rate is needed.
+  - A bill counts as fully paid when what is left is less than one cent (one minor unit) in either currency.
+- **FR-M4** **Every amount of money is shown in both currencies.**
+  - Amounts that exist in both have their own two figures: prices, bills, customer balances, revenue and money
+    received.
+  - Amounts kept only in A (costs, stock value, supplier amounts, expenses, profit) are shown in B at the rate of
+    their own date. A report uses the rate on the last day of its period, and "now" figures use today's rate.
+    The rate used is always the latest one on or before that day. With no rate, B shows "no rate".
+  - Amounts in a third currency, such as a supplier's invoice, show that currency as well.
+  - Tables show A and B in two columns; forms show "USD 25.00 | ¥ 180.00".
+
+### 15.4 Bills
+
+These replace the daily sales sheet (FR-S1 to FR-S3) as the way sales are entered. The user called them
+"vouchers"; in a restaurant a voucher usually means a gift coupon, so the app calls them **bills**.
+
+- **FR-B1** **A bill** records what one table or customer ordered and paid:
+  - the business date, and the bill's **number**, which starts at 1 each day and is never reused
+  - the **room** and **table** (section 15.6), both optional, for example for a takeaway
+  - the **customer**, optional, chosen from Customers or typed in new with a name and phone number
+  - the **lines**, each with:
+    - a dish and its **quantity**
+    - its price in A and in B, from the menu. Admins can change the prices on a bill; clerks can't.
+  - optional **extra charge** lines, such as a room fee, with a description and prices in A and B
+  - the **total** in A and in B, which is what the customer is charged
+  - **paid now** in A and in B
+  - **still owed** in A and in B (FR-M3), which is the total less what was paid
+  - an optional note.
+- **FR-B2** **Saving a bill updates the day's sales and stock.** The day's quantity of each dish is the sum of its
+  bills, and the stock the recipes use follows with the rules of FR-S2 and FR-S3. Days closed by a stock count
+  can't change.
+- **FR-B3** **Changing and cancelling bills:**
+  - Clerks can change a bill until the end of its business day. Admins can change it until a stock count closes
+    the date.
+  - Cancelling needs a reason. A cancelled bill stays visible, marked cancelled, and is left out of sales and
+    balances.
+- **FR-B4** **A bill that isn't fully paid must name a customer**, who then owes the rest (section 15.5).
+- **FR-B5** **The Daily sales page** has two tabs:
+  - **Bills**, for everyone: the day's bills, and the bill being entered.
+  - **Day summary**, for admins: the calendar of FR-S4, and the day's totals per dish built from the bills,
+    read-only.
+
+  Days entered on the version 1 daily sheet keep their figures; they can be looked at but can't have bills.
+- **FR-B6** **"Other revenue"** (FR-S1) is entered as an extra charge on a bill from now on.
+
+### 15.5 Customer accounts
+
+These are what a customer owes the restaurant, often called "credit" or "accounts receivable". They work like
+supplier balances (section 8), the other way round.
+
+- **FR-K1** **Customers** have a name, a phone number, other contact details, a note and an active flag. They can
+  be added from a bill as it is entered.
+- **FR-K2** **A customer's balance** is what their bills still owe, less any payment not yet used. It is shown in
+  both currencies.
+- **FR-K3** **A customer payment** records:
+  - the date, and the amounts in A and in B (either or both)
+  - the method, such as cash, card or transfer
+  - a note.
+
+  How it is used:
+  - It pays the customer's oldest unpaid bills first, or the ones chosen.
+  - Each bill takes the B part at its own price ratio (FR-M3).
+  - Anything left over is kept as credit in its own currency, and used on the customer's next bills.
+  - Payments are voided with a reason, never deleted (FR-F6).
+- **FR-K4** **A customer statement** lists one customer's bills and payments for a period, with a running balance
+  in both currencies. It can be printed, saved as PDF or exported to CSV.
+
+### 15.6 Rooms and tables
+
+- **FR-R6** **Settings > Rooms and tables** lists the rooms, such as Main hall or Room 8, each with its tables,
+  such as 1 to 12 or A1.
+  - Rooms and tables have a name, a display order and an active flag. A table can also have a number of seats.
+  - A room or table that has been used on a bill can only be deactivated.
+
+### 15.7 Statistics
+
+These are added to section 9. All reports show money in both currencies (FR-M4).
+
+- **RP-5 Sales by room.** For each day of the period and each room: the number of bills, and revenue in A and B,
+  with totals and a chart.
+- **RP-6 Money received.** For each day: what was paid on bills and by customer payments, in A and in B.
+- **RC-1 Customer balances.** For each customer:
+  - what was charged and paid in the period
+  - their balance
+  - the date and age of their oldest unpaid bill.
+- **RC-2 Customer statement** (FR-K4).
+- The home screen adds customer balances that are overdue for more than 30 days.
+
+### 15.8 Easier input
+
+- **FR-X1** **Every choice list can be searched by typing.** The items that contain what has been typed, anywhere
+  in the name and ignoring capitals, are listed at once; Enter picks the highlighted one. This applies to every
+  list: dishes, ingredients, suppliers, customers, rooms, tables, categories and the rest. Where a new item can be
+  made, such as a customer on a bill, the list offers to make it.
+- **FR-X2** **Ctrl and + adds 1, and Ctrl and − takes 1 away**, in any quantity or amount box and in table cells
+  that hold one. A quantity never goes below 0.
+- **FR-X3** **Hotkeys.** F1 shows every hotkey. The others:
+
+  | Key | What it does |
+  | --- | --- |
+  | Ctrl+1 to Ctrl+9 | Go to a page |
+  | Ctrl+N | Start something new, such as a new bill |
+  | Ctrl+S | Save |
+  | Ctrl+Enter | Save the bill and start the next one |
+  | Ctrl+F | Go to the page's search box |
+  | F5 | Show the latest figures |
+  | Ctrl+P | Print |
+  | Ctrl+L | Lock the screen |
+
+  Buttons show their hotkey in their tooltip.
+- **FR-X4** **The screens follow [UI-DESIGN.md](UI-DESIGN.md).**
+
+### 15.9 Documentation
+
+- **[GLOSSARY.md](GLOSSARY.md)** explains, in plain words, every business and accounting term the app uses.
+- **[SETUP.md](SETUP.md)** explains, step by step and without assuming experience:
+  - preparing a PC for development
+  - building and testing
+  - running the app
+  - using the key generator.
