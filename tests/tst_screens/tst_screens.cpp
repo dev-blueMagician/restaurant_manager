@@ -15,6 +15,7 @@
 #include "homepage.h"
 #include "reports.h"
 #include "reportspage.h"
+#include "inputhelper.h"
 #include "theme.h"
 #include "tierstab.h"
 #include "firstrundialog.h"
@@ -77,6 +78,8 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSpinBox>
+#include <QCompleter>
+#include <QVBoxLayout>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -231,6 +234,13 @@ private slots:
 
     // Step 8
     void themeFonts();
+
+    // Step 9
+    void searchableLists();
+    void stepNumbers();
+    void ctrlPlusMinus();
+    void hotkeys();
+    void hotkeyGuide();
 
 private:
     void createAccount();
@@ -2378,6 +2388,200 @@ void TestScreens::themeFonts()
     QCOMPARE(ui::headingLabel(QStringLiteral("x"))->font().pointSizeF(), 14.0);
 }
 
+// --- Step 9 ---
+
+void TestScreens::searchableLists()
+{
+    QWidget window;
+    QVBoxLayout *layout = new QVBoxLayout(&window);
+    QComboBox *combo = new QComboBox;
+    combo->addItems(QStringList() << QStringLiteral("Fried rice") << QStringLiteral("Rice noodles")
+                                  << QStringLiteral("Oolong tea") << QStringLiteral("Mango pudding"));
+    QLineEdit *other = new QLineEdit;
+    layout->addWidget(combo);
+    layout->addWidget(other);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    // Every list becomes a search box when it is first shown (FR-X1).
+    QVERIFY(combo->isEditable());
+    QCompleter *completer = combo->completer();
+    completer->setCompletionPrefix(QStringLiteral("RICE"));
+    QCOMPARE(completer->completionCount(), 2); // anywhere in the name, ignoring capitals
+    completer->setCompletionPrefix(QStringLiteral("tea"));
+    QCOMPARE(completer->completionCount(), 1);
+
+    QSignalSpy activated(combo, static_cast<void (QComboBox::*)(int)>(&QComboBox::activated));
+    // Typing part of one item and moving on chooses it.
+    combo->lineEdit()->setText(QStringLiteral("pudd"));
+    emit combo->lineEdit()->editingFinished();
+    QCOMPARE(combo->currentIndex(), 3);
+    QCOMPARE(activated.count(), 1);
+    // Text that is no item puts back the chosen one.
+    combo->lineEdit()->setText(QStringLiteral("pizza"));
+    emit combo->lineEdit()->editingFinished();
+    QCOMPARE(combo->currentIndex(), 3);
+    QCOMPARE(combo->currentText(), QStringLiteral("Mango pudding"));
+    // So does text that fits more than one item.
+    combo->lineEdit()->setText(QStringLiteral("rice"));
+    emit combo->lineEdit()->editingFinished();
+    QCOMPARE(combo->currentIndex(), 3);
+    // Choosing from the list.
+    emit completer->activated(QStringLiteral("Oolong tea"));
+    QCOMPARE(combo->currentIndex(), 2);
+    QVERIFY(activated.count() >= 2);
+
+    // The pickers used on every page are searchable too.
+    createAccount();
+    makeIngredient(QStringLiteral("Jasmine rice"));
+    PriceComparisonTab tab(*m_services);
+    tab.show();
+    QVERIFY(find<QComboBox>(&tab, "ingredient")->isEditable());
+}
+
+void TestScreens::stepNumbers()
+{
+    using ui::InputHelper;
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral("2"), 1), QStringLiteral("3"));
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral(""), 1), QStringLiteral("1"));
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral(""), -1), QStringLiteral("0"));
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral("0"), -1), QStringLiteral("0")); // never below 0
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral("1.5"), 1), QStringLiteral("2.5"));
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral("0.5"), -1), QStringLiteral("0"));
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral("1.5 kg"), 1), QStringLiteral("2.5 kg"));
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral("250g"), -1), QStringLiteral("249g"));
+    QCOMPARE(InputHelper::stepNumber(QStringLiteral("1,999"), 1), QStringLiteral("2,000"));
+    QVERIFY(InputHelper::stepNumber(QStringLiteral("Fried rice"), 1).isNull());
+}
+
+void TestScreens::ctrlPlusMinus()
+{
+    QWidget window;
+    QVBoxLayout *layout = new QVBoxLayout(&window);
+    QLineEdit *quantity = new QLineEdit(QStringLiteral("2"));
+    QSpinBox *spin = new QSpinBox;
+    spin->setValue(5);
+    QTableWidget *table = new QTableWidget(1, 1);
+    table->setItem(0, 0, new QTableWidgetItem(QStringLiteral("3")));
+    layout->addWidget(quantity);
+    layout->addWidget(spin);
+    layout->addWidget(table);
+    window.show();
+    QApplication::setActiveWindow(&window);
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+
+    quantity->setFocus();
+    QTest::keyClick(quantity, Qt::Key_Equal, Qt::ControlModifier);
+    QCOMPARE(quantity->text(), QStringLiteral("3"));
+    QTest::keyClick(quantity, Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier);
+    QCOMPARE(quantity->text(), QStringLiteral("4"));
+    QTest::keyClick(quantity, Qt::Key_Minus, Qt::ControlModifier);
+    QCOMPARE(quantity->text(), QStringLiteral("3"));
+
+    spin->setFocus();
+    QTest::keyClick(spin, Qt::Key_Equal, Qt::ControlModifier);
+    QCOMPARE(spin->value(), 6);
+
+    table->setFocus();
+    table->setCurrentCell(0, 0);
+    QTest::keyClick(table, Qt::Key_Minus, Qt::ControlModifier);
+    QCOMPARE(table->item(0, 0)->text(), QStringLiteral("2"));
+}
+
+namespace {
+
+// For the F5 hotkey: counts calls of refresh().
+class RefreshCounter : public QWidget
+{
+    Q_OBJECT
+
+public:
+    int count = 0;
+
+public slots:
+    void refresh() { ++count; }
+};
+
+} // namespace
+
+void TestScreens::hotkeys()
+{
+    QWidget window;
+    QVBoxLayout *layout = new QVBoxLayout(&window);
+    QPushButton *newThing = new QPushButton(QStringLiteral("New"));
+    newThing->setObjectName(QStringLiteral("newThing"));
+    QPushButton *saveThing = new QPushButton(QStringLiteral("Save"));
+    saveThing->setObjectName(QStringLiteral("saveThing"));
+    QPushButton *pdf = new QPushButton(QStringLiteral("PDF"));
+    pdf->setObjectName(QStringLiteral("savePdf"));
+    QPushButton *print = new QPushButton(QStringLiteral("Print"));
+    print->setObjectName(QStringLiteral("print"));
+    QLineEdit *search = new QLineEdit;
+    search->setObjectName(QStringLiteral("search"));
+    RefreshCounter *page = new RefreshCounter;
+    QWidget *const widgets[] = { newThing, saveThing, pdf, print, search, page };
+    for (QWidget *w : widgets)
+        layout->addWidget(w);
+    window.show();
+    QApplication::setActiveWindow(&window);
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    QSignalSpy news(newThing, &QPushButton::clicked);
+    QSignalSpy saves(saveThing, &QPushButton::clicked);
+    QSignalSpy pdfs(pdf, &QPushButton::clicked);
+    QSignalSpy prints(print, &QPushButton::clicked);
+
+    // Buttons show their hotkey.
+    QVERIFY(newThing->toolTip().contains(QStringLiteral("Ctrl+N")));
+    QVERIFY(saveThing->toolTip().contains(QStringLiteral("Ctrl+S")));
+    QVERIFY(!pdf->toolTip().contains(QStringLiteral("Ctrl+S")));
+
+    // Keys go where the cursor is, as when typed.
+    page->setFocusPolicy(Qt::StrongFocus);
+    page->setFocus();
+    QTest::keyClick(page, Qt::Key_N, Qt::ControlModifier);
+    QCOMPARE(news.count(), 1);
+    QTest::keyClick(page, Qt::Key_S, Qt::ControlModifier);
+    QCOMPARE(saves.count(), 1);
+    QCOMPARE(pdfs.count(), 0);
+    QTest::keyClick(page, Qt::Key_P, Qt::ControlModifier);
+    QCOMPARE(prints.count(), 1);
+    QTest::keyClick(page, Qt::Key_F, Qt::ControlModifier);
+    QCOMPARE(QApplication::focusWidget(), static_cast<QWidget *>(search));
+    QTest::keyClick(search, Qt::Key_F5);
+    QCOMPARE(page->count, 1);
+    // A hidden button isn't clicked.
+    newThing->hide();
+    QVERIFY(!ui::InputHelper::runHotkey(ui::InputHelper::Hotkey::New, &window));
+
+    // In a dialog, its Save button wins.
+    createAccount();
+    SupplierDialog dialog(*m_services, 0);
+    dialog.show();
+    find<QLineEdit>(&dialog, "name")->setText(QStringLiteral("Hotkey Foods"));
+    QVERIFY(ui::InputHelper::runHotkey(ui::InputHelper::Hotkey::Save, &dialog));
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+    QCOMPARE(m_services->suppliers().list().size(), 1);
+
+    // On a real page: Ctrl+N starts a new item, without opening a window here.
+    SuppliersPage suppliers(*m_services);
+    suppliers.show();
+    QVERIFY(find<QPushButton>(&suppliers, "newSupplier")->toolTip().contains(QStringLiteral("Ctrl+N")));
+}
+
+void TestScreens::hotkeyGuide()
+{
+    ui::HotkeyGuide guide;
+    guide.show();
+    QVERIFY(guide.rowCount() >= 13);
+    QTableWidget *table = find<QTableWidget>(&guide, "hotkeys");
+    bool hasSave = false;
+    for (int row = 0; row < table->rowCount(); ++row)
+        hasSave = hasSave || (table->item(row, 0) && table->item(row, 0)->text() == QStringLiteral("Ctrl+S"));
+    QVERIFY(hasSave);
+    createAccount();
+    MainWindow window(*m_services);
+    QVERIFY(find<QPushButton>(&window, "hotkeysButton") != nullptr);
+}
+
 int main(int argc, char *argv[])
 {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
@@ -2389,6 +2593,8 @@ int main(int argc, char *argv[])
     }
     QApplication app(argc, argv);
     QApplication::setApplicationDisplayName(QStringLiteral("Restaurant Manager"));
+    // As in the program: every list is searchable and the hotkeys work in every screen these tests open.
+    rm::ui::InputHelper inputHelper;
     TestScreens test;
     return QTest::qExec(&test, argc, argv);
 }

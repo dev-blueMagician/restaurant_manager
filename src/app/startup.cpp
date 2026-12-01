@@ -14,6 +14,7 @@
 #include "mainwindow.h"
 #include "services.h"
 #include "signindialog.h"
+#include "inputhelper.h"
 #include "theme.h"
 #include "uihelpers.h"
 
@@ -147,6 +148,9 @@ int runApplication(QApplication &app)
     for (const QString &problem : ui::loadTheme(programDir))
         qWarning() << problem;
     ui::applyTheme();
+
+    // FR-X1 to FR-X3: searchable lists, Ctrl and +/- and the hotkeys, in every window from here on.
+    ui::InputHelper inputHelper;
 
     SystemClock clock;
     // Normally once; again after a restore was staged, which is put in place before the database is opened.

@@ -6,6 +6,7 @@
 #include "error.h"
 #include "financepage.h"
 #include "homepage.h"
+#include "inputhelper.h"
 #include "liststab.h"
 #include "reportspage.h"
 #include "tierstab.h"
@@ -59,6 +60,15 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
     headerLayout->addStretch(1);
     m_user = ui::plainLabel();
     headerLayout->addWidget(m_user);
+    QPushButton *hotkeysButton = new QPushButton(T("mainwindow.hotkeys"));
+    hotkeysButton->setObjectName(QStringLiteral("hotkeysButton"));
+    hotkeysButton->setToolTip(T("mainwindow.hotkeys_tip"));
+    hotkeysButton->setAutoDefault(false);
+    connect(hotkeysButton, &QPushButton::clicked, this, [this]() {
+        ui::HotkeyGuide guide(this);
+        guide.exec();
+    });
+    headerLayout->addWidget(hotkeysButton);
     QPushButton *lockButton = new QPushButton(T("mainwindow.lock"));
     lockButton->setObjectName(QStringLiteral("lockButton"));
     lockButton->setToolTip(T("mainwindow.lock_screen_ctrl_l"));

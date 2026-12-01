@@ -17,7 +17,7 @@ past decisions, and none of its code is reused.
   pass. `tools\package.ps1` makes `dist\RestaurantManager-1.0.0.zip`; the packaged program was smoke-started on
   its own DLLs.
 - **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01. Done so far:
-  step 8, texts and fonts.
+  step 8, texts and fonts; step 9, easier input.
 - `PaymentService` is built before `ReceiptService`, which uses it: posting a delivery uses the supplier's
   credit, a return on a paid delivery frees credit, and a paid delivery can't be reversed.
 - Reports are `Report` values (sections of formatted rows plus a chart) built by `ReportService::run()`; the
@@ -84,6 +84,14 @@ for Windows, and bring the repository with its `.git` folder or as a `git bundle
   - Add each text to `resources/texts/en.json` under the file's section, and show it with `T("section.key")`, or
     `T("section.key", n)` for a text with `one` and `other` forms, from `texts.h`.
   - `tst_texts` fails on a key the file lacks, on a text no code uses, and on any `tr(`.
+- The hotkeys (FR-X3) find widgets by object name. `ui::InputHelper` (`inputhelper.h`), installed on the
+  application, does this, and also makes every `QComboBox` searchable. Name widgets so it can find them:
+  - `new<Thing>` for a button that starts something new (Ctrl+N)
+  - `save` or `save<Thing>` for one that saves (Ctrl+S); `savePdf` and `saveCsv` don't count
+  - `saveNext` for save-and-start-the-next (Ctrl+Enter), and `print` (Ctrl+P)
+  - `search`, or `<thing>Filter`, for the box that Ctrl+F goes to.
+
+  A `refresh()` slot is called by F5.
 - No font settings in the code (FR-T2). Use `ui::headingLabel`, `titleLabel`, `figureLabel` and `hintLabel`, or
   `ui::themeFont(style, size)` from `theme.h`.
 - The real vendor private key and its keygen log are never committed. The only exception is the mock

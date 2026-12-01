@@ -1153,6 +1153,8 @@
     "quit_restaurant_manager_anything_not": "Quit Restaurant Manager? Anything not saved yet will be lost."
   },
   "mainwindow": {
+    "hotkeys": "&Hotkeys",
+    "hotkeys_tip": "Show every hotkey (F1)",
     "lock": "&Lock",
     "lock_screen_ctrl_l": "Lock the screen (Ctrl+L)",
     "home": "Home",
@@ -1806,5 +1808,32 @@
     "foreign_keys_cant_be_on": "SQLite foreign keys can't be switched on.",
     "not_restaurant_manager_file": "This file is not a Restaurant Manager database.",
     "saved_by_newer_version": "This data was saved by a newer version of Restaurant Manager. Install that version to open it."
+  },
+  "inputhelper": {
+    "guide_title": "Hotkeys",
+    "key": "Key",
+    "what_it_does": "What it does",
+    "section_everywhere": "Everywhere",
+    "f1": "Show this list of hotkeys",
+    "ctrl_1_to_9": "Ctrl+1 to Ctrl+9",
+    "go_to_page": "Go to a page, in the order of the list on the left",
+    "lock": "Lock the screen",
+    "refresh": "Show the latest figures on the page",
+    "close_window": "Close a window without saving",
+    "section_boxes": "Lists and boxes",
+    "type_in_list": "Type in a list",
+    "type_in_list_what": "Show the items that contain what you type; Up and Down to move, Enter to choose",
+    "ctrl_plus": "Ctrl and +",
+    "add_one": "Add 1 to the number in the box or table cell",
+    "ctrl_minus": "Ctrl and -",
+    "take_one": "Take 1 away from the number (never below 0)",
+    "tab": "Tab, Shift+Tab",
+    "next_box": "Go to the next box, or back to the one before",
+    "section_pages": "Pages and windows",
+    "new": "Start something new: a bill, a supplier, an order...",
+    "save": "Save",
+    "save_next": "Save the bill and start the next one",
+    "search": "Go to the search box or filter list",
+    "print": "Print"
   }
 }
