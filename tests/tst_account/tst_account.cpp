@@ -5,6 +5,8 @@
 #include "audit.h"
 #include "currencies.h"
 #include "db/database.h"
+#include "db/migrations.h"
+#include "licence/crypto.h"
 #include "error.h"
 #include "licence/licence.h"
 #include "services.h"
@@ -60,6 +62,9 @@ private slots:
     void resetRequestReplaced();
     void resetOnlyOnThisPc();
     void auditNeverHoldsSecrets();
+    void users();
+    void throttlePerUser();
+    void upgradeMakesManagerAnAdmin();
 
 private:
     AccountService &account() { return m_services->account(); }
@@ -92,10 +97,13 @@ void TestAccount::cleanup()
 void TestAccount::firstRun()
 {
     QVERIFY(!account().hasAccount());
-    QVERIFY_EXCEPTION_THROWN(account().username(), Error);
+    QVERIFY(!account().isSignedIn());
+    QCOMPARE(account().username(), QString());
     createAccount();
     QVERIFY(account().hasAccount());
+    // The first user is an admin, and is signed in.
     QCOMPARE(account().username(), kUser);
+    QVERIFY(account().isAdmin());
     QCOMPARE(m_services->settings().restaurantName(), QStringLiteral("Golden Dragon"));
     QCOMPARE(m_services->currencies().home().code, QStringLiteral("TWD"));
     QCOMPARE(m_services->audit().recent(1).at(0).action, QString::fromLatin1(audit::FirstRun));
@@ -219,7 +227,7 @@ void TestAccount::throttleSurvivesRestart()
 
     // Closing and opening the app keeps the count and the wait.
     m_services.reset(new Services(m_dir->path(), m_clock));
-    QCOMPARE(account().secondsToWait(), 60);
+    QCOMPARE(account().secondsToWait(kUser), 60);
     QCOMPARE(account().signIn(kUser, kPassword, &wait), AccountService::Result::MustWait);
     m_clock.advance(60);
     QCOMPARE(account().signIn(kUser, kPassword, &wait), AccountService::Result::Ok);
@@ -297,11 +305,11 @@ void TestAccount::resetPassword()
 {
     createAccount();
     const QString machine = testMachineCode();
-    QCOMPARE(account().pendingResetRequest(machine), QString());
+    QCOMPARE(account().pendingResetRequest(kUser, machine), QString());
 
-    const QString request = account().newResetRequest(machine);
+    const QString request = account().newResetRequest(kUser, machine);
     QCOMPARE(request.size(), licence::kResetRequestLength);
-    QCOMPARE(account().pendingResetRequest(machine), request); // shown again if the dialog is reopened
+    QCOMPARE(account().pendingResetRequest(kUser, machine), request); // shown again if the dialog is reopened
 
     // Some failures, so we can see the reset clears the wait too.
     int wait = 0;
@@ -311,21 +319,21 @@ void TestAccount::resetPassword()
 
     const QString code = licence::issueResetCode(request, testSecretKey());
     const QString newPassword = QStringLiteral("spring rolls 7");
-    QVERIFY_EXCEPTION_THROWN(account().resetPassword(machine, testPublicKey(), code, QStringLiteral("short"),
+    QVERIFY_EXCEPTION_THROWN(account().resetPassword(kUser, machine, testPublicKey(), code, QStringLiteral("short"),
                                                      QStringLiteral("short")),
                              Error);
-    QVERIFY_EXCEPTION_THROWN(account().resetPassword(machine, testPublicKey(), QStringLiteral("not a code"), newPassword,
+    QVERIFY_EXCEPTION_THROWN(account().resetPassword(kUser, machine, testPublicKey(), QStringLiteral("not a code"), newPassword,
                                                      newPassword),
                              Error);
-    QVERIFY_EXCEPTION_THROWN(account().resetPassword(machine, QByteArray(), code, newPassword, newPassword), Error);
+    QVERIFY_EXCEPTION_THROWN(account().resetPassword(kUser, machine, QByteArray(), code, newPassword, newPassword), Error);
 
-    account().resetPassword(machine, testPublicKey(), code, newPassword, newPassword);
+    account().resetPassword(kUser, machine, testPublicKey(), code, newPassword, newPassword);
     QCOMPARE(account().secondsToWait(), 0);
     QCOMPARE(account().signIn(kUser, newPassword, &wait), AccountService::Result::Ok);
-    QCOMPARE(account().pendingResetRequest(machine), QString());
+    QCOMPARE(account().pendingResetRequest(kUser, machine), QString());
 
     // A reset code works only once.
-    QVERIFY_EXCEPTION_THROWN(account().resetPassword(machine, testPublicKey(), code, QStringLiteral("third password"),
+    QVERIFY_EXCEPTION_THROWN(account().resetPassword(kUser, machine, testPublicKey(), code, QStringLiteral("third password"),
                                                      QStringLiteral("third password")),
                              Error);
 }
@@ -334,28 +342,28 @@ void TestAccount::resetRequestReplaced()
 {
     createAccount();
     const QString machine = testMachineCode();
-    const QString first = account().newResetRequest(machine);
+    const QString first = account().newResetRequest(kUser, machine);
     const QString firstCode = licence::issueResetCode(first, testSecretKey());
-    const QString second = account().newResetRequest(machine);
+    const QString second = account().newResetRequest(kUser, machine);
     QVERIFY(first != second);
 
     // The code for the first request stopped working when the second was made.
     const QString newPassword = QStringLiteral("spring rolls 7");
-    QVERIFY_EXCEPTION_THROWN(account().resetPassword(machine, testPublicKey(), firstCode, newPassword, newPassword),
+    QVERIFY_EXCEPTION_THROWN(account().resetPassword(kUser, machine, testPublicKey(), firstCode, newPassword, newPassword),
                              Error);
-    account().resetPassword(machine, testPublicKey(), licence::issueResetCode(second, testSecretKey()), newPassword,
+    account().resetPassword(kUser, machine, testPublicKey(), licence::issueResetCode(second, testSecretKey()), newPassword,
                             newPassword);
 }
 
 void TestAccount::resetOnlyOnThisPc()
 {
     createAccount();
-    const QString request = account().newResetRequest(testMachineCode());
+    const QString request = account().newResetRequest(kUser, testMachineCode());
     const QString code = licence::issueResetCode(request, testSecretKey());
     // The same data on another PC (a restored backup, say) has another machine code, so the code doesn't work.
     const QString newPassword = QStringLiteral("spring rolls 7");
     QVERIFY_EXCEPTION_THROWN(
-        account().resetPassword(otherMachineCode(), testPublicKey(), code, newPassword, newPassword), Error);
+        account().resetPassword(kUser, otherMachineCode(), testPublicKey(), code, newPassword, newPassword), Error);
 }
 
 void TestAccount::auditNeverHoldsSecrets()
@@ -367,10 +375,10 @@ void TestAccount::auditNeverHoldsSecrets()
     account().signIn(kUser, kPassword, &wait);
     account().signIn(kPassword, kUser, &wait); // the password typed in the username box
     account().changePassword(kPassword, newPassword, newPassword);
-    const QString request = account().newResetRequest(machine);
+    const QString request = account().newResetRequest(kUser, machine);
     const QString code = licence::issueResetCode(request, testSecretKey());
     const QString thirdPassword = QStringLiteral("third password");
-    account().resetPassword(machine, testPublicKey(), code, thirdPassword, thirdPassword);
+    account().resetPassword(kUser, machine, testPublicKey(), code, thirdPassword, thirdPassword);
 
     Query query(m_services->database(), QStringLiteral("SELECT action || ' ' || details FROM audit_log"));
     query.exec();
@@ -383,6 +391,102 @@ void TestAccount::auditNeverHoldsSecrets()
         }
     }
     QVERIFY(rows >= 6);
+}
+
+// --- Version 2: users and roles (section 15.2) ---
+
+void TestAccount::users()
+{
+    createAccount();
+    // Admins manage users.
+    const qint64 mary = account().addUser(QStringLiteral("mary"), Role::Clerk, QStringLiteral("noodles 123"),
+                                          QStringLiteral("noodles 123"));
+    QVERIFY_EXCEPTION_THROWN(account().addUser(QStringLiteral("MARY"), Role::Clerk, QStringLiteral("noodles 123"),
+                                               QStringLiteral("noodles 123")),
+                             Error); // usernames are unique, ignoring case
+    QVERIFY_EXCEPTION_THROWN(account().addUser(QStringLiteral("john"), Role::Clerk, QStringLiteral("short"),
+                                               QStringLiteral("short")),
+                             Error); // the password rules of FR-A1
+    const qint64 boss = account().addUser(QStringLiteral("boss"), Role::Admin, QStringLiteral("dim sum 456"),
+                                          QStringLiteral("dim sum 456"));
+    QList<User> list = account().users();
+    QCOMPARE(list.size(), 3);
+    QCOMPARE(list.at(0).username, QStringLiteral("boss")); // admins first
+    QCOMPARE(list.at(2).username, QStringLiteral("mary"));
+    QCOMPARE(list.at(2).role, Role::Clerk);
+    QCOMPARE(roleName(Role::Clerk), QStringLiteral("Clerk"));
+
+    // A clerk signs in, and can't manage users.
+    account().signOut();
+    QVERIFY(!account().isSignedIn());
+    int wait = 0;
+    QCOMPARE(account().signIn(QStringLiteral("Mary"), QStringLiteral("noodles 123"), &wait), AccountService::Result::Ok);
+    QCOMPARE(account().username(), QStringLiteral("mary"));
+    QVERIFY(!account().isAdmin());
+    QVERIFY_EXCEPTION_THROWN(account().addUser(QStringLiteral("x"), Role::Admin, QStringLiteral("password 1"),
+                                               QStringLiteral("password 1")),
+                             Error);
+    QVERIFY_EXCEPTION_THROWN(account().setRole(mary, Role::Admin), Error);
+    // Clerks change their own password.
+    account().changePassword(QStringLiteral("noodles 123"), QStringLiteral("noodles 789"), QStringLiteral("noodles 789"));
+    // FR-U5: the audit log says who.
+    QCOMPARE(m_services->audit().recent(1).first().username, QStringLiteral("mary"));
+    // FR-U6: a clerk can't use the reset code; an admin sets their password.
+    QVERIFY_EXCEPTION_THROWN(account().newResetRequest(QStringLiteral("mary"), testMachineCode()), Error);
+    account().signOut();
+
+    QCOMPARE(account().signIn(kUser, kPassword, &wait), AccountService::Result::Ok);
+    account().setUserPassword(mary, QStringLiteral("rice bowl 1"), QStringLiteral("rice bowl 1"));
+    // There is always an active admin.
+    account().setRole(boss, Role::Clerk);
+    QVERIFY_EXCEPTION_THROWN(account().setRole(account().currentUser().id, Role::Clerk), Error);
+    QVERIFY_EXCEPTION_THROWN(account().setUserActive(account().currentUser().id, false), Error);
+    account().setRole(boss, Role::Admin);
+    account().setUserActive(mary, false);
+    QVERIFY(!account().user(mary).active);
+    QCOMPARE(account().users(false).size(), 2);
+
+    // A deactivated user can't sign in.
+    account().signOut();
+    QCOMPARE(account().signIn(QStringLiteral("mary"), QStringLiteral("rice bowl 1"), &wait),
+             AccountService::Result::Wrong);
+    QCOMPARE(account().signIn(QStringLiteral("nobody"), QStringLiteral("rice bowl 1"), &wait),
+             AccountService::Result::Wrong);
+}
+
+void TestAccount::throttlePerUser()
+{
+    createAccount();
+    account().addUser(QStringLiteral("mary"), Role::Clerk, QStringLiteral("noodles 123"), QStringLiteral("noodles 123"));
+    account().signOut();
+    int wait = 0;
+    for (int i = 0; i < 5; ++i)
+        account().signIn(QStringLiteral("mary"), QStringLiteral("wrong"), &wait);
+    QCOMPARE(wait, 30);
+    QCOMPARE(account().secondsToWait(QStringLiteral("mary")), 30);
+    // Mary's mistakes don't lock out anyone else.
+    QCOMPARE(account().secondsToWait(kUser), 0);
+    QCOMPARE(account().signIn(kUser, kPassword, &wait), AccountService::Result::Ok);
+}
+
+void TestAccount::upgradeMakesManagerAnAdmin()
+{
+    // A version 1 database with its one manager account.
+    QTemporaryDir dir;
+    {
+        Database db(dir.filePath(QStringLiteral("restaurant.db")));
+        migrate(db, 6);
+        execSql(db, QStringLiteral("INSERT INTO manager (id, username, password_hash, created_at, password_changed_at) "
+                                   "VALUES (1, 'chef', '") + crypto::hashPassword(kPassword)
+                        + QStringLiteral("', 'now', 'now')"));
+    }
+    FakeClock clock;
+    Services services(dir.path(), clock);
+    QCOMPARE(services.account().users().size(), 1);
+    QCOMPARE(services.account().users().first().role, Role::Admin);
+    int wait = 0;
+    QCOMPARE(services.account().signIn(QStringLiteral("chef"), kPassword, &wait), AccountService::Result::Ok);
+    QVERIFY(services.account().isAdmin());
 }
 
 QTEST_GUILESS_MAIN(TestAccount)

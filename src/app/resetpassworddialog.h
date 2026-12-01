@@ -18,10 +18,11 @@ class ResetPasswordDialog : public QDialog
     Q_OBJECT
 
 public:
-    ResetPasswordDialog(Services &services, const QString &machineCode, const QByteArray &publicKey,
-                        QWidget *parent = nullptr);
+    // For the admin with this username (FR-U6: clerks ask an admin instead).
+    ResetPasswordDialog(Services &services, const QString &username, const QString &machineCode,
+                        const QByteArray &publicKey, QWidget *parent = nullptr);
 
-    // The manager's username, once the password has been reset.
+    // The admin's username, once the password has been reset.
     QString username() const { return m_username; }
 
 private slots:

@@ -39,18 +39,26 @@ public:
 
     // Returned by QApplication::exec() when the app must start again, after a restore was staged.
     static const int kRestartExitCode = 0x52455354;
+    // Returned when the user signs out, so that someone else can sign in (FR-U3).
+    static const int kSignOutExitCode = 0x5349474E;
+
+    // FR-U4: whether the signed-in user may see a page. A clerk only sees the pages for entering bills.
+    bool canSee(int page) const;
 
 signals:
     void lockRequested();
     void idleMinutesChanged(int minutes);
     // A backup will be restored when the app starts again.
     void restartRequested();
+    // The user pressed Sign out.
+    void signOutRequested();
 
 protected:
     void closeEvent(QCloseEvent *event) override;
 
 private slots:
     void refreshHeader();
+    void changePassword();
 
 private:
     void restoreWindowState();

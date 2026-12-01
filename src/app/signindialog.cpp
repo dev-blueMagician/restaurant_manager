@@ -63,6 +63,7 @@ SignInDialog::SignInDialog(Services &services, const QString &machineCode, const
 
     m_timer.setInterval(1000);
     connect(&m_timer, &QTimer::timeout, this, &SignInDialog::updateWait);
+    connect(m_username, &QLineEdit::textChanged, this, &SignInDialog::updateWait);
 
     m_username->setFocus();
     resize(420, sizeHint().height());
@@ -101,7 +102,7 @@ void SignInDialog::updateWait()
 {
     int wait = 0;
     try {
-        wait = m_services.account().secondsToWait();
+        wait = m_services.account().secondsToWait(m_username->text());
     } catch (const Error &) {
     }
 
@@ -124,7 +125,12 @@ void SignInDialog::updateWait()
 
 void SignInDialog::forgotPassword()
 {
-    ResetPasswordDialog dialog(m_services, m_machineCode, m_publicKey, this);
+    if (m_username->text().trimmed().isEmpty()) {
+        ui::setMessage(m_message, T("signindialog.type_username_first"));
+        m_username->setFocus();
+        return;
+    }
+    ResetPasswordDialog dialog(m_services, m_username->text(), m_machineCode, m_publicKey, this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     m_username->setText(dialog.username());

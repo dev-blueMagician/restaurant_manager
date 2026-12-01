@@ -17,7 +17,11 @@ past decisions, and none of its code is reused.
   pass. `tools\package.ps1` makes `dist\RestaurantManager-1.0.0.zip`; the packaged program was smoke-started on
   its own DLLs.
 - **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01. Done so far:
-  step 8, texts and fonts; step 9, easier input.
+  step 8, texts and fonts; step 9, easier input; step 10, users and roles.
+- Users: `AccountService` knows who is signed in (`currentUser()`, `isAdmin()`), and `AuditLog` writes their
+  username with every entry. `MainWindow::canSee()` decides which pages a role gets; pages a clerk may not see
+  aren't built. Managing users needs an admin, which the service checks itself. Sign out leaves `app.exec()`
+  with `MainWindow::kSignOutExitCode`, and `runApplication()` goes back to signing in.
 - `PaymentService` is built before `ReceiptService`, which uses it: posting a delivery uses the supplier's
   credit, a return on a paid delivery frees credit, and a paid delivery can't be reversed.
 - Reports are `Report` values (sections of formatted rows plus a chart) built by `ReportService::run()`; the

@@ -3,8 +3,8 @@
 
 #include "money.h"
 
-#include <QCoreApplication>
 #include <QDateTime>
+#include <QList>
 #include <QString>
 
 namespace rm {
@@ -14,11 +14,25 @@ class Clock;
 class Database;
 class Settings;
 
-// The manager account and its security (section 3).
+// FR-U1: an admin can do everything; a clerk enters bills and takes customer payments (FR-U4).
+enum class Role { Admin, Clerk };
+
+QString roleName(Role role); // "Admin"
+QString roleCode(Role role); // "admin", as stored
+
+struct User
+{
+    qint64 id = 0;
+    QString username;
+    Role role = Role::Admin;
+    bool active = true;
+
+    bool isAdmin() const { return role == Role::Admin; }
+};
+
+// User accounts, signing in and security (section 3, section 15.2).
 class AccountService
 {
-    Q_DECLARE_TR_FUNCTIONS(AccountService)
-
 public:
     AccountService(Database &db, AuditLog &audit, Settings &settings, const Clock &clock);
 
@@ -33,53 +47,77 @@ public:
         QString passwordAgain;
     };
 
+    // True once first run has made the first admin.
     bool hasAccount() const;
 
-    // Creates the account, the home currency and the restaurant name in one step. Throws Error with a message
-    // for the manager if anything is wrong.
+    // Makes the first admin, the home currency and the restaurant name in one step, and signs the admin in.
+    // Throws Error with a message for the manager if anything is wrong.
     void createAccount(const NewAccount &account);
 
-    QString username() const;
+    // --- Who is signed in ---
 
-    // --- Signing in (FR-A2) and unlocking (FR-A3) ---
+    bool isSignedIn() const { return m_current.id != 0; }
+    User currentUser() const { return m_current; }
+    bool isAdmin() const { return isSignedIn() && m_current.isAdmin(); }
+    // The signed-in user's username, or an empty string.
+    QString username() const { return m_current.username; }
+
+    // --- Signing in (FR-A2, FR-U3) and unlocking (FR-A3) ---
 
     enum class Result { Ok, Wrong, MustWait };
 
-    // Checks the username (ignoring case) and password. After 5 failures in a row, every further try must wait
-    // (see waitSecondsAfter()); tries made while waiting are refused without being checked. *waitSeconds is
-    // set to the wait now in force, or 0.
+    // Checks the username (ignoring case) and password, and signs the user in. Failures are counted per user:
+    // after 5 in a row, every further try must wait (see waitSecondsAfter()); tries made while waiting are refused
+    // without being checked. A deactivated user can't sign in. *waitSeconds is set to the wait now in force, or 0.
     Result signIn(const QString &username, const QString &password, int *waitSeconds);
 
-    // The same, for the lock screen, which only asks for the password. Shares the failure count with signIn().
+    // The same, for the lock screen, which asks for the signed-in user's password. Shares the failure count.
     Result unlock(const QString &password, int *waitSeconds);
 
     // The same again, for actions that ask for the password once more, such as a restore (section 10). Success
     // isn't written to the audit log; the action is.
     Result confirmPassword(const QString &password, int *waitSeconds);
 
-    // Seconds before another try is allowed, or 0.
+    // FR-U3: the user is signed out; another can sign in.
+    void signOut();
+
+    // Seconds before the user (or the signed-in user) may try again, or 0.
+    int secondsToWait(const QString &username) const;
     int secondsToWait() const;
 
     // 0 for fewer than 5 failures, then 30 seconds, doubling with each failure, up to 15 minutes.
     static int waitSecondsAfter(int failures);
 
-    // --- Changing the account (FR-A4) ---
+    // --- Changing one's own account (FR-A4) ---
 
     void changePassword(const QString &currentPassword, const QString &newPassword, const QString &again);
     void changeUsername(const QString &password, const QString &newUsername);
 
-    // --- Forgotten password (FR-A5) ---
+    // --- Managing users (FR-U2): admins only; they throw Error for anyone else ---
 
-    // The pending reset request code for this PC, or an empty string if none has been made.
-    QString pendingResetRequest(const QString &machineCode) const;
+    // Admins first, then by username.
+    QList<User> users(bool includeInactive = true) const;
+    User user(qint64 id) const;
+    qint64 addUser(const QString &username, Role role, const QString &password, const QString &again);
+    // There is always at least one active admin: making the last one a clerk, or deactivating them, is refused.
+    void setRole(qint64 id, Role role);
+    // Sets a new password for another user, for example a clerk who forgot theirs (FR-U6).
+    void setUserPassword(qint64 id, const QString &password, const QString &again);
+    void setUserActive(qint64 id, bool active);
 
-    // Makes a new reset request, replacing any earlier one, whose reset code then stops working.
-    QString newResetRequest(const QString &machineCode);
+    // --- Forgotten password of an admin (FR-A5, FR-U6) ---
 
-    // Checks the reset code against the pending request and sets the new password. The request is then used
+    // The admin's pending reset request code for this PC, or an empty string if none has been made.
+    QString pendingResetRequest(const QString &username, const QString &machineCode) const;
+
+    // Makes a new reset request for the admin, replacing any earlier one, whose reset code then stops working.
+    // Throws Error for a clerk, who asks an admin instead (FR-U6).
+    QString newResetRequest(const QString &username, const QString &machineCode);
+
+    // Checks the reset code against the admin's pending request and sets the new password. The request is then used
     // up. Throws Error.
-    void resetPassword(const QString &machineCode, const QByteArray &publicKey, const QString &resetCode,
-                       const QString &newPassword, const QString &again);
+    void resetPassword(const QString &username, const QString &machineCode, const QByteArray &publicKey,
+                       const QString &resetCode, const QString &newPassword, const QString &again);
 
     // --- Rules shared with the screens ---
 
@@ -95,21 +133,29 @@ public:
 private:
     struct Row
     {
+        qint64 id = 0;
         QString username;
+        Role role = Role::Admin;
+        bool active = true;
         QString passwordHash;
-        int failedCount;
+        int failedCount = 0;
         QDateTime lastFailedAt;
         QString resetNonce;
     };
 
-    Row load() const;
+    bool find(const QString &username, Row *row) const;
+    Row load(qint64 id) const;
     int remainingWait(const Row &row, const QDateTime &now) const;
-    Result attempt(const QString *username, const QString &password, int *waitSeconds, const char *successAction);
+    Result attempt(Row row, const QString &password, int *waitSeconds, const char *successAction);
+    void requireAdmin() const;
+    void checkNameFree(const QString &username, qint64 exceptId) const;
+    void signInAs(const Row &row);
 
     Database &m_db;
     AuditLog &m_audit;
     Settings &m_settings;
     const Clock &m_clock;
+    User m_current;
 };
 
 } // namespace rm

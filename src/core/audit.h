@@ -62,6 +62,8 @@ const char BackupMade[] = "backup_made";
 const char RestoreStaged[] = "restore_staged";
 const char Restored[] = "restored";
 const char DemoDataLoaded[] = "demo_data_loaded";
+const char SignedOut[] = "signed_out";
+const char UserChanged[] = "user_changed";
 } // namespace audit
 
 // Writes the audit log (FR-A6). It never records passwords, licence keys or codes.
@@ -80,12 +82,16 @@ public:
         QString entity;
         qint64 entityId;
         QString details;
+        QString username; // who did it; empty before version 2 and for what happens before anyone signs in
     };
 
     // Appends an entry. Call it inside the transaction of the change it describes, so both are saved or
     // neither is.
     void record(const char *action, const QString &details = QString(), const QString &entity = QString(),
                 qint64 entityId = 0);
+
+    // FR-U5: who is signed in, written with every entry from now on. Empty when no one is.
+    void setUser(const QString &username) { m_user = username; }
 
     // The newest entries first.
     QList<Entry> recent(int limit) const;
@@ -110,6 +116,7 @@ public:
 private:
     Database &m_db;
     const Clock &m_clock;
+    QString m_user;
 };
 
 } // namespace rm

@@ -1103,6 +1103,47 @@ const char *const kMigration6[] = {
     "('Gold', 3000, " RM_NOW "), ('Silver', 1500, " RM_NOW "), ('Bronze', 500, " RM_NOW ")",
 };
 
+const char *const kMigration7[] = {
+    // Users and roles (section 15.2). The version 1 manager becomes the first admin. Users are deactivated, never
+    // deleted, and there is always an active admin. The sign-in throttle and the reset request are per user.
+    R"SQL(
+    CREATE TABLE users (
+        id                  INTEGER PRIMARY KEY,
+        username            TEXT NOT NULL CHECK (length(username) BETWEEN 1 AND 64),
+        role                TEXT NOT NULL CHECK (role IN ('admin', 'clerk')),
+        password_hash       TEXT NOT NULL CHECK (password_hash LIKE '$argon2id$%'),
+        active              INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        failed_count        INTEGER NOT NULL DEFAULT 0 CHECK (typeof(failed_count) = 'integer' AND failed_count >= 0),
+        last_failed_at      TEXT,
+        reset_nonce         TEXT,
+        reset_requested_at  TEXT,
+        created_at          TEXT NOT NULL,
+        password_changed_at TEXT NOT NULL
+    )
+    )SQL",
+    "CREATE UNIQUE INDEX users_unique_name ON users (username COLLATE NOCASE)",
+    "INSERT INTO users (id, username, role, password_hash, active, failed_count, last_failed_at, reset_nonce, "
+    "reset_requested_at, created_at, password_changed_at) SELECT id, username, 'admin', password_hash, 1, failed_count, "
+    "last_failed_at, reset_nonce, reset_requested_at, created_at, password_changed_at FROM manager",
+    "DROP TRIGGER manager_not_deleted",
+    "DROP TABLE manager",
+    R"SQL(
+    CREATE TRIGGER users_kept BEFORE DELETE ON users
+    BEGIN
+        SELECT RAISE(ABORT, 'A user account can''t be deleted. Deactivate it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER users_keep_an_admin AFTER UPDATE OF role, active ON users
+    WHEN NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND active = 1)
+    BEGIN
+        SELECT RAISE(ABORT, 'There must always be an active admin.');
+    END
+    )SQL",
+    // FR-U5: who did each thing.
+    "ALTER TABLE audit_log ADD COLUMN username TEXT",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -1124,6 +1165,7 @@ QList<QStringList> allMigrations()
     migrations << statements(kMigration4);
     migrations << statements(kMigration5);
     migrations << statements(kMigration6);
+    migrations << statements(kMigration7);
     return migrations;
 }
 

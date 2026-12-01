@@ -212,10 +212,10 @@ void TestBackup::checkRefusesBadFiles()
     QVERIFY(c.problems.join(QLatin1Char(' ')).contains(QStringLiteral("that doesn't exist")));
 
     c = BackupService::check(tamperedCopy(QStringLiteral("account.db"),
-                                          QStringList() << QStringLiteral("DROP TRIGGER manager_not_deleted")
-                                                        << QStringLiteral("DELETE FROM manager")));
+                                          QStringList() << QStringLiteral("DROP TRIGGER users_kept")
+                                                        << QStringLiteral("DELETE FROM users")));
     QVERIFY(!c.ok);
-    QVERIFY(c.problems.join(QLatin1Char(' ')).contains(QStringLiteral("no manager account")));
+    QVERIFY(c.problems.join(QLatin1Char(' ')).contains(QStringLiteral("no active admin account")));
 }
 
 // --- Restores ---

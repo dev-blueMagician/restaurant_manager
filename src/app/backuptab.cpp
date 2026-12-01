@@ -327,7 +327,8 @@ AuditTab::AuditTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("auditTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << T("backuptab.when") << T("backuptab.what_2") << T("backuptab.details"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("backuptab.when") << T("backuptab.who") << T("backuptab.what_2")
+                                                     << T("backuptab.details"));
     m_table->setModel(m_model);
     m_table->setWordWrap(true);
     layout->addWidget(m_table, 1);
@@ -354,6 +355,7 @@ void AuditTab::refresh()
         const QList<AuditLog::Entry> entries = m_services.audit().search(filter);
         for (const AuditLog::Entry &e : entries) {
             m_model->appendRow(QList<QStandardItem *>() << ui::cell(localTime(e.at), false, e.id)
+                                                        << ui::cell(e.username)
                                                         << ui::cell(AuditLog::actionName(e.action))
                                                         << ui::cell(e.details));
         }
@@ -366,6 +368,7 @@ void AuditTab::refresh()
     }
     m_table->resizeColumnToContents(0);
     m_table->resizeColumnToContents(1);
+    m_table->resizeColumnToContents(2);
 }
 
 } // namespace rm

@@ -222,8 +222,15 @@ int runApplication(QApplication &app)
         QObject::connect(&window, &MainWindow::idleMinutesChanged, &idleLock, &IdleLock::setTimeoutMinutes);
         QObject::connect(&window, &MainWindow::restartRequested, &app,
                          [&app]() { app.exit(MainWindow::kRestartExitCode); });
+        QObject::connect(&window, &MainWindow::signOutRequested, &app,
+                         [&app]() { app.exit(MainWindow::kSignOutExitCode); });
         window.show();
         const int result = app.exec();
+        if (result == MainWindow::kSignOutExitCode) {
+            services->account().signOut();
+            qInfo() << "Signed out";
+            continue;
+        }
         if (result != MainWindow::kRestartExitCode) {
             qInfo() << "Stopping";
             return result;

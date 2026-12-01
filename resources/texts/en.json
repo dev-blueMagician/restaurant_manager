@@ -7,14 +7,22 @@
     "password_can_have_at_most": "The password can have at most %1 characters.",
     "password_can_t_be_same": "The password can't be the same as the username.",
     "two_passwords_are_different_type": "The two passwords are different. Type the same password in both boxes.",
-    "manager_account_has_already_been": "The manager account has already been set up.",
-    "manager_account_hasn_t_been": "The manager account hasn't been set up yet.",
+    "manager_account_has_already_been": "The first admin has already been set up.",
+    "manager_account_hasn_t_been": "No one is signed in.",
     "current_password_is_wrong": "The current password is wrong.",
     "new_password_is_same_as": "The new password is the same as the current one.",
     "password_is_wrong": "The password is wrong.",
     "username_can_t_be_same": "The username can't be the same as the password.",
     "there_is_no_reset_request": "There is no reset request on this PC. Make a request first.",
-    "this_reset_code_doesn_t": "This reset code doesn't match the current request on this PC. Check that you copied all of it, and that it was made for the request code shown."
+    "this_reset_code_doesn_t": "This reset code doesn't match the current request on this PC. Check that you copied all of it, and that it was made for the request code shown.",
+    "role_admin": "Admin",
+    "role_clerk": "Clerk",
+    "username_taken": "The username %1 is already used. Choose another one.",
+    "only_admin": "Only an admin can do this.",
+    "last_admin": "There must always be an active admin. Make another user an admin first.",
+    "cant_deactivate_yourself": "You can't deactivate your own account. Ask another admin.",
+    "no_such_user": "There is no user called %1.",
+    "clerk_asks_admin": "Clerks ask an admin to set a new password for them."
   },
   "audit": {
     "activated": "Activated",
@@ -62,7 +70,9 @@
     "backup_made": "Backup made",
     "restore_requested": "Restore requested",
     "restored_from_backup": "Restored from a backup",
-    "demo_data_loaded": "Demo data loaded"
+    "demo_data_loaded": "Demo data loaded",
+    "signed_out": "Signed out",
+    "user_changed": "User account changed"
   },
   "backup": {
     "backup_can_t_be_made": "A backup can't be made in the middle of a change.",
@@ -92,7 +102,7 @@
       "one": "%n payment pays more than its amount.",
       "other": "%n payments pay more than their amounts."
     },
-    "backup_has_no_manager_account": "The backup has no manager account.",
+    "backup_has_no_manager_account": "The backup has no active admin account.",
     "file_can_t_be_read": "The file can't be read as a database: %1",
     "backup_can_t_be_copied": "The backup can't be copied into the data folder.",
     "backup_to_restore_failed_its": "The backup to restore failed its checks, so nothing was changed:\n%1",
@@ -763,7 +773,8 @@
     "entries": {
       "one": "%n entry.",
       "other": "%n entries."
-    }
+    },
+    "who": "Who"
   },
   "chartview": {
     "nothing_to_chart_in_this": "Nothing to chart in this period."
@@ -997,7 +1008,7 @@
   "firstrundialog": {
     "set_up_restaurant_manager": "Set up Restaurant Manager",
     "welcome": "Welcome",
-    "enter_your_restaurant_s_details": "Enter your restaurant's details, then choose the manager's username and password. There is no default password, so keep this one safe.",
+    "enter_your_restaurant_s_details": "Enter your restaurant's details, then choose the username and password of the first admin: the account that can do everything, including adding clerks. There is no default password, so keep this one safe.",
     "restaurant_name": "&Restaurant name:",
     "home_currency": "Home currency",
     "other_currency_enter_it_below": "Other currency (enter it below)",
@@ -1007,7 +1018,7 @@
     "symbol": "S&ymbol:",
     "decimal_places": "&Decimal places:",
     "totals_and_reports_are_in": "Totals and reports are in this currency. It can't be changed once money has been recorded.",
-    "manager_account": "Manager account",
+    "manager_account": "First admin account",
     "username": "&Username:",
     "password": "&Password:",
     "password_again": "Password &again:",
@@ -1172,9 +1183,14 @@
     "supplier_tiers": "Supplier &tiers",
     "backup": "&Backup",
     "audit_log": "&Audit log",
-    "signed_in_as": "Signed in as %1",
+    "signed_in_as": "Signed in as %1 (%2)",
     "restaurant_manager": "Restaurant Manager",
-    "restaurant_manager_2": "%1 - Restaurant Manager"
+    "restaurant_manager_2": "%1 - Restaurant Manager",
+    "password": "&Password",
+    "password_tip": "Change your password",
+    "sign_out": "Sign &out",
+    "sign_out_tip": "Sign out, so someone else can sign in",
+    "users": "&Users"
   },
   "movementstab": {
     "all_types": "All types",
@@ -1603,7 +1619,8 @@
     "quit": "&Quit",
     "username_or_password_is_wrong": "The username or password is wrong.",
     "too_many_wrong_tries_in": "Too many wrong tries in a row. You can try again in %1.",
-    "your_password_has_been_changed": "Your password has been changed. Your username is %1. Sign in with the new password."
+    "your_password_has_been_changed": "Your password has been changed. Your username is %1. Sign in with the new password.",
+    "type_username_first": "Type your username first, then press Forgot password."
   },
   "startup": {
     "saved_licence_key_doesn_t": "The saved licence key doesn't match this PC. This happens after Windows is reinstalled or the system disk is replaced or reformatted. Your data is not affected. Send the new machine code below to your vendor for a new key.",
@@ -1835,5 +1852,30 @@
     "save_next": "Save the bill and start the next one",
     "search": "Go to the search box or filter list",
     "print": "Print"
+  },
+  "userstab": {
+    "new_user": "New user",
+    "username": "&Username:",
+    "role": "&Role:",
+    "new_password_for": "New password for %1",
+    "password": "&Password:",
+    "password_again": "Password &again:",
+    "add_hint": "A clerk can enter bills and take customer payments, and nothing else. An admin can do everything. Tell the new user their password; they can change it with the Password button at the top.",
+    "password_hint": "The user can change it afterwards with the Password button at the top.",
+    "intro": "Everyone who uses Restaurant Manager signs in with their own username. Users are never deleted: deactivate someone who leaves. There is always at least one active admin.",
+    "username_column": "Username",
+    "role_column": "Role",
+    "status_column": "Status",
+    "add_user": "&Add user...",
+    "make_admin": "Make &admin",
+    "make_clerk": "Make &clerk",
+    "set_password": "Set &password...",
+    "deactivate": "&Deactivate",
+    "activate": "Ac&tivate",
+    "inactive": "Inactive",
+    "role_changed": "%1 is now %2.",
+    "password_set": "The new password is set.",
+    "deactivated": "%1 deactivated. They can no longer sign in.",
+    "activated": "%1 activated."
   }
 }

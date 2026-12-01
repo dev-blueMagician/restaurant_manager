@@ -17,6 +17,7 @@
 #include "reportspage.h"
 #include "inputhelper.h"
 #include "theme.h"
+#include "userstab.h"
 #include "tierstab.h"
 #include "firstrundialog.h"
 #include "lists.h"
@@ -241,6 +242,10 @@ private slots:
     void ctrlPlusMinus();
     void hotkeys();
     void hotkeyGuide();
+
+    // Step 10
+    void usersTab();
+    void clerkWindow();
 
 private:
     void createAccount();
@@ -477,6 +482,8 @@ void TestScreens::signInWait()
     dialog.show();
     QPushButton *signIn = find<QPushButton>(&dialog, "signIn");
     QLabel *message = find<QLabel>(&dialog, "message");
+    QVERIFY(signIn->isEnabled()); // the wait is per user (FR-U3): it shows once the username is typed
+    find<QLineEdit>(&dialog, "username")->setText(kUser);
     QVERIFY(!signIn->isEnabled());
     QVERIFY(message->text().contains(QStringLiteral("0:30")));
 
@@ -488,12 +495,12 @@ void TestScreens::signInWait()
 void TestScreens::resetPassword()
 {
     createAccount();
-    ResetPasswordDialog dialog(*m_services, testMachineCode(), testPublicKey());
+    ResetPasswordDialog dialog(*m_services, kUser, testMachineCode(), testPublicKey());
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
 
     // Opening the dialog made a request; it is shown in groups of five.
-    const QString request = m_services->account().pendingResetRequest(testMachineCode());
+    const QString request = m_services->account().pendingResetRequest(kUser, testMachineCode());
     QCOMPARE(request.size(), licence::kResetRequestLength);
     QCOMPARE(find<QLineEdit>(&dialog, "requestCode")->text(), groupCode(request));
 
@@ -509,8 +516,8 @@ void TestScreens::resetPassword()
     QCOMPARE(m_services->account().signIn(kUser, newPassword, &wait), AccountService::Result::Ok);
 
     // Opening it again makes a fresh request, since the old one was used up.
-    ResetPasswordDialog again(*m_services, testMachineCode(), testPublicKey());
-    const QString second = m_services->account().pendingResetRequest(testMachineCode());
+    ResetPasswordDialog again(*m_services, kUser, testMachineCode(), testPublicKey());
+    const QString second = m_services->account().pendingResetRequest(kUser, testMachineCode());
     QVERIFY(!second.isEmpty());
     QVERIFY(second != request);
 }
@@ -1095,7 +1102,7 @@ void TestScreens::stockPage()
 
     window.showPage(MainWindow::PageSettings);
     QTabWidget *settings = find<QTabWidget>(&window, "settingsTabs");
-    QCOMPARE(settings->count(), 6);
+    QCOMPARE(settings->count(), 7);
     for (int tab = 0; tab < settings->count(); ++tab) {
         settings->setCurrentIndex(tab);
         QVERIFY(settings->currentWidget()->isVisible());
@@ -2342,10 +2349,11 @@ void TestScreens::auditTab()
     tab.show();
     QTableView *table = find<QTableView>(&tab, "auditTable");
     QVERIFY(rowCount(table) >= 2);
-    QCOMPARE(cellText(table, 0, 1), QStringLiteral("Ingredient added"));
+    QCOMPARE(cellText(table, 0, 1), kUser); // who
+    QCOMPARE(cellText(table, 0, 2), QStringLiteral("Ingredient added"));
     chooseData(find<QComboBox>(&tab, "action"), QString::fromLatin1(audit::FirstRun));
     QCOMPARE(rowCount(table), 1);
-    QCOMPARE(cellText(table, 0, 1), QStringLiteral("First run"));
+    QCOMPARE(cellText(table, 0, 2), QStringLiteral("First run"));
     chooseData(find<QComboBox>(&tab, "action"), QString());
     find<QLineEdit>(&tab, "search")->setText(QStringLiteral("sugar"));
     QCOMPARE(rowCount(table), 1);
@@ -2580,6 +2588,82 @@ void TestScreens::hotkeyGuide()
     createAccount();
     MainWindow window(*m_services);
     QVERIFY(find<QPushButton>(&window, "hotkeysButton") != nullptr);
+}
+
+// --- Step 10 ---
+
+void TestScreens::usersTab()
+{
+    createAccount();
+    UsersTab tab(*m_services);
+    tab.show();
+    QTableView *table = find<QTableView>(&tab, "usersTable");
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 1), QStringLiteral("Admin"));
+
+    UserDialog add(*m_services, 0);
+    add.show();
+    find<QLineEdit>(&add, "username")->setText(QStringLiteral("mary"));
+    chooseData(find<QComboBox>(&add, "role"), int(Role::Clerk));
+    find<QLineEdit>(&add, "password")->setText(QStringLiteral("noodles 123"));
+    find<QLineEdit>(&add, "passwordAgain")->setText(QStringLiteral("noodles 12"));
+    find<QPushButton>(&add, "save")->click();
+    QVERIFY(add.isVisible()); // the two passwords differ
+    find<QLineEdit>(&add, "passwordAgain")->setText(QStringLiteral("noodles 123"));
+    find<QPushButton>(&add, "save")->click();
+    QCOMPARE(add.result(), int(QDialog::Accepted));
+    tab.refresh();
+    QCOMPARE(rowCount(table), 2);
+    QVERIFY(ui::selectId(table, add.userId()));
+    QCOMPARE(cellText(table, 1, 1), QStringLiteral("Clerk"));
+
+    find<QPushButton>(&tab, "changeRole")->click();
+    QCOMPARE(m_services->account().user(add.userId()).role, Role::Admin);
+    QVERIFY(ui::selectId(table, add.userId()));
+    find<QPushButton>(&tab, "toggleUser")->click();
+    QVERIFY(!m_services->account().user(add.userId()).active);
+    // The signed-in admin can't take away their own access.
+    QVERIFY(ui::selectId(table, m_services->account().currentUser().id));
+    find<QPushButton>(&tab, "toggleUser")->click();
+    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("your own account")));
+
+    UserDialog password(*m_services, add.userId());
+    password.show();
+    find<QLineEdit>(&password, "password")->setText(QStringLiteral("rice bowl 1"));
+    find<QLineEdit>(&password, "passwordAgain")->setText(QStringLiteral("rice bowl 1"));
+    find<QPushButton>(&password, "save")->click();
+    QCOMPARE(password.result(), int(QDialog::Accepted));
+}
+
+void TestScreens::clerkWindow()
+{
+    createAccount();
+    m_services->account().addUser(QStringLiteral("mary"), Role::Clerk, QStringLiteral("noodles 123"),
+                                  QStringLiteral("noodles 123"));
+    m_services->account().signOut();
+    int wait = 0;
+    QCOMPARE(m_services->account().signIn(QStringLiteral("mary"), QStringLiteral("noodles 123"), &wait),
+             AccountService::Result::Ok);
+
+    MainWindow window(*m_services);
+    window.show();
+    // FR-U4: a clerk only sees the pages for entering bills.
+    QListWidget *navigation = find<QListWidget>(&window, "navigation");
+    QCOMPARE(window.currentPage(), int(MainWindow::PageDailySales));
+    for (int page = 0; page < MainWindow::PageCount; ++page) {
+        const bool allowed = page == MainWindow::PageDailySales;
+        QCOMPARE(window.canSee(page), allowed);
+        QCOMPARE(navigation->isRowHidden(page), !allowed);
+    }
+    window.showPage(MainWindow::PageReports);
+    QCOMPARE(window.currentPage(), int(MainWindow::PageDailySales));
+    QVERIFY(window.findChild<ReportsPage *>() == nullptr); // not even built
+    QVERIFY(window.findChild<FinancePage *>() == nullptr);
+    QCOMPARE(window.findChild<UsersTab *>(), static_cast<UsersTab *>(nullptr));
+
+    QSignalSpy signOut(&window, &MainWindow::signOutRequested);
+    find<QPushButton>(&window, "signOutButton")->click();
+    QCOMPARE(signOut.count(), 1);
 }
 
 int main(int argc, char *argv[])

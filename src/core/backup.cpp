@@ -188,10 +188,15 @@ BackupCheck BackupService::check(const QString &path)
                 result.problems << T("backup.payments_pay_too_much", int(wrong));
         }
 
-        if (count(db, QStringLiteral("SELECT count(*) FROM manager")) != 1) {
+        // Version 1 backups have one manager account; later ones have users, at least one an active admin.
+        const bool hasUsers = hasTable(db, QStringLiteral("users"));
+        const QString admins = hasUsers ? QStringLiteral("FROM users WHERE role = 'admin' AND active = 1")
+                                        : QStringLiteral("FROM manager");
+        if (count(db, QStringLiteral("SELECT count(*) ") + admins) < 1) {
             result.problems << T("backup.backup_has_no_manager_account");
         } else {
-            result.username = scalar(db, QStringLiteral("SELECT username FROM manager")).toString();
+            result.username =
+                scalar(db, QStringLiteral("SELECT username ") + admins + QStringLiteral(" ORDER BY id LIMIT 1")).toString();
         }
         result.restaurantName =
             scalar(db, QStringLiteral("SELECT coalesce((SELECT value FROM settings WHERE key = 'restaurant_name'), '')"))

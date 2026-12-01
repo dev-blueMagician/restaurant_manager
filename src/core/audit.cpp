@@ -14,19 +14,20 @@ AuditLog::AuditLog(Database &db, const Clock &clock)
 
 void AuditLog::record(const char *action, const QString &details, const QString &entity, qint64 entityId)
 {
-    Query query(m_db, QStringLiteral("INSERT INTO audit_log (at, action, entity, entity_id, details) "
-                                     "VALUES (:at, :action, :entity, :entity_id, :details)"));
+    Query query(m_db, QStringLiteral("INSERT INTO audit_log (at, action, entity, entity_id, details, username) "
+                                     "VALUES (:at, :action, :entity, :entity_id, :details, :username)"));
     query.bind(QStringLiteral(":at"), toIsoUtc(m_clock.nowUtc()));
     query.bind(QStringLiteral(":action"), QString::fromLatin1(action));
     query.bind(QStringLiteral(":entity"), entity.isEmpty() ? nullText() : QVariant(entity));
     query.bind(QStringLiteral(":entity_id"), entity.isEmpty() ? nullInteger() : QVariant(entityId));
     query.bind(QStringLiteral(":details"), details);
+    query.bind(QStringLiteral(":username"), m_user.isEmpty() ? nullText() : QVariant(m_user));
     query.exec();
 }
 
 QList<AuditLog::Entry> AuditLog::recent(int limit) const
 {
-    Query query(m_db, QStringLiteral("SELECT id, at, action, entity, entity_id, details FROM audit_log "
+    Query query(m_db, QStringLiteral("SELECT id, at, action, entity, entity_id, details, coalesce(username, '') FROM audit_log "
                                      "ORDER BY id DESC LIMIT :limit"));
     query.bind(QStringLiteral(":limit"), limit);
     query.exec();
@@ -39,6 +40,7 @@ QList<AuditLog::Entry> AuditLog::recent(int limit) const
         entry.entity = query.text(3);
         entry.entityId = query.int64(4);
         entry.details = query.text(5);
+        entry.username = query.text(6);
         entries << entry;
     }
     return entries;
@@ -46,7 +48,7 @@ QList<AuditLog::Entry> AuditLog::recent(int limit) const
 
 QList<AuditLog::Entry> AuditLog::search(const Filter &filter) const
 {
-    QString sql = QStringLiteral("SELECT id, at, action, entity, entity_id, details FROM audit_log WHERE 1 = 1 ");
+    QString sql = QStringLiteral("SELECT id, at, action, entity, entity_id, details, coalesce(username, '') FROM audit_log WHERE 1 = 1 ");
     // Dates are local; times are stored as UTC.
     if (filter.from.isValid())
         sql += QStringLiteral("AND at >= :from ");
@@ -78,6 +80,7 @@ QList<AuditLog::Entry> AuditLog::search(const Filter &filter) const
         entry.entity = query.text(3);
         entry.entityId = query.int64(4);
         entry.details = query.text(5);
+        entry.username = query.text(6);
         entries << entry;
     }
     return entries;
@@ -138,6 +141,8 @@ const ActionName kActionNames[] = {
     { audit::RestoreStaged, "audit.restore_requested" },
     { audit::Restored, "audit.restored_from_backup" },
     { audit::DemoDataLoaded, "audit.demo_data_loaded" },
+    { audit::SignedOut, "audit.signed_out" },
+    { audit::UserChanged, "audit.user_changed" },
 };
 
 } // namespace

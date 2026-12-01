@@ -60,7 +60,7 @@ void TestDatabase::freshDatabase()
     QCOMPARE(schemaVersion(db), latestSchemaVersion());
     QCOMPARE(scalar(db, QStringLiteral("PRAGMA application_id")).toInt(), kApplicationId);
     QCOMPARE(scalar(db, QStringLiteral("PRAGMA foreign_keys")).toInt(), 1);
-    for (const char *table : { "settings", "currencies", "manager", "audit_log" }) {
+    for (const char *table : { "settings", "currencies", "users", "audit_log" }) {
         Query query(db, QStringLiteral("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = :name"));
         query.bind(QStringLiteral(":name"), QString::fromLatin1(table));
         query.exec();
@@ -182,7 +182,7 @@ void TestDatabase::transactions()
     try {
         Transaction transaction(db);
         services.settings().setValue(setting::RestaurantName, QStringLiteral("Half done"));
-        execSql(db, QStringLiteral("INSERT INTO manager (id) VALUES (2)"));
+        execSql(db, QStringLiteral("INSERT INTO users (id) VALUES (2)"));
         transaction.commit();
         QFAIL("The insert should have failed");
     } catch (const DatabaseError &) {
@@ -306,17 +306,26 @@ void TestDatabase::managerRules()
     Services services(dir.path(), clock);
     Database &db = services.database();
 
-    const QString insert = QStringLiteral("INSERT INTO manager (id, username, password_hash, created_at, "
-                                          "password_changed_at) VALUES (%1, '%2', '%3', 'now', 'now')");
-    QVERIFY_EXCEPTION_THROWN(execSql(db, insert.arg(2).arg(QStringLiteral("x"), QStringLiteral("$argon2id$x"))),
-                             DatabaseError); // only one row, id 1
-    QVERIFY_EXCEPTION_THROWN(execSql(db, insert.arg(1).arg(QString(), QStringLiteral("$argon2id$x"))),
+    const QString insert = QStringLiteral("INSERT INTO users (username, role, password_hash, created_at, "
+                                          "password_changed_at) VALUES ('%1', '%2', '%3', 'now', 'now')");
+    QVERIFY_EXCEPTION_THROWN(execSql(db, insert.arg(QString(), QStringLiteral("admin"), QStringLiteral("$argon2id$x"))),
                              DatabaseError); // empty username
-    QVERIFY_EXCEPTION_THROWN(execSql(db, insert.arg(1).arg(QStringLiteral("x"), QStringLiteral("plain text"))),
+    QVERIFY_EXCEPTION_THROWN(execSql(db, insert.arg(QStringLiteral("x"), QStringLiteral("admin"), QStringLiteral("plain"))),
                              DatabaseError); // not a hash
-    execSql(db, insert.arg(1).arg(QStringLiteral("x"), QStringLiteral("$argon2id$x")));
-    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("DELETE FROM manager")), DatabaseError);
-    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("UPDATE manager SET failed_count = -1")), DatabaseError);
+    QVERIFY_EXCEPTION_THROWN(execSql(db, insert.arg(QStringLiteral("x"), QStringLiteral("boss"), QStringLiteral("$argon2id$x"))),
+                             DatabaseError); // no such role
+    execSql(db, insert.arg(QStringLiteral("mary"), QStringLiteral("admin"), QStringLiteral("$argon2id$x")));
+    execSql(db, insert.arg(QStringLiteral("john"), QStringLiteral("clerk"), QStringLiteral("$argon2id$x")));
+    QVERIFY_EXCEPTION_THROWN(execSql(db, insert.arg(QStringLiteral("MARY"), QStringLiteral("clerk"), QStringLiteral("$argon2id$x"))),
+                             DatabaseError); // usernames are unique, ignoring case
+    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("DELETE FROM users")), DatabaseError);
+    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("UPDATE users SET failed_count = -1")), DatabaseError);
+    // There is always an active admin.
+    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("UPDATE users SET role = 'clerk' WHERE username = 'mary'")),
+                             DatabaseError);
+    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("UPDATE users SET active = 0 WHERE username = 'mary'")),
+                             DatabaseError);
+    execSql(db, QStringLiteral("UPDATE users SET active = 0 WHERE username = 'john'"));
 }
 
 void TestDatabase::auditLogIsAppendOnly()

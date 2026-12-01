@@ -14,6 +14,7 @@ INCLUDEPATH += $$PWD $$RM_ROOT/src/core
 HEADERS += \
     theme.h \
     inputhelper.h \
+    userstab.h \
     uihelpers.h \
     application.h \
     activationdialog.h \
@@ -52,6 +53,7 @@ HEADERS += \
 SOURCES += \
     theme.cpp \
     inputhelper.cpp \
+    userstab.cpp \
     uihelpers.cpp \
     application.cpp \
     activationdialog.cpp \

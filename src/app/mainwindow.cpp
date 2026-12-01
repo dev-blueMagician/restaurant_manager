@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "texts.h"
 
+#include "accountdialogs.h"
 #include "backuptab.h"
 #include "currenciestab.h"
 #include "error.h"
@@ -10,6 +11,7 @@
 #include "liststab.h"
 #include "reportspage.h"
 #include "tierstab.h"
+#include "userstab.h"
 #include "services.h"
 #include "settingspage.h"
 #include "stockpage.h"
@@ -69,6 +71,18 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         guide.exec();
     });
     headerLayout->addWidget(hotkeysButton);
+    QPushButton *passwordButton = new QPushButton(T("mainwindow.password"));
+    passwordButton->setObjectName(QStringLiteral("passwordButton"));
+    passwordButton->setToolTip(T("mainwindow.password_tip"));
+    passwordButton->setAutoDefault(false);
+    connect(passwordButton, &QPushButton::clicked, this, &MainWindow::changePassword);
+    headerLayout->addWidget(passwordButton);
+    QPushButton *signOutButton = new QPushButton(T("mainwindow.sign_out"));
+    signOutButton->setObjectName(QStringLiteral("signOutButton"));
+    signOutButton->setToolTip(T("mainwindow.sign_out_tip"));
+    signOutButton->setAutoDefault(false);
+    connect(signOutButton, &QPushButton::clicked, this, &MainWindow::signOutRequested);
+    headerLayout->addWidget(signOutButton);
     QPushButton *lockButton = new QPushButton(T("mainwindow.lock"));
     lockButton->setObjectName(QStringLiteral("lockButton"));
     lockButton->setToolTip(T("mainwindow.lock_screen_ctrl_l"));
@@ -98,7 +112,11 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
     for (int i = 0; i < PageCount; ++i) {
         m_navigation->addItem(names[i]);
         QWidget *page = nullptr;
-        if (i == PageHome) {
+        if (!canSee(i)) {
+            // FR-U4: a page the user may not see isn't even built, so its data is never read.
+            page = new QWidget;
+            m_navigation->setRowHidden(i, true);
+        } else if (i == PageHome) {
             HomePage *home = new HomePage(services);
             connect(home, &HomePage::pageRequested, this, &MainWindow::showPage);
             page = home;
@@ -124,6 +142,7 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             settingsTabs->addTab(new CurrenciesTab(services), T("mainwindow.currencies"));
             settingsTabs->addTab(new ListsTab(services), T("mainwindow.lists"));
             settingsTabs->addTab(new SupplierTiersTab(services), T("mainwindow.supplier_tiers"));
+            settingsTabs->addTab(new UsersTab(services), T("mainwindow.users"));
             BackupTab *backupTab = new BackupTab(services);
             connect(backupTab, &BackupTab::restoreStaged, this, &MainWindow::restartRequested);
             settingsTabs->addTab(backupTab, T("mainwindow.backup"));
@@ -142,10 +161,12 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
 
     connect(m_navigation, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
     connect(lockButton, &QPushButton::clicked, this, &MainWindow::lockRequested);
-    connect(settingsPage, &SettingsPage::idleMinutesChanged, this, &MainWindow::idleMinutesChanged);
-    connect(settingsPage, &SettingsPage::accountChanged, this, &MainWindow::refreshHeader);
+    if (settingsPage) {
+        connect(settingsPage, &SettingsPage::idleMinutesChanged, this, &MainWindow::idleMinutesChanged);
+        connect(settingsPage, &SettingsPage::accountChanged, this, &MainWindow::refreshHeader);
+    }
 
-    showPage(PageHome);
+    showPage(canSee(PageHome) ? PageHome : PageDailySales);
     refreshHeader();
     restoreWindowState();
 }
@@ -154,9 +175,22 @@ MainWindow::~MainWindow()
 {
 }
 
+bool MainWindow::canSee(int page) const
+{
+    if (m_services.account().isAdmin())
+        return true;
+    return page == PageDailySales;
+}
+
+void MainWindow::changePassword()
+{
+    ChangePasswordDialog dialog(m_services.account(), this);
+    dialog.exec();
+}
+
 void MainWindow::showPage(int page)
 {
-    if (page < 0 || page >= PageCount)
+    if (page < 0 || page >= PageCount || !canSee(page))
         return;
     m_navigation->setCurrentRow(page);
     m_pages->setCurrentIndex(page);
@@ -181,7 +215,7 @@ void MainWindow::refreshHeader()
     } catch (const Error &) {
     }
     m_restaurant->setText(restaurant);
-    m_user->setText(T("mainwindow.signed_in_as").arg(username));
+    m_user->setText(T("mainwindow.signed_in_as").arg(username, roleName(m_services.account().currentUser().role)));
     setWindowTitle(restaurant.isEmpty() ? T("mainwindow.restaurant_manager")
                                         : T("mainwindow.restaurant_manager_2").arg(restaurant));
 }

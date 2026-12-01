@@ -20,12 +20,13 @@
 
 namespace rm {
 
-ResetPasswordDialog::ResetPasswordDialog(Services &services, const QString &machineCode, const QByteArray &publicKey,
-                                         QWidget *parent)
+ResetPasswordDialog::ResetPasswordDialog(Services &services, const QString &username, const QString &machineCode,
+                                         const QByteArray &publicKey, QWidget *parent)
     : QDialog(parent)
     , m_services(services)
     , m_machineCode(machineCode)
     , m_publicKey(publicKey)
+    , m_username(username.trimmed())
 {
     ui::prepareDialog(this);
     setWindowTitle(T("resetpassworddialog.forgotten_password"));
@@ -87,9 +88,9 @@ ResetPasswordDialog::ResetPasswordDialog(Services &services, const QString &mach
         ui::setMessage(m_message, T("resetpassworddialog.this_copy_of_restaurant_manager"));
 
     try {
-        QString request = services.account().pendingResetRequest(machineCode);
+        QString request = services.account().pendingResetRequest(m_username, machineCode);
         if (request.isEmpty())
-            request = services.account().newResetRequest(machineCode);
+            request = services.account().newResetRequest(m_username, machineCode);
         showRequest(request);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -115,7 +116,7 @@ void ResetPasswordDialog::newRequest()
     if (!ui::confirm(this, T("resetpassworddialog.make_new_request_reset_code")))
         return;
     try {
-        showRequest(m_services.account().newResetRequest(m_machineCode));
+        showRequest(m_services.account().newResetRequest(m_username, m_machineCode));
         m_code->clear();
         ui::setMessage(m_message, T("resetpassworddialog.new_request_made_send_new"), false);
     } catch (const Error &e) {
@@ -127,9 +128,8 @@ void ResetPasswordDialog::reset()
 {
     try {
         ui::BusyCursor busy;
-        m_services.account().resetPassword(m_machineCode, m_publicKey, m_code->toPlainText(), m_password->text(),
-                                           m_again->text());
-        m_username = m_services.account().username();
+        m_services.account().resetPassword(m_username, m_machineCode, m_publicKey, m_code->toPlainText(),
+                                           m_password->text(), m_again->text());
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
         return;
