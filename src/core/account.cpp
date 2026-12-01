@@ -1,4 +1,5 @@
 #include "account.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -43,13 +44,13 @@ QString AccountService::checkUsername(const QString &username)
 {
     const QString trimmed = username.trimmed();
     if (trimmed.isEmpty())
-        throw Error(tr("Enter a username."));
+        throw Error(T("account.enter_username"));
     if (trimmed.size() > 64)
-        throw Error(tr("The username can have at most 64 characters."));
+        throw Error(T("account.username_can_have_at_most"));
     for (int i = 0; i < trimmed.size(); ++i) {
         const QChar::Category category = trimmed.at(i).category();
         if (category == QChar::Other_Control || category == QChar::Other_Format)
-            throw Error(tr("The username has characters that can't be used."));
+            throw Error(T("account.username_has_characters_that_can"));
     }
     return trimmed;
 }
@@ -57,19 +58,19 @@ QString AccountService::checkUsername(const QString &username)
 void AccountService::checkNewPassword(const QString &username, const QString &password, const QString &again)
 {
     if (password.size() < kMinPasswordLength)
-        throw Error(tr("The password must have at least %1 characters.").arg(kMinPasswordLength));
+        throw Error(T("account.password_must_have_at_least").arg(kMinPasswordLength));
     if (password.size() > kMaxPasswordLength)
-        throw Error(tr("The password can have at most %1 characters.").arg(kMaxPasswordLength));
+        throw Error(T("account.password_can_have_at_most").arg(kMaxPasswordLength));
     if (sameUsername(password, username))
-        throw Error(tr("The password can't be the same as the username."));
+        throw Error(T("account.password_can_t_be_same"));
     if (password != again)
-        throw Error(tr("The two passwords are different. Type the same password in both boxes."));
+        throw Error(T("account.two_passwords_are_different_type"));
 }
 
 void AccountService::createAccount(const NewAccount &account)
 {
     if (hasAccount())
-        throw Error(tr("The manager account has already been set up."));
+        throw Error(T("account.manager_account_has_already_been"));
 
     const QString restaurantName = Settings::checkRestaurantName(account.restaurantName);
     Currency home = account.homeCurrency;
@@ -112,7 +113,7 @@ AccountService::Row AccountService::load() const
                                      "FROM manager WHERE id = 1"));
     query.exec();
     if (!query.next())
-        throw Error(tr("The manager account hasn't been set up yet."));
+        throw Error(T("account.manager_account_hasn_t_been"));
     Row row;
     row.username = query.text(0);
     row.passwordHash = query.text(1);
@@ -219,10 +220,10 @@ void AccountService::changePassword(const QString &currentPassword, const QStrin
 {
     const Row row = load();
     if (!crypto::verifyPassword(currentPassword, row.passwordHash))
-        throw Error(tr("The current password is wrong."));
+        throw Error(T("account.current_password_is_wrong"));
     checkNewPassword(row.username, newPassword, again);
     if (newPassword == currentPassword)
-        throw Error(tr("The new password is the same as the current one."));
+        throw Error(T("account.new_password_is_same_as"));
 
     const QString hash = crypto::hashPassword(newPassword);
     Transaction transaction(m_db);
@@ -239,12 +240,12 @@ void AccountService::changeUsername(const QString &password, const QString &newU
 {
     const Row row = load();
     if (!crypto::verifyPassword(password, row.passwordHash))
-        throw Error(tr("The password is wrong."));
+        throw Error(T("account.password_is_wrong"));
     const QString username = checkUsername(newUsername);
     if (username == row.username)
         return;
     if (sameUsername(password, username))
-        throw Error(tr("The username can't be the same as the password."));
+        throw Error(T("account.username_can_t_be_same"));
 
     Transaction transaction(m_db);
     Query query(m_db, QStringLiteral("UPDATE manager SET username = :username WHERE id = 1"));
@@ -281,11 +282,10 @@ void AccountService::resetPassword(const QString &machineCode, const QByteArray 
 {
     const Row row = load();
     if (row.resetNonce.isEmpty())
-        throw Error(tr("There is no reset request on this PC. Make a request first."));
+        throw Error(T("account.there_is_no_reset_request"));
     const QString request = licence::makeResetRequest(machineCode, row.resetNonce);
     if (!licence::verifyResetCode(resetCode, request, publicKey))
-        throw Error(tr("This reset code doesn't match the current request on this PC. Check that you copied all of "
-                       "it, and that it was made for the request code shown."));
+        throw Error(T("account.this_reset_code_doesn_t"));
     checkNewPassword(row.username, newPassword, again);
 
     const QString hash = crypto::hashPassword(newPassword);

@@ -1,4 +1,5 @@
 #include "licence/vendorkeyfile.h"
+#include "texts.h"
 
 #include "error.h"
 #include "licence/crypto.h"
@@ -60,9 +61,9 @@ VendorKey::~VendorKey()
 QByteArray VendorKeyFile::create(const QString &path, const QString &passphrase, quint32 kib, quint32 passes)
 {
     if (passphrase.size() < kMinPassphraseLength)
-        throw Error(tr("The passphrase must have at least %1 characters.").arg(kMinPassphraseLength));
+        throw Error(T("vendorkeyfile.passphrase_must_have_at_least").arg(kMinPassphraseLength));
     if (QFileInfo::exists(path))
-        throw Error(tr("%1 already exists. A key file is never overwritten, because that would lose the key in it.")
+        throw Error(T("vendorkeyfile.already_exists_key_file_is")
                         .arg(QDir::toNativeSeparators(path)));
 
     QByteArray seed = crypto::randomBytes(kSeedSize);
@@ -93,10 +94,10 @@ QByteArray VendorKeyFile::create(const QString &path, const QString &passphrase,
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly))
-        throw Error(tr("The key file can't be saved: %1").arg(file.errorString()));
+        throw Error(T("vendorkeyfile.key_file_can_t_be").arg(file.errorString()));
     file.write(header + mac + cipher);
     if (!file.commit())
-        throw Error(tr("The key file can't be saved: %1").arg(file.errorString()));
+        throw Error(T("vendorkeyfile.key_file_can_t_be").arg(file.errorString()));
     return pair.publicKey;
 }
 
@@ -104,15 +105,15 @@ VendorKey *VendorKeyFile::open(const QString &path, const QString &passphrase)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        throw Error(tr("The key file can't be opened: %1").arg(file.errorString()));
+        throw Error(T("vendorkeyfile.key_file_can_t_be_2").arg(file.errorString()));
     const QByteArray data = file.read(kFileSize + 1);
     if (data.size() != kFileSize || !data.startsWith(QByteArray(kMagic, kMagicSize)))
-        throw Error(tr("This is not a Restaurant Manager vendor key file."));
+        throw Error(T("vendorkeyfile.this_is_not_restaurant_manager"));
 
     const quint32 kib = readU32(data, kMagicSize);
     const quint32 passes = readU32(data, kMagicSize + 4);
     if (kib < 8 || kib > 4u * 1024 * 1024 || passes < 1 || passes > 64)
-        throw Error(tr("The key file is damaged."));
+        throw Error(T("vendorkeyfile.key_file_is_damaged"));
     const QByteArray salt = data.mid(kMagicSize + 8, 16);
     const QByteArray nonce = data.mid(kMagicSize + 24, 24);
     const QByteArray storedPublicKey = data.mid(kMagicSize + 48, 32);
@@ -128,13 +129,13 @@ VendorKey *VendorKeyFile::open(const QString &path, const QString &passphrase)
                                           u8(data, kHeaderSize + kMacSize), size_t(kSeedSize));
     crypto::wipe(&key);
     if (failed)
-        throw Error(tr("The passphrase is wrong, or the key file is damaged."));
+        throw Error(T("vendorkeyfile.passphrase_is_wrong_or_key"));
 
     crypto::KeyPair pair = crypto::ed25519KeyPair(seed);
     crypto::wipe(&seed);
     if (pair.publicKey != storedPublicKey) {
         crypto::wipe(&pair.secretKey);
-        throw Error(tr("The key file is damaged."));
+        throw Error(T("vendorkeyfile.key_file_is_damaged"));
     }
     VendorKey *result = new VendorKey(pair.secretKey, pair.publicKey);
     crypto::wipe(&pair.secretKey);

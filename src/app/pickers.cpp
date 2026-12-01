@@ -1,4 +1,5 @@
 #include "pickers.h"
+#include "texts.h"
 
 #include "currencies.h"
 #include "decimal.h"
@@ -34,7 +35,7 @@ void fillSuppliers(QComboBox *combo, SupplierService &suppliers, qint64 select, 
         if (s.active)
             combo->addItem(s.name, s.id);
         else if (s.id == select)
-            combo->addItem(QCoreApplication::translate("Pickers", "%1 (inactive)").arg(s.name), s.id);
+            combo->addItem(T("pickers.inactive").arg(s.name), s.id);
     }
     selectData(combo, select);
 }
@@ -51,7 +52,7 @@ void fillIngredients(QComboBox *combo, IngredientService &ingredients, qint64 se
         if (i.active)
             combo->addItem(i.name, i.id);
         else if (i.id == select)
-            combo->addItem(QCoreApplication::translate("Pickers", "%1 (inactive)").arg(i.name), i.id);
+            combo->addItem(T("pickers.inactive").arg(i.name), i.id);
     }
     selectData(combo, select);
 }

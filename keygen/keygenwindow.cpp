@@ -1,4 +1,5 @@
 #include "keygenwindow.h"
+#include "texts.h"
 
 #include "error.h"
 #include "licence/issuelog.h"
@@ -52,17 +53,17 @@ public:
 KeygenWindow::KeygenWindow(const QString &keyFilePath, QWidget *parent)
     : QWidget(parent)
 {
-    setWindowTitle(tr("Restaurant Manager key generator"));
+    setWindowTitle(T("keygen.restaurant_manager_key_generator"));
     QVBoxLayout *layout = new QVBoxLayout(this);
 
-    QLabel *warning = plainLabel(tr("For the vendor only. Never give this program or its key file to a restaurant."));
+    QLabel *warning = plainLabel(T("keygen.for_vendor_only_never_give"));
     QFont bold = warning->font();
     bold.setBold(true);
     warning->setFont(bold);
     layout->addWidget(warning);
 
     // The private key file
-    QGroupBox *fileBox = new QGroupBox(tr("Private key file"));
+    QGroupBox *fileBox = new QGroupBox(T("keygen.private_key_file"));
     QVBoxLayout *fileLayout = new QVBoxLayout(fileBox);
     m_fileLabel = plainLabel();
     m_fileLabel->setObjectName(QStringLiteral("keyFile"));
@@ -72,8 +73,8 @@ KeygenWindow::KeygenWindow(const QString &keyFilePath, QWidget *parent)
     m_stateLabel->setObjectName(QStringLiteral("keyState"));
     fileLayout->addWidget(m_stateLabel);
     QHBoxLayout *fileButtons = new QHBoxLayout;
-    QPushButton *openButton = new QPushButton(tr("&Open key file..."));
-    QPushButton *createButton = new QPushButton(tr("Create &new key pair..."));
+    QPushButton *openButton = new QPushButton(T("keygen.open_key_file"));
+    QPushButton *createButton = new QPushButton(T("keygen.create_new_key_pair"));
     fileButtons->addWidget(openButton);
     fileButtons->addWidget(createButton);
     fileButtons->addStretch(1);
@@ -81,35 +82,35 @@ KeygenWindow::KeygenWindow(const QString &keyFilePath, QWidget *parent)
     layout->addWidget(fileBox);
 
     // What to issue
-    QGroupBox *issueBox = new QGroupBox(tr("Issue"));
+    QGroupBox *issueBox = new QGroupBox(T("keygen.issue"));
     QFormLayout *form = new QFormLayout(issueBox);
-    m_licenceKind = new QRadioButton(tr("&Licence key, from a machine code (20 characters)"));
+    m_licenceKind = new QRadioButton(T("keygen.licence_key_from_machine_code"));
     m_licenceKind->setObjectName(QStringLiteral("licenceKind"));
     m_licenceKind->setChecked(true);
-    m_resetKind = new QRadioButton(tr("Password &reset code, from a reset request (30 characters)"));
+    m_resetKind = new QRadioButton(T("keygen.password_reset_code_from_reset"));
     m_resetKind->setObjectName(QStringLiteral("resetKind"));
     form->addRow(m_licenceKind);
     form->addRow(m_resetKind);
     m_code = new QLineEdit;
     m_code->setObjectName(QStringLiteral("code"));
     m_code->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    form->addRow(tr("&Code from the restaurant:"), m_code);
+    form->addRow(T("keygen.code_from_restaurant"), m_code);
     m_note = new QLineEdit;
     m_note->setObjectName(QStringLiteral("note"));
-    m_note->setPlaceholderText(tr("For example the restaurant's name"));
+    m_note->setPlaceholderText(T("keygen.for_example_restaurant_s_name"));
     m_note->setMaxLength(200);
-    form->addRow(tr("Note for the lo&g:"), m_note);
-    m_identityChecked = new QCheckBox(tr("I have &confirmed who is asking for this password reset"));
+    form->addRow(T("keygen.note_for_log"), m_note);
+    m_identityChecked = new QCheckBox(T("keygen.i_have_confirmed_who_is"));
     m_identityChecked->setObjectName(QStringLiteral("identityChecked"));
     form->addRow(m_identityChecked);
-    m_issue = new QPushButton(tr("&Issue"));
+    m_issue = new QPushButton(T("keygen.issue_2"));
     m_issue->setObjectName(QStringLiteral("issue"));
     m_issue->setDefault(true);
     form->addRow(m_issue);
     layout->addWidget(issueBox);
 
     // The result
-    QGroupBox *resultBox = new QGroupBox(tr("Result"));
+    QGroupBox *resultBox = new QGroupBox(T("keygen.result"));
     QVBoxLayout *resultLayout = new QVBoxLayout(resultBox);
     m_result = new QPlainTextEdit;
     m_result->setObjectName(QStringLiteral("result"));
@@ -118,8 +119,8 @@ KeygenWindow::KeygenWindow(const QString &keyFilePath, QWidget *parent)
     m_result->setFixedHeight(m_result->fontMetrics().lineSpacing() * 4 + 12);
     resultLayout->addWidget(m_result);
     QHBoxLayout *resultButtons = new QHBoxLayout;
-    m_copy = new QPushButton(tr("Co&py"));
-    m_save = new QPushButton(tr("&Save as file..."));
+    m_copy = new QPushButton(T("keygen.copy"));
+    m_save = new QPushButton(T("keygen.save_as_file"));
     resultButtons->addWidget(m_copy);
     resultButtons->addWidget(m_save);
     resultButtons->addStretch(1);
@@ -170,15 +171,15 @@ void KeygenWindow::setKeyFilePath(const QString &path)
 void KeygenWindow::updateState()
 {
     if (m_keyFilePath.isEmpty())
-        m_fileLabel->setText(tr("No key file chosen. Open your key file, or create a key pair if you have none."));
+        m_fileLabel->setText(T("keygen.no_key_file_chosen_open"));
     else
         m_fileLabel->setText(QDir::toNativeSeparators(m_keyFilePath));
 
     if (m_key)
-        m_stateLabel->setText(tr("Unlocked. Public key: %1")
+        m_stateLabel->setText(T("keygen.unlocked_public_key")
                                   .arg(QString::fromLatin1(m_key->publicKey().toHex())));
     else
-        m_stateLabel->setText(tr("Locked. The passphrase is asked for when you issue something."));
+        m_stateLabel->setText(T("keygen.locked_passphrase_is_asked_for"));
 
     m_identityChecked->setEnabled(m_resetKind->isChecked());
     const bool hasResult = !m_result->toPlainText().isEmpty();
@@ -196,30 +197,29 @@ void KeygenWindow::createKeyFile()
     const QString defaultPath = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
                                     .filePath(QStringLiteral("RMKeygen/vendor_private.key"));
     QDir().mkpath(QFileInfo(defaultPath).absolutePath());
-    const QString path = QFileDialog::getSaveFileName(this, tr("Create vendor key file"), defaultPath,
-                                                      tr("Vendor key files (*.key)"));
+    const QString path = QFileDialog::getSaveFileName(this, T("keygen.create_vendor_key_file"), defaultPath,
+                                                      T("keygen.vendor_key_files_key"));
     if (path.isEmpty())
         return;
     if (QFileInfo::exists(path)) {
-        showError(tr("%1 already exists. A key file is never overwritten.").arg(QDir::toNativeSeparators(path)));
+        showError(T("keygen.already_exists_key_file_is").arg(QDir::toNativeSeparators(path)));
         return;
     }
 
     bool ok = false;
     const QString passphrase = QInputDialog::getText(
-        this, tr("Choose a passphrase"),
-        tr("Choose a passphrase of at least %1 characters. The key file can't be used without it, and nobody can "
-           "recover it.")
+        this, T("keygen.choose_passphrase"),
+        T("keygen.choose_passphrase_of_at_least")
             .arg(licence::kMinPassphraseLength),
         QLineEdit::Password, QString(), &ok);
     if (!ok)
         return;
-    const QString again = QInputDialog::getText(this, tr("Choose a passphrase"), tr("Type the passphrase again."),
+    const QString again = QInputDialog::getText(this, T("keygen.choose_passphrase"), T("keygen.type_passphrase_again"),
                                                 QLineEdit::Password, QString(), &ok);
     if (!ok)
         return;
     if (passphrase != again) {
-        showError(tr("The two passphrases are different. Nothing was created."));
+        showError(T("keygen.two_passphrases_are_different_nothing"));
         return;
     }
 
@@ -241,16 +241,13 @@ void KeygenWindow::createKeyFile()
     QString error;
     unlockWith(passphrase, &error);
     m_result->setPlainText(licence::publicKeyLine(publicKey));
-    showError(tr("Key pair created. Put the line above in src/core/licence/vendorpublickey.h in place of the zeros, "
-                 "then rebuild Restaurant Manager. It is also saved as vendor_public_key.txt beside the key file.\n\n"
-                 "Keep a copy of the key file and its passphrase somewhere safe and offline. If either is lost, no "
-                 "new licence keys can be issued for that build."));
+    showError(T("keygen.key_pair_created_put_line"));
 }
 
 void KeygenWindow::openKeyFile()
 {
-    const QString path = QFileDialog::getOpenFileName(this, tr("Open vendor key file"), m_keyFilePath,
-                                                      tr("Vendor key files (*.key);;All files (*)"));
+    const QString path = QFileDialog::getOpenFileName(this, T("keygen.open_vendor_key_file"), m_keyFilePath,
+                                                      T("keygen.vendor_key_files_key_all"));
     if (path.isEmpty())
         return;
     setKeyFilePath(path);
@@ -276,11 +273,11 @@ bool KeygenWindow::unlock()
     if (m_key)
         return true;
     if (m_keyFilePath.isEmpty() || !QFileInfo::exists(m_keyFilePath)) {
-        showError(tr("Open your key file first, or create a key pair."));
+        showError(T("keygen.open_your_key_file_first"));
         return false;
     }
     bool ok = false;
-    const QString passphrase = QInputDialog::getText(this, tr("Unlock key file"), tr("Passphrase for the key file:"),
+    const QString passphrase = QInputDialog::getText(this, T("keygen.unlock_key_file"), T("keygen.passphrase_for_key_file"),
                                                      QLineEdit::Password, QString(), &ok);
     if (!ok)
         return false;
@@ -301,24 +298,22 @@ void KeygenWindow::issue()
 
     if (reset) {
         if (!licence::parseResetRequest(m_code->text(), &request, &machineCode)) {
-            showError(tr("That isn't a valid reset request code. It has 30 characters; check it for typing "
-                         "mistakes."));
+            showError(T("keygen.that_isn_t_valid_reset"));
             return;
         }
         if (!m_identityChecked->isChecked()) {
-            showError(tr("A reset code lets whoever has that PC set a new password. Confirm who is asking, then tick "
-                         "the box."));
+            showError(T("keygen.reset_code_lets_whoever_has"));
             return;
         }
     } else {
         machineCode = MachineCode::parse(m_code->text());
         if (machineCode.isEmpty()) {
-            showError(tr("That isn't a valid machine code. It has 20 characters; check it for typing mistakes."));
+            showError(T("keygen.that_isn_t_valid_machine"));
             return;
         }
     }
     if (note.isEmpty()) {
-        showError(tr("Enter a note for the log, such as the restaurant's name."));
+        showError(T("keygen.enter_note_for_log_such"));
         return;
     }
     if (!unlock())
@@ -337,8 +332,8 @@ void KeygenWindow::issue()
         return;
     }
     m_identityChecked->setChecked(false);
-    showError(reset ? tr("Reset code issued for machine %1 and logged.").arg(MachineCode::format(machineCode))
-                    : tr("Licence key issued for machine %1 and logged.").arg(MachineCode::format(machineCode)));
+    showError(reset ? T("keygen.reset_code_issued_for_machine").arg(MachineCode::format(machineCode))
+                    : T("keygen.licence_key_issued_for_machine").arg(MachineCode::format(machineCode)));
 }
 
 void KeygenWindow::copyResult()
@@ -350,8 +345,8 @@ void KeygenWindow::saveResult()
 {
     const bool reset = m_resetKind->isChecked();
     const QString path = QFileDialog::getSaveFileName(
-        this, tr("Save"), reset ? QStringLiteral("reset_code.txt") : QStringLiteral("licence.key"),
-        reset ? tr("Text files (*.txt)") : tr("Licence keys (*.key)"));
+        this, T("keygen.save"), reset ? QStringLiteral("reset_code.txt") : QStringLiteral("licence.key"),
+        reset ? T("keygen.text_files_txt") : T("keygen.licence_keys_key"));
     if (path.isEmpty())
         return;
     try {

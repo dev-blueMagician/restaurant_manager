@@ -1,4 +1,5 @@
 #include "firstrundialog.h"
+#include "texts.h"
 
 #include "account.h"
 #include "currencies.h"
@@ -25,12 +26,11 @@ FirstRunDialog::FirstRunDialog(Services &services, QWidget *parent)
     , m_currencies(commonCurrencies())
 {
     ui::prepareDialog(this);
-    setWindowTitle(tr("Set up Restaurant Manager"));
+    setWindowTitle(T("firstrundialog.set_up_restaurant_manager"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->addWidget(ui::headingLabel(tr("Welcome")));
-    QLabel *intro = ui::plainLabel(tr("Enter your restaurant's details, then choose the manager's username and "
-                                      "password. There is no default password, so keep this one safe."));
+    layout->addWidget(ui::headingLabel(T("firstrundialog.welcome")));
+    QLabel *intro = ui::plainLabel(T("firstrundialog.enter_your_restaurant_s_details"));
     intro->setWordWrap(true);
     layout->addWidget(intro);
 
@@ -38,52 +38,51 @@ FirstRunDialog::FirstRunDialog(Services &services, QWidget *parent)
     m_restaurant = new QLineEdit;
     m_restaurant->setObjectName(QStringLiteral("restaurantName"));
     m_restaurant->setMaxLength(100);
-    restaurantForm->addRow(tr("&Restaurant name:"), m_restaurant);
+    restaurantForm->addRow(T("firstrundialog.restaurant_name"), m_restaurant);
     layout->addLayout(restaurantForm);
 
-    QGroupBox *currencyBox = new QGroupBox(tr("Home currency"));
+    QGroupBox *currencyBox = new QGroupBox(T("firstrundialog.home_currency"));
     QFormLayout *currencyForm = new QFormLayout(currencyBox);
     m_currency = new QComboBox;
     m_currency->setObjectName(QStringLiteral("currency"));
     for (const Currency &c : m_currencies)
         m_currency->addItem(QStringLiteral("%1 - %2 (%3)").arg(c.code, c.name, c.symbol));
-    m_currency->addItem(tr("Other currency (enter it below)"));
-    currencyForm->addRow(tr("&Currency:"), m_currency);
+    m_currency->addItem(T("firstrundialog.other_currency_enter_it_below"));
+    currencyForm->addRow(T("firstrundialog.currency"), m_currency);
     m_code = new QLineEdit;
     m_code->setObjectName(QStringLiteral("currencyCode"));
     m_code->setMaxLength(3);
-    currencyForm->addRow(tr("C&ode:"), m_code);
+    currencyForm->addRow(T("firstrundialog.code"), m_code);
     m_currencyName = new QLineEdit;
     m_currencyName->setObjectName(QStringLiteral("currencyName"));
     m_currencyName->setMaxLength(60);
-    currencyForm->addRow(tr("&Name:"), m_currencyName);
+    currencyForm->addRow(T("firstrundialog.name"), m_currencyName);
     m_symbol = new QLineEdit;
     m_symbol->setObjectName(QStringLiteral("currencySymbol"));
     m_symbol->setMaxLength(8);
-    currencyForm->addRow(tr("S&ymbol:"), m_symbol);
+    currencyForm->addRow(T("firstrundialog.symbol"), m_symbol);
     m_decimals = new QSpinBox;
     m_decimals->setObjectName(QStringLiteral("currencyDecimals"));
     m_decimals->setRange(0, 3);
-    currencyForm->addRow(tr("&Decimal places:"), m_decimals);
-    QLabel *currencyNote = ui::plainLabel(tr("Totals and reports are in this currency. It can't be changed once "
-                                             "money has been recorded."));
+    currencyForm->addRow(T("firstrundialog.decimal_places"), m_decimals);
+    QLabel *currencyNote = ui::plainLabel(T("firstrundialog.totals_and_reports_are_in"));
     currencyNote->setWordWrap(true);
     currencyForm->addRow(currencyNote);
     layout->addWidget(currencyBox);
 
-    QGroupBox *accountBox = new QGroupBox(tr("Manager account"));
+    QGroupBox *accountBox = new QGroupBox(T("firstrundialog.manager_account"));
     QFormLayout *accountForm = new QFormLayout(accountBox);
     m_username = new QLineEdit;
     m_username->setObjectName(QStringLiteral("username"));
     m_username->setMaxLength(64);
-    accountForm->addRow(tr("&Username:"), m_username);
+    accountForm->addRow(T("firstrundialog.username"), m_username);
     m_password = ui::passwordEdit();
     m_password->setObjectName(QStringLiteral("password"));
-    accountForm->addRow(tr("&Password:"), m_password);
+    accountForm->addRow(T("firstrundialog.password"), m_password);
     m_again = ui::passwordEdit();
     m_again->setObjectName(QStringLiteral("passwordAgain"));
-    accountForm->addRow(tr("Password &again:"), m_again);
-    QLabel *passwordNote = ui::plainLabel(tr("At least %1 characters, and not the same as the username.")
+    accountForm->addRow(T("firstrundialog.password_again"), m_again);
+    QLabel *passwordNote = ui::plainLabel(T("firstrundialog.at_least_characters_and_not")
                                               .arg(AccountService::kMinPasswordLength));
     accountForm->addRow(passwordNote);
     layout->addWidget(accountBox);
@@ -92,10 +91,10 @@ FirstRunDialog::FirstRunDialog(Services &services, QWidget *parent)
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    QPushButton *createButton = buttons->addButton(tr("&Create account"), QDialogButtonBox::AcceptRole);
+    QPushButton *createButton = buttons->addButton(T("firstrundialog.create_account"), QDialogButtonBox::AcceptRole);
     createButton->setObjectName(QStringLiteral("create"));
     createButton->setDefault(true);
-    buttons->addButton(tr("&Quit"), QDialogButtonBox::RejectRole);
+    buttons->addButton(T("firstrundialog.quit"), QDialogButtonBox::RejectRole);
     layout->addWidget(buttons);
 
     connect(m_currency, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,

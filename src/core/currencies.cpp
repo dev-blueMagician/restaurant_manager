@@ -1,4 +1,5 @@
 #include "currencies.h"
+#include "texts.h"
 
 #include "db/database.h"
 #include "error.h"
@@ -12,44 +13,44 @@ QList<Currency> commonCurrencies()
 {
     // Symbols outside ASCII are written as UTF-8 escapes so the source file stays plain ASCII.
     QList<Currency> list;
-    list << Currency(QStringLiteral("TWD"), QCoreApplication::translate("Currency", "New Taiwan dollar"),
+    list << Currency(QStringLiteral("TWD"), T("currencies.new_taiwan_dollar"),
                      QStringLiteral("NT$"), 0)
-         << Currency(QStringLiteral("USD"), QCoreApplication::translate("Currency", "US dollar"), QStringLiteral("$"), 2)
-         << Currency(QStringLiteral("EUR"), QCoreApplication::translate("Currency", "Euro"),
+         << Currency(QStringLiteral("USD"), T("currencies.us_dollar"), QStringLiteral("$"), 2)
+         << Currency(QStringLiteral("EUR"), T("currencies.euro"),
                      QString::fromUtf8("\xE2\x82\xAC"), 2)
-         << Currency(QStringLiteral("GBP"), QCoreApplication::translate("Currency", "Pound sterling"),
+         << Currency(QStringLiteral("GBP"), T("currencies.pound_sterling"),
                      QString::fromUtf8("\xC2\xA3"), 2)
-         << Currency(QStringLiteral("JPY"), QCoreApplication::translate("Currency", "Japanese yen"),
+         << Currency(QStringLiteral("JPY"), T("currencies.japanese_yen"),
                      QString::fromUtf8("\xC2\xA5"), 0)
-         << Currency(QStringLiteral("CNY"), QCoreApplication::translate("Currency", "Chinese yuan"),
+         << Currency(QStringLiteral("CNY"), T("currencies.chinese_yuan"),
                      QString::fromUtf8("CN\xC2\xA5"), 2)
-         << Currency(QStringLiteral("HKD"), QCoreApplication::translate("Currency", "Hong Kong dollar"),
+         << Currency(QStringLiteral("HKD"), T("currencies.hong_kong_dollar"),
                      QStringLiteral("HK$"), 2)
-         << Currency(QStringLiteral("MOP"), QCoreApplication::translate("Currency", "Macanese pataca"),
+         << Currency(QStringLiteral("MOP"), T("currencies.macanese_pataca"),
                      QStringLiteral("MOP$"), 2)
-         << Currency(QStringLiteral("SGD"), QCoreApplication::translate("Currency", "Singapore dollar"),
+         << Currency(QStringLiteral("SGD"), T("currencies.singapore_dollar"),
                      QStringLiteral("S$"), 2)
-         << Currency(QStringLiteral("MYR"), QCoreApplication::translate("Currency", "Malaysian ringgit"),
+         << Currency(QStringLiteral("MYR"), T("currencies.malaysian_ringgit"),
                      QStringLiteral("RM"), 2)
-         << Currency(QStringLiteral("THB"), QCoreApplication::translate("Currency", "Thai baht"),
+         << Currency(QStringLiteral("THB"), T("currencies.thai_baht"),
                      QString::fromUtf8("\xE0\xB8\xBF"), 2)
-         << Currency(QStringLiteral("VND"), QCoreApplication::translate("Currency", "Vietnamese dong"),
+         << Currency(QStringLiteral("VND"), T("currencies.vietnamese_dong"),
                      QString::fromUtf8("\xE2\x82\xAB"), 0)
-         << Currency(QStringLiteral("PHP"), QCoreApplication::translate("Currency", "Philippine peso"),
+         << Currency(QStringLiteral("PHP"), T("currencies.philippine_peso"),
                      QString::fromUtf8("\xE2\x82\xB1"), 2)
-         << Currency(QStringLiteral("IDR"), QCoreApplication::translate("Currency", "Indonesian rupiah"),
+         << Currency(QStringLiteral("IDR"), T("currencies.indonesian_rupiah"),
                      QStringLiteral("Rp"), 0)
-         << Currency(QStringLiteral("KRW"), QCoreApplication::translate("Currency", "South Korean won"),
+         << Currency(QStringLiteral("KRW"), T("currencies.south_korean_won"),
                      QString::fromUtf8("\xE2\x82\xA9"), 0)
-         << Currency(QStringLiteral("INR"), QCoreApplication::translate("Currency", "Indian rupee"),
+         << Currency(QStringLiteral("INR"), T("currencies.indian_rupee"),
                      QString::fromUtf8("\xE2\x82\xB9"), 2)
-         << Currency(QStringLiteral("AUD"), QCoreApplication::translate("Currency", "Australian dollar"),
+         << Currency(QStringLiteral("AUD"), T("currencies.australian_dollar"),
                      QStringLiteral("A$"), 2)
-         << Currency(QStringLiteral("NZD"), QCoreApplication::translate("Currency", "New Zealand dollar"),
+         << Currency(QStringLiteral("NZD"), T("currencies.new_zealand_dollar"),
                      QStringLiteral("NZ$"), 2)
-         << Currency(QStringLiteral("CAD"), QCoreApplication::translate("Currency", "Canadian dollar"),
+         << Currency(QStringLiteral("CAD"), T("currencies.canadian_dollar"),
                      QStringLiteral("C$"), 2)
-         << Currency(QStringLiteral("CHF"), QCoreApplication::translate("Currency", "Swiss franc"),
+         << Currency(QStringLiteral("CHF"), T("currencies.swiss_franc"),
                      QStringLiteral("CHF"), 2);
     return list;
 }
@@ -90,7 +91,7 @@ Currency CurrencyService::home() const
     Query query(m_db, QStringLiteral("SELECT code, name, symbol, decimals FROM currencies WHERE is_home = 1"));
     query.exec();
     if (!query.next())
-        throw Error(tr("The home currency hasn't been chosen yet."));
+        throw Error(T("currencies.home_currency_hasn_t_been"));
     return readCurrency(query);
 }
 
@@ -132,7 +133,7 @@ void CurrencyService::add(const Currency &currency)
     Currency clean = currency;
     validateCurrency(&clean);
     if (find(clean.code).isValid())
-        throw Error(tr("%1 is already in the list of currencies.").arg(clean.code));
+        throw Error(T("currencies.is_already_in_list_of").arg(clean.code));
 
     Transaction transaction(m_db);
     Query query(m_db, QStringLiteral("INSERT INTO currencies (code, name, symbol, decimals, is_home, active, created_at) "
@@ -194,7 +195,7 @@ void CurrencyService::update(const QString &code, const Currency &changed)
 {
     const Currency current = find(code);
     if (!current.isValid())
-        throw Error(tr("There is no currency %1.").arg(code));
+        throw Error(T("currencies.there_is_no_currency").arg(code));
     Currency clean = changed;
     validateCurrency(&clean);
     const bool isHome = home().code == current.code;
@@ -202,16 +203,15 @@ void CurrencyService::update(const QString &code, const Currency &changed)
     const bool codeChanged = clean.code != current.code;
     const bool decimalsChanged = clean.decimals != current.decimals;
     if (codeChanged && !isHome)
-        throw Error(tr("A currency's code can't be changed. Add the right currency and deactivate this one."));
+        throw Error(T("currencies.currency_s_code_can_t"));
     if ((codeChanged || decimalsChanged) && !canChangeCodeAndDecimals(current.code)) {
         if (isHome)
-            throw Error(tr("The home currency's code and decimal places can't be changed once money or exchange "
-                           "rates have been recorded."));
-        throw Error(tr("The decimal places of %1 can't be changed once money has been recorded in it.")
+            throw Error(T("currencies.home_currency_s_code_and"));
+        throw Error(T("currencies.decimal_places_of_can_t")
                         .arg(current.code));
     }
     if (codeChanged && find(clean.code).isValid())
-        throw Error(tr("%1 is already in the list of currencies.").arg(clean.code));
+        throw Error(T("currencies.is_already_in_list_of").arg(clean.code));
     if (!codeChanged && !decimalsChanged && clean.name == current.name && clean.symbol == current.symbol)
         return;
 
@@ -238,9 +238,9 @@ void CurrencyService::setActive(const QString &code, bool active)
 {
     const Currency current = find(code);
     if (!current.isValid())
-        throw Error(tr("There is no currency %1.").arg(code));
+        throw Error(T("currencies.there_is_no_currency").arg(code));
     if (!active && home().code == current.code)
-        throw Error(tr("The home currency can't be deactivated."));
+        throw Error(T("currencies.home_currency_can_t_be"));
     Transaction transaction(m_db);
     Query query(m_db, QStringLiteral("UPDATE currencies SET active = :active WHERE code = :code AND active <> :same"));
     query.bind(QStringLiteral(":active"), active ? 1 : 0);
@@ -259,9 +259,9 @@ void CurrencyService::checkForeign(const QString &code) const
 {
     const Currency currency = find(code);
     if (!currency.isValid())
-        throw Error(tr("There is no currency %1.").arg(code));
+        throw Error(T("currencies.there_is_no_currency").arg(code));
     if (home().code == currency.code)
-        throw Error(tr("The home currency has no exchange rate."));
+        throw Error(T("currencies.home_currency_has_no_exchange"));
 }
 
 QList<ExchangeRate> CurrencyService::rates(const QString &code) const
@@ -280,9 +280,9 @@ void CurrencyService::saveRate(const QString &code, const QDate &date, qint64 ra
 {
     checkForeign(code);
     if (!date.isValid())
-        throw Error(tr("Enter the date of the rate."));
+        throw Error(T("currencies.enter_date_of_rate"));
     if (rate <= 0)
-        throw Error(tr("A rate must be above zero."));
+        throw Error(T("currencies.rate_must_be_above_zero"));
     const QString cleanCode = code.trimmed().toUpper();
 
     Transaction transaction(m_db);
@@ -325,7 +325,7 @@ void CurrencyService::deleteRate(qint64 id)
     found.bind(QStringLiteral(":id"), id);
     found.exec();
     if (!found.next())
-        throw Error(tr("That rate no longer exists."));
+        throw Error(T("currencies.that_rate_no_longer_exists"));
     const ExchangeRate rate = readRate(found);
 
     Transaction transaction(m_db);
@@ -356,7 +356,7 @@ bool CurrencyService::rateOn(const QString &code, const QDate &date, ExchangeRat
 
 QString CurrencyService::describeRate(const QString &code, qint64 rate) const
 {
-    return tr("1 %1 = %2 %3").arg(code, formatRate(rate), home().code);
+    return T("currencies.1").arg(code, formatRate(rate), home().code);
 }
 
 } // namespace rm

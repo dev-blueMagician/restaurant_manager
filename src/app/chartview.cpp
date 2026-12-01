@@ -1,4 +1,5 @@
 #include "chartview.h"
+#include "texts.h"
 
 #include "decimal.h"
 
@@ -58,7 +59,7 @@ void paintChart(QPainter *p, const QRect &area, const ReportChart &chart, const 
     const int line = fm.height();
     if (chart.isEmpty()) {
         p->setPen(text);
-        p->drawText(area, Qt::AlignCenter, QCoreApplication::translate("ChartView", "Nothing to chart in this period."));
+        p->drawText(area, Qt::AlignCenter, T("chartview.nothing_to_chart_in_this"));
         p->restore();
         return;
     }

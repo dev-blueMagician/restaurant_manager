@@ -1,4 +1,5 @@
 #include "settingspage.h"
+#include "texts.h"
 
 #include "accountdialogs.h"
 #include "decimal.h"
@@ -26,47 +27,47 @@ SettingsPage::SettingsPage(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("settingsPage"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(24, 24, 24, 24);
-    layout->addWidget(ui::headingLabel(tr("Settings")));
+    layout->addWidget(ui::headingLabel(T("settingspage.settings")));
 
     // Restaurant
-    QGroupBox *restaurantBox = new QGroupBox(tr("Restaurant"));
+    QGroupBox *restaurantBox = new QGroupBox(T("settingspage.restaurant"));
     QFormLayout *restaurantForm = new QFormLayout(restaurantBox);
     m_name = new QLineEdit;
     m_name->setObjectName(QStringLiteral("restaurantName"));
     m_name->setMaxLength(100);
-    restaurantForm->addRow(tr("&Name:"), m_name);
+    restaurantForm->addRow(T("settingspage.name"), m_name);
     m_address = new QPlainTextEdit;
     m_address->setObjectName(QStringLiteral("restaurantAddress"));
     m_address->setTabChangesFocus(true);
     m_address->setFixedHeight(m_address->fontMetrics().lineSpacing() * 4 + 12);
-    restaurantForm->addRow(tr("&Address:"), m_address);
-    restaurantForm->addRow(ui::plainLabel(tr("The name and address appear on purchase orders.")));
+    restaurantForm->addRow(T("settingspage.address"), m_address);
+    restaurantForm->addRow(ui::plainLabel(T("settingspage.name_and_address_appear_on")));
     m_restaurantMessage = ui::messageLabel();
     restaurantForm->addRow(m_restaurantMessage);
-    QPushButton *saveRestaurant = new QPushButton(tr("&Save restaurant details"));
+    QPushButton *saveRestaurant = new QPushButton(T("settingspage.save_restaurant_details"));
     saveRestaurant->setObjectName(QStringLiteral("saveRestaurant"));
     restaurantForm->addRow(saveRestaurant);
     layout->addWidget(restaurantBox);
 
     // Security
-    QGroupBox *securityBox = new QGroupBox(tr("Security"));
+    QGroupBox *securityBox = new QGroupBox(T("settingspage.security"));
     QFormLayout *securityForm = new QFormLayout(securityBox);
     m_idleMinutes = new QSpinBox;
     m_idleMinutes->setObjectName(QStringLiteral("idleMinutes"));
     m_idleMinutes->setRange(Settings::kMinIdleLockMinutes, Settings::kMaxIdleLockMinutes);
-    m_idleMinutes->setSuffix(tr(" minutes"));
-    QPushButton *saveIdle = new QPushButton(tr("Sa&ve"));
+    m_idleMinutes->setSuffix(T("settingspage.minutes"));
+    QPushButton *saveIdle = new QPushButton(T("settingspage.save"));
     saveIdle->setObjectName(QStringLiteral("saveIdleLock"));
     QHBoxLayout *idleRow = new QHBoxLayout;
     idleRow->addWidget(m_idleMinutes);
     idleRow->addWidget(saveIdle);
     idleRow->addStretch(1);
-    securityForm->addRow(tr("Lock a&fter no use for:"), idleRow);
+    securityForm->addRow(T("settingspage.lock_after_no_use_for"), idleRow);
     m_username = ui::plainLabel();
-    securityForm->addRow(tr("Username:"), m_username);
-    QPushButton *usernameButton = new QPushButton(tr("Change &username..."));
+    securityForm->addRow(T("settingspage.username"), m_username);
+    QPushButton *usernameButton = new QPushButton(T("settingspage.change_username"));
     usernameButton->setObjectName(QStringLiteral("changeUsername"));
-    QPushButton *passwordButton = new QPushButton(tr("Change &password..."));
+    QPushButton *passwordButton = new QPushButton(T("settingspage.change_password"));
     passwordButton->setObjectName(QStringLiteral("changePassword"));
     QHBoxLayout *accountRow = new QHBoxLayout;
     accountRow->addWidget(usernameButton);
@@ -78,19 +79,19 @@ SettingsPage::SettingsPage(Services &services, QWidget *parent)
     layout->addWidget(securityBox);
 
     // Purchasing
-    QGroupBox *purchasingBox = new QGroupBox(tr("Purchasing"));
+    QGroupBox *purchasingBox = new QGroupBox(T("settingspage.purchasing"));
     QFormLayout *purchasingForm = new QFormLayout(purchasingBox);
     m_priceAlert = new QLineEdit;
     m_priceAlert->setObjectName(QStringLiteral("priceAlert"));
     m_priceAlert->setMaximumWidth(100);
-    QPushButton *savePriceAlert = new QPushButton(tr("Sav&e"));
+    QPushButton *savePriceAlert = new QPushButton(T("settingspage.save_2"));
     savePriceAlert->setObjectName(QStringLiteral("savePriceAlert"));
     QHBoxLayout *alertRow = new QHBoxLayout;
     alertRow->addWidget(m_priceAlert);
     alertRow->addWidget(ui::plainLabel(QStringLiteral("%")));
     alertRow->addWidget(savePriceAlert);
     alertRow->addStretch(1);
-    purchasingForm->addRow(tr("Flag a price change of &more than:"), alertRow);
+    purchasingForm->addRow(T("settingspage.flag_price_change_of_more"), alertRow);
     m_purchasingMessage = ui::messageLabel();
     purchasingForm->addRow(m_purchasingMessage);
     layout->addWidget(purchasingBox);
@@ -98,20 +99,20 @@ SettingsPage::SettingsPage(Services &services, QWidget *parent)
     connect(m_priceAlert, &QLineEdit::returnPressed, this, &SettingsPage::savePriceAlert);
 
     // Menu
-    QGroupBox *menuBox = new QGroupBox(tr("Menu"));
+    QGroupBox *menuBox = new QGroupBox(T("settingspage.menu"));
     QFormLayout *menuForm = new QFormLayout(menuBox);
     m_targetFoodCost = new QLineEdit;
     m_targetFoodCost->setObjectName(QStringLiteral("targetFoodCost"));
     m_targetFoodCost->setMaximumWidth(100);
-    QPushButton *saveTarget = new QPushButton(tr("Save &target"));
+    QPushButton *saveTarget = new QPushButton(T("settingspage.save_target"));
     saveTarget->setObjectName(QStringLiteral("saveTargetFoodCost"));
     QHBoxLayout *targetRow = new QHBoxLayout;
     targetRow->addWidget(m_targetFoodCost);
     targetRow->addWidget(ui::plainLabel(QStringLiteral("%")));
     targetRow->addWidget(saveTarget);
     targetRow->addStretch(1);
-    menuForm->addRow(tr("Target &food cost:"), targetRow);
-    menuForm->addRow(ui::plainLabel(tr("Dishes whose food cost is above this share of the price are highlighted.")));
+    menuForm->addRow(T("settingspage.target_food_cost"), targetRow);
+    menuForm->addRow(ui::plainLabel(T("settingspage.dishes_whose_food_cost_is")));
     m_menuMessage = ui::messageLabel();
     menuForm->addRow(m_menuMessage);
     layout->addWidget(menuBox);
@@ -150,7 +151,7 @@ void SettingsPage::saveRestaurant()
         ui::setMessage(m_restaurantMessage, e.message());
         return;
     }
-    ui::setMessage(m_restaurantMessage, tr("Saved."), false);
+    ui::setMessage(m_restaurantMessage, T("settingspage.saved"), false);
     load();
     emit accountChanged();
 }
@@ -163,7 +164,7 @@ void SettingsPage::saveIdleLock()
         ui::setMessage(m_securityMessage, e.message());
         return;
     }
-    ui::setMessage(m_securityMessage, tr("Saved."), false);
+    ui::setMessage(m_securityMessage, T("settingspage.saved"), false);
     emit idleMinutesChanged(m_idleMinutes->value());
 }
 
@@ -171,7 +172,7 @@ void SettingsPage::savePriceAlert()
 {
     qint64 basisPoints = 0;
     if (!parseScaled(m_priceAlert->text(), 2, &basisPoints)) {
-        ui::setMessage(m_purchasingMessage, tr("Enter a percentage, such as 5 or 2.5."));
+        ui::setMessage(m_purchasingMessage, T("settingspage.enter_percentage_such_as_5"));
         return;
     }
     try {
@@ -180,14 +181,14 @@ void SettingsPage::savePriceAlert()
         ui::setMessage(m_purchasingMessage, e.message());
         return;
     }
-    ui::setMessage(m_purchasingMessage, tr("Saved."), false);
+    ui::setMessage(m_purchasingMessage, T("settingspage.saved"), false);
 }
 
 void SettingsPage::saveTargetFoodCost()
 {
     qint64 basisPoints = 0;
     if (!parseScaled(m_targetFoodCost->text(), 2, &basisPoints)) {
-        ui::setMessage(m_menuMessage, tr("Enter a percentage, such as 30 or 28.5."));
+        ui::setMessage(m_menuMessage, T("settingspage.enter_percentage_such_as_30"));
         return;
     }
     try {
@@ -196,14 +197,14 @@ void SettingsPage::saveTargetFoodCost()
         ui::setMessage(m_menuMessage, e.message());
         return;
     }
-    ui::setMessage(m_menuMessage, tr("Saved."), false);
+    ui::setMessage(m_menuMessage, T("settingspage.saved"), false);
 }
 
 void SettingsPage::changePassword()
 {
     ChangePasswordDialog dialog(m_services.account(), this);
     if (dialog.exec() == QDialog::Accepted)
-        ui::setMessage(m_securityMessage, tr("Your password has been changed."), false);
+        ui::setMessage(m_securityMessage, T("settingspage.your_password_has_been_changed"), false);
 }
 
 void SettingsPage::changeUsername()
@@ -212,7 +213,7 @@ void SettingsPage::changeUsername()
     if (dialog.exec() != QDialog::Accepted)
         return;
     load();
-    ui::setMessage(m_securityMessage, tr("Your username has been changed."), false);
+    ui::setMessage(m_securityMessage, T("settingspage.your_username_has_been_changed"), false);
     emit accountChanged();
 }
 

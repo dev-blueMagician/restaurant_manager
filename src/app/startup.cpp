@@ -1,4 +1,5 @@
 #include "startup.h"
+#include "texts.h"
 
 #include "activationdialog.h"
 #include "audit.h"
@@ -13,6 +14,7 @@
 #include "mainwindow.h"
 #include "services.h"
 #include "signindialog.h"
+#include "theme.h"
 #include "uihelpers.h"
 
 #include <QApplication>
@@ -103,10 +105,7 @@ bool checkLicence(const QString &keyPath, const QString &machineCode, const QByt
         return false;
     if (licence::verifyLicenceKey(key, machineCode, publicKey))
         return true;
-    *problem = QCoreApplication::translate(
-        "Startup", "The saved licence key doesn't match this PC. This happens after Windows is reinstalled or the "
-                   "system disk is replaced or reformatted. Your data is not affected. Send the new machine code "
-                   "below to your vendor for a new key.");
+    *problem = T("startup.saved_licence_key_doesn_t");
     return false;
 }
 
@@ -114,7 +113,7 @@ int runApplication(QApplication &app)
 {
     const QString dataDir = defaultDataDirectory();
     if (!QDir().mkpath(dataDir)) {
-        ui::showError(nullptr, QCoreApplication::translate("Startup", "The data folder %1 can't be created.")
+        ui::showError(nullptr, T("startup.data_folder_can_t_be")
                                    .arg(QDir::toNativeSeparators(dataDir)));
         return 1;
     }
@@ -125,12 +124,9 @@ int runApplication(QApplication &app)
     lock.setStaleLockTime(0);
     if (!lock.tryLock(0)) {
         if (lock.error() == QLockFile::LockFailedError)
-            ui::showError(nullptr, QCoreApplication::translate(
-                                       "Startup", "Restaurant Manager is already running on this PC. Switch to the "
-                                                  "open window, or close it before starting it again."));
+            ui::showError(nullptr, T("startup.restaurant_manager_is_already_running"));
         else
-            ui::showError(nullptr, QCoreApplication::translate("Startup", "Restaurant Manager can't start, because "
-                                                                          "it can't write to its data folder %1.")
+            ui::showError(nullptr, T("startup.restaurant_manager_can_t_start")
                                        .arg(QDir::toNativeSeparators(dataDir)));
         return 1;
     }
@@ -142,6 +138,15 @@ int runApplication(QApplication &app)
         ~LogFile() { removeLogFile(); }
     } logFile(QDir(dataDir).filePath(QStringLiteral("restaurant.log")));
     qInfo() << "Starting" << QCoreApplication::applicationVersion() << "with data in" << dataDir;
+
+    // FR-T1, FR-T2: the texts and fonts, built in, with any corrections beside the program.
+    const QString programDir = QCoreApplication::applicationDirPath();
+    for (const QString &problem :
+         texts::load(texts::languageFromEnvironment(), QDir(programDir).filePath(QStringLiteral("texts"))))
+        qWarning() << problem;
+    for (const QString &problem : ui::loadTheme(programDir))
+        qWarning() << problem;
+    ui::applyTheme();
 
     SystemClock clock;
     // Normally once; again after a restore was staged, which is put in place before the database is opened.
@@ -163,7 +168,7 @@ int runApplication(QApplication &app)
                 services->audit().record(audit::Restored, restored);
         } catch (const Error &e) {
             qCritical() << "Opening the database failed:" << e.what();
-            ui::showError(nullptr, QCoreApplication::translate("Startup", "Your data can't be opened.\n\n%1")
+            ui::showError(nullptr, T("startup.your_data_can_t_be")
                                        .arg(e.message()));
             return 1;
         }

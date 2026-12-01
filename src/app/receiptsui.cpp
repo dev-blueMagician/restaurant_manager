@@ -1,4 +1,5 @@
 #include "receiptsui.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -10,6 +11,7 @@
 #include "returnsui.h"
 #include "services.h"
 #include "suppliers.h"
+#include "theme.h"
 #include "uihelpers.h"
 
 #include <QCheckBox>
@@ -65,7 +67,7 @@ ReceiptDialog::ReceiptDialog(Services &services, qint64 orderId, QWidget *parent
 {
     ui::prepareDialog(this);
     setWindowFlags(windowFlags() | Qt::WindowMaximizeButtonHint);
-    setWindowTitle(tr("New delivery"));
+    setWindowTitle(T("receiptsui.new_delivery"));
     const QDate today = localToday(services.clock());
 
     QVBoxLayout *layout = new QVBoxLayout(this);
@@ -73,39 +75,39 @@ ReceiptDialog::ReceiptDialog(Services &services, qint64 orderId, QWidget *parent
     QFormLayout *left = new QFormLayout;
     m_supplier = new QComboBox;
     m_supplier->setObjectName(QStringLiteral("supplier"));
-    left->addRow(tr("&Supplier:"), m_supplier);
+    left->addRow(T("receiptsui.supplier"), m_supplier);
     m_order = new QComboBox;
     m_order->setObjectName(QStringLiteral("order"));
-    left->addRow(tr("Against &order:"), m_order);
+    left->addRow(T("receiptsui.against_order"), m_order);
     m_date = ui::dateEdit(today);
     m_date->setObjectName(QStringLiteral("date"));
     m_date->setMaximumDate(today);
-    left->addRow(tr("&Arrived on:"), m_date);
+    left->addRow(T("receiptsui.arrived_on"), m_date);
     top->addLayout(left, 1);
     QFormLayout *right = new QFormLayout;
     m_invoiceNumber = new QLineEdit;
     m_invoiceNumber->setObjectName(QStringLiteral("invoiceNumber"));
     m_invoiceNumber->setMaxLength(60);
-    right->addRow(tr("&Invoice number:"), m_invoiceNumber);
+    right->addRow(T("receiptsui.invoice_number"), m_invoiceNumber);
     m_invoiceDate = ui::dateEdit(today);
     m_invoiceDate->setObjectName(QStringLiteral("invoiceDate"));
-    right->addRow(tr("Invoice &date:"), m_invoiceDate);
+    right->addRow(T("receiptsui.invoice_date"), m_invoiceDate);
     m_currency = new QComboBox;
     m_currency->setObjectName(QStringLiteral("currency"));
     m_rate = new QLineEdit;
     m_rate->setObjectName(QStringLiteral("rate"));
     QHBoxLayout *currencyRow = new QHBoxLayout;
     currencyRow->addWidget(m_currency, 1);
-    QLabel *rateLabel = new QLabel(tr("&Rate:"));
+    QLabel *rateLabel = new QLabel(T("receiptsui.rate"));
     rateLabel->setBuddy(m_rate);
     currencyRow->addWidget(rateLabel);
     currencyRow->addWidget(m_rate, 1);
-    right->addRow(tr("C&urrency:"), currencyRow);
+    right->addRow(T("receiptsui.currency"), currencyRow);
     m_rateInfo = ui::plainLabel();
     m_rateInfo->setObjectName(QStringLiteral("rateInfo"));
     m_rateInfo->setWordWrap(true);
     right->addRow(QString(), m_rateInfo);
-    m_saveRate = new QCheckBox(tr("Save this rate to the rate list"));
+    m_saveRate = new QCheckBox(T("receiptsui.save_this_rate_to_rate"));
     m_saveRate->setObjectName(QStringLiteral("saveRate"));
     right->addRow(QString(), m_saveRate);
     top->addLayout(right, 1);
@@ -113,8 +115,8 @@ ReceiptDialog::ReceiptDialog(Services &services, qint64 orderId, QWidget *parent
 
     m_lines = new QTableWidget(0, ColCount);
     m_lines->setObjectName(QStringLiteral("linesTable"));
-    m_lines->setHorizontalHeaderLabels(QStringList() << tr("Item") << tr("Packs") << tr("Price per pack") << tr("Amount")
-                                                     << tr("Cost, home currency") << tr("Price change"));
+    m_lines->setHorizontalHeaderLabels(QStringList() << T("receiptsui.item") << T("receiptsui.packs") << T("receiptsui.price_per_pack") << T("receiptsui.amount")
+                                                     << T("receiptsui.cost_home_currency") << T("receiptsui.price_change"));
     m_lines->verticalHeader()->setVisible(false);
     m_lines->horizontalHeader()->setStretchLastSection(true);
     m_lines->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -127,15 +129,15 @@ ReceiptDialog::ReceiptDialog(Services &services, qint64 orderId, QWidget *parent
     m_newItem->setObjectName(QStringLiteral("newItem"));
     m_newPacks = new QLineEdit;
     m_newPacks->setObjectName(QStringLiteral("newPacks"));
-    m_newPacks->setPlaceholderText(tr("Packs"));
+    m_newPacks->setPlaceholderText(T("receiptsui.packs"));
     m_newPrice = new QLineEdit;
     m_newPrice->setObjectName(QStringLiteral("newPrice"));
-    m_newPrice->setPlaceholderText(tr("Price per pack"));
-    QPushButton *add = new QPushButton(tr("Add &line"));
+    m_newPrice->setPlaceholderText(T("receiptsui.price_per_pack"));
+    QPushButton *add = new QPushButton(T("receiptsui.add_line"));
     add->setObjectName(QStringLiteral("addLine"));
-    QPushButton *remove = new QPushButton(tr("Re&move line"));
+    QPushButton *remove = new QPushButton(T("receiptsui.remove_line"));
     remove->setObjectName(QStringLiteral("removeLine"));
-    QLabel *itemLabel = new QLabel(tr("I&tem:"));
+    QLabel *itemLabel = new QLabel(T("receiptsui.item_2"));
     itemLabel->setBuddy(m_newItem);
     addRow->addWidget(itemLabel);
     addRow->addWidget(m_newItem, 3);
@@ -148,28 +150,26 @@ ReceiptDialog::ReceiptDialog(Services &services, qint64 orderId, QWidget *parent
     QFormLayout *bottom = new QFormLayout;
     m_discount = new QLineEdit;
     m_discount->setObjectName(QStringLiteral("discount"));
-    bottom->addRow(tr("Dis&count:"), m_discount);
+    bottom->addRow(T("receiptsui.discount"), m_discount);
     m_charges = new QLineEdit;
     m_charges->setObjectName(QStringLiteral("charges"));
-    bottom->addRow(tr("Delivery and other c&harges:"), m_charges);
+    bottom->addRow(T("receiptsui.delivery_and_other_charges"), m_charges);
     m_note = new QLineEdit;
     m_note->setObjectName(QStringLiteral("note"));
     m_note->setMaxLength(500);
-    bottom->addRow(tr("N&ote:"), m_note);
+    bottom->addRow(T("receiptsui.note"), m_note);
     layout->addLayout(bottom);
 
     m_totals = ui::plainLabel();
     m_totals->setObjectName(QStringLiteral("totals"));
     m_totals->setWordWrap(true);
-    QFont bold = m_totals->font();
-    bold.setBold(true);
-    m_totals->setFont(bold);
+    m_totals->setFont(ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Normal));
     layout->addWidget(m_totals);
     m_message = ui::messageLabel();
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    m_post = buttons->addButton(tr("&Post delivery..."), QDialogButtonBox::AcceptRole);
+    m_post = buttons->addButton(T("receiptsui.post_delivery"), QDialogButtonBox::AcceptRole);
     m_post->setObjectName(QStringLiteral("post"));
     buttons->addButton(QDialogButtonBox::Cancel);
     connect(buttons, &QDialogButtonBox::accepted, this, &ReceiptDialog::post);
@@ -214,12 +214,12 @@ void ReceiptDialog::fillOrders(qint64 select)
 {
     const QSignalBlocker blocker(m_order);
     m_order->clear();
-    m_order->addItem(tr("None: a direct purchase"), qint64(0));
+    m_order->addItem(T("receiptsui.none_direct_purchase"), qint64(0));
     const qint64 supplierId = m_supplier->currentData().toLongLong();
     if (supplierId == 0)
         return;
     for (const PurchaseOrder &o : m_services.orders().list(supplierId, true))
-        m_order->addItem(tr("%1, ordered %2").arg(o.number(), toDateText(o.orderDate)), o.id);
+        m_order->addItem(T("receiptsui.ordered").arg(o.number(), toDateText(o.orderDate)), o.id);
     ui::selectData(m_order, select);
 }
 
@@ -248,7 +248,7 @@ void ReceiptDialog::supplierChanged()
             const Supplier supplier = m_services.suppliers().get(supplierId);
             ui::fillCurrencies(m_currency, m_services.currencies(), supplier.currency);
         } else {
-            ui::setMessage(m_message, tr("Add the supplier and its catalogue on the Suppliers page first."));
+            ui::setMessage(m_message, T("receiptsui.add_supplier_and_its_catalogue"));
         }
         m_loading = false;
         itemPicked();
@@ -309,13 +309,12 @@ void ReceiptDialog::rateSourceChanged()
             const QSignalBlocker blocker(m_rate);
             if (m_services.currencies().rateOn(code, m_date->date(), &found)) {
                 m_rate->setText(formatRate(found.rate));
-                m_rateInfo->setText(tr("1 %1 = %2 %3, from the rate list for %4. Change it if your bank charged "
-                                       "another rate.")
+                m_rateInfo->setText(T("receiptsui.1_from_rate_list_for")
                                         .arg(code, formatRate(found.rate), home.code, toDateText(found.date)));
                 m_saveRate->setChecked(false);
             } else {
                 m_rate->clear();
-                m_rateInfo->setText(tr("There is no %1 rate on or before %2. Enter how many %3 one %1 is worth.")
+                m_rateInfo->setText(T("receiptsui.there_is_no_rate_on")
                                         .arg(code, toDateText(m_date->date()), home.code));
                 m_saveRate->setChecked(true);
             }
@@ -376,11 +375,11 @@ void ReceiptDialog::addLineClicked()
 {
     const qint64 itemId = m_newItem->currentData().toLongLong();
     if (itemId == 0) {
-        ui::setMessage(m_message, tr("This supplier has no catalogue items. Add them on the Suppliers page."));
+        ui::setMessage(m_message, T("receiptsui.this_supplier_has_no_catalogue"));
         return;
     }
     if (m_newPacks->text().trimmed().isEmpty()) {
-        ui::setMessage(m_message, tr("Enter how many packs arrived."));
+        ui::setMessage(m_message, T("receiptsui.enter_how_many_packs_arrived"));
         m_newPacks->setFocus();
         return;
     }
@@ -411,23 +410,23 @@ bool ReceiptDialog::buildInput(ReceiptInput *in, QString *error) const
     const Currency home = m_services.currencies().home();
     const Currency currency = m_services.currencies().find(in->currency);
     if (in->supplierId == 0 || !currency.isValid()) {
-        *error = tr("Choose the supplier and currency.");
+        *error = T("receiptsui.choose_supplier_and_currency");
         return false;
     }
     if (currency.code == home.code) {
         in->rate = kRateOne;
     } else if (!parseRate(m_rate->text(), &in->rate)) {
-        *error = tr("Enter the exchange rate: how many %1 one %2 is worth.").arg(home.code, currency.code);
+        *error = T("receiptsui.enter_exchange_rate_how_many").arg(home.code, currency.code);
         return false;
     }
     in->discount = 0;
     in->charges = 0;
     if (!m_discount->text().trimmed().isEmpty() && !parseMoney(m_discount->text(), currency, &in->discount)) {
-        *error = tr("The discount isn't an amount in %1.").arg(currency.code);
+        *error = T("receiptsui.discount_isn_t_amount_in").arg(currency.code);
         return false;
     }
     if (!m_charges->text().trimmed().isEmpty() && !parseMoney(m_charges->text(), currency, &in->charges)) {
-        *error = tr("The charges aren't an amount in %1.").arg(currency.code);
+        *error = T("receiptsui.charges_aren_t_amount_in").arg(currency.code);
         return false;
     }
     in->lines.clear();
@@ -437,17 +436,17 @@ bool ReceiptDialog::buildInput(ReceiptInput *in, QString *error) const
         line.orderLineId = m_lines->item(row, ColItem)->data(Qt::UserRole + 1).toLongLong();
         const QString name = m_lines->item(row, ColItem)->text();
         if (!parseScaled(m_lines->item(row, ColPacks)->text(), kQuantityScale, &line.packs) || line.packs <= 0) {
-            *error = tr("Enter how many packs of %1 arrived, such as 2 or 1.5.").arg(name);
+            *error = T("receiptsui.enter_how_many_packs_of").arg(name);
             return false;
         }
         if (!parseMoney(m_lines->item(row, ColPrice)->text(), currency, &line.price)) {
-            *error = tr("Enter the price per pack of %1 in %2.").arg(name, currency.code);
+            *error = T("receiptsui.enter_price_per_pack_of").arg(name, currency.code);
             return false;
         }
         in->lines << line;
     }
     if (in->lines.isEmpty()) {
-        *error = tr("Add the items that arrived.");
+        *error = T("receiptsui.add_items_that_arrived");
         return false;
     }
     return true;
@@ -482,11 +481,11 @@ void ReceiptDialog::recalculate()
         int alerts = 0;
         for (const ReceiptLineCalc &lc : calc.lines)
             alerts += lc.alert ? 1 : 0;
-        QString totals = tr("Lines %1, total %2. Due %3.")
+        QString totals = T("receiptsui.lines_total_due")
                              .arg(formatAmount(calc.subtotal, currency),
                                   ui::moneyPair(currency, calc.total, home, calc.totalHome), toDateText(calc.dueDate));
         if (alerts > 0)
-            totals += QLatin1Char(' ') + tr("%1 price changes are above the alert level (highlighted).").arg(alerts);
+            totals += QLatin1Char(' ') + T("receiptsui.price_changes_are_above_alert").arg(alerts);
         m_totals->setText(totals);
         ui::setMessage(m_message, QString());
         m_post->setEnabled(true);
@@ -511,7 +510,7 @@ void ReceiptDialog::post()
         const Currency home = m_services.currencies().home();
         const Currency currency = m_services.currencies().find(in.currency);
         const Supplier supplier = m_services.suppliers().get(in.supplierId);
-        QString question = tr("Post this delivery from %1, %2? It adds the stock and records what you owe.")
+        QString question = T("receiptsui.post_this_delivery_from_it")
                                .arg(supplier.name, ui::moneyPair(currency, calc.total, home, calc.totalHome));
         if (!ui::confirm(this, question))
             return;
@@ -540,9 +539,9 @@ ReceiptViewDialog::ReceiptViewDialog(Services &services, qint64 receiptId, QWidg
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("linesTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Item") << tr("Packs") << tr("Quantity") << tr("Price per pack")
-                                                     << tr("Amount") << tr("Discount") << tr("Charges") << tr("Line total")
-                                                     << tr("Home cost") << tr("Price change") << tr("Returned"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("receiptsui.item") << T("receiptsui.packs") << T("receiptsui.quantity") << T("receiptsui.price_per_pack")
+                                                     << T("receiptsui.amount") << T("receiptsui.discount_2") << T("receiptsui.charges") << T("receiptsui.line_total")
+                                                     << T("receiptsui.home_cost") << T("receiptsui.price_change") << T("receiptsui.returned"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
     m_totals = ui::plainLabel();
@@ -550,18 +549,18 @@ ReceiptViewDialog::ReceiptViewDialog(Services &services, qint64 receiptId, QWidg
     m_totals->setWordWrap(true);
     layout->addWidget(m_totals);
 
-    QGroupBox *reverseBox = new QGroupBox(tr("Reverse"));
+    QGroupBox *reverseBox = new QGroupBox(T("receiptsui.reverse"));
     QHBoxLayout *reverseRow = new QHBoxLayout(reverseBox);
     m_reason = new QLineEdit;
     m_reason->setObjectName(QStringLiteral("reason"));
-    m_reason->setPlaceholderText(tr("Why it is being reversed"));
+    m_reason->setPlaceholderText(T("receiptsui.why_it_is_being_reversed"));
     m_reason->setMaxLength(500);
-    m_reverse = new QPushButton(tr("&Reverse delivery..."));
+    m_reverse = new QPushButton(T("receiptsui.reverse_delivery"));
     m_reverse->setObjectName(QStringLiteral("reverse"));
     m_why = ui::plainLabel();
     m_why->setObjectName(QStringLiteral("why"));
     m_why->setWordWrap(true);
-    QLabel *reasonLabel = new QLabel(tr("Rea&son:"));
+    QLabel *reasonLabel = new QLabel(T("receiptsui.reason"));
     reasonLabel->setBuddy(m_reason);
     reverseRow->addWidget(reasonLabel);
     reverseRow->addWidget(m_reason, 1);
@@ -572,7 +571,7 @@ ReceiptViewDialog::ReceiptViewDialog(Services &services, qint64 receiptId, QWidg
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    m_returnGoods = buttons->addButton(tr("Re&turn goods..."), QDialogButtonBox::ActionRole);
+    m_returnGoods = buttons->addButton(T("receiptsui.return_goods"), QDialogButtonBox::ActionRole);
     m_returnGoods->setObjectName(QStringLiteral("returnGoods"));
     buttons->addButton(QDialogButtonBox::Close);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::accept);
@@ -590,17 +589,17 @@ void ReceiptViewDialog::load()
         const Receipt r = m_services.receipts().get(m_receiptId);
         const Currency home = m_services.currencies().home();
         const Currency currency = m_services.currencies().find(r.currency);
-        setWindowTitle(tr("Delivery %1").arg(r.number()));
-        QString header = tr("%1 from %2. Arrived %3; invoice %4 of %5, due %6.")
+        setWindowTitle(T("receiptsui.delivery").arg(r.number()));
+        QString header = T("receiptsui.from_arrived_invoice_of_due")
                              .arg(r.number(), r.supplierName, toDateText(r.date),
-                                  r.invoiceNumber.isEmpty() ? tr("(no number)") : r.invoiceNumber,
+                                  r.invoiceNumber.isEmpty() ? T("receiptsui.no_number") : r.invoiceNumber,
                                   toDateText(r.invoiceDate), toDateText(r.dueDate));
         if (r.orderId != 0)
-            header += QLatin1Char(' ') + tr("Against %1.").arg(OrderService::number(r.orderId));
+            header += QLatin1Char(' ') + T("receiptsui.against").arg(OrderService::number(r.orderId));
         if (currency.code != home.code)
             header += QLatin1Char(' ') + m_services.currencies().describeRate(currency.code, r.rate) + QLatin1Char('.');
         if (r.reversed)
-            header += QStringLiteral("\n") + tr("Reversed on %1: %2").arg(toDateText(r.reversedAt.toLocalTime().date()),
+            header += QStringLiteral("\n") + T("receiptsui.reversed_on").arg(toDateText(r.reversedAt.toLocalTime().date()),
                                                                           r.reversalReason);
         if (!r.note.isEmpty())
             header += QStringLiteral("\n") + r.note;
@@ -618,20 +617,19 @@ void ReceiptViewDialog::load()
                                << ui::cell(l.hasPriceChange ? ui::percentText(l.priceChange) : QString(), true)
                                << ui::cell(l.returned > 0 ? formatQuantity(l.returned, l.unit) : QString(), true));
         }
-        QString totals = tr("Lines %1, discount %2, charges %3. Total %4.")
+        QString totals = T("receiptsui.lines_discount_charges_total")
                              .arg(formatAmount(r.subtotal, currency), formatAmount(r.discount, currency),
                                   formatAmount(r.charges, currency),
                                   ui::moneyPair(currency, r.total, home, r.totalHome));
         if (r.credited > 0)
-            totals += QLatin1Char(' ') + tr("Returns credited: %1.").arg(formatMoney(r.credited, currency, MoneyLabel::Code));
+            totals += QLatin1Char(' ') + T("receiptsui.returns_credited").arg(formatMoney(r.credited, currency, MoneyLabel::Code));
         m_totals->setText(totals);
 
         QString why;
         const bool can = m_services.receipts().canReverse(m_receiptId, &why);
         m_reason->setEnabled(can);
         m_reverse->setEnabled(can);
-        m_why->setText(can ? tr("Reversing keeps this delivery on record and takes its stock back out. Enter the "
-                                "corrected delivery afterwards.")
+        m_why->setText(can ? T("receiptsui.reversing_keeps_this_delivery_on")
                            : why);
         m_returnGoods->setEnabled(!r.reversed);
     } catch (const Error &e) {
@@ -643,17 +641,17 @@ void ReceiptViewDialog::load()
 void ReceiptViewDialog::reverse()
 {
     if (m_reason->text().trimmed().isEmpty()) {
-        ui::setMessage(m_message, tr("Give the reason for the reversal."));
+        ui::setMessage(m_message, T("receiptsui.give_reason_for_reversal"));
         m_reason->setFocus();
         return;
     }
     try {
         const Receipt r = m_services.receipts().get(m_receiptId);
-        if (!ui::confirm(this, tr("Reverse %1? Its stock is taken back out and it no longer counts as owed.")
+        if (!ui::confirm(this, T("receiptsui.reverse_its_stock_is_taken")
                                    .arg(r.number())))
             return;
         m_services.receipts().reverse(m_receiptId, m_reason->text());
-        ui::setMessage(m_message, tr("%1 reversed.").arg(r.number()), false);
+        ui::setMessage(m_message, T("receiptsui.reversed").arg(r.number()), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -683,9 +681,9 @@ ReceiptsTab::ReceiptsTab(Services &services, QWidget *parent)
     m_from->setObjectName(QStringLiteral("from"));
     m_to = ui::dateEdit(today);
     m_to->setObjectName(QStringLiteral("to"));
-    QLabel *fromLabel = new QLabel(tr("&From:"));
+    QLabel *fromLabel = new QLabel(T("receiptsui.from"));
     fromLabel->setBuddy(m_from);
-    QLabel *toLabel = new QLabel(tr("&To:"));
+    QLabel *toLabel = new QLabel(T("receiptsui.to"));
     toLabel->setBuddy(m_to);
     filters->addWidget(m_supplier, 2);
     filters->addWidget(fromLabel);
@@ -698,8 +696,8 @@ ReceiptsTab::ReceiptsTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("receiptsTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Number") << tr("Arrived") << tr("Supplier") << tr("Invoice")
-                                                     << tr("Total") << tr("Due") << tr("Status"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("receiptsui.number") << T("receiptsui.arrived") << T("receiptsui.supplier_2") << T("receiptsui.invoice")
+                                                     << T("receiptsui.total") << T("receiptsui.due") << T("receiptsui.status"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
     m_summary = ui::plainLabel();
@@ -707,9 +705,9 @@ ReceiptsTab::ReceiptsTab(Services &services, QWidget *parent)
     layout->addWidget(m_summary);
 
     QHBoxLayout *buttons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New delivery..."));
+    QPushButton *add = new QPushButton(T("receiptsui.new_delivery_2"));
     add->setObjectName(QStringLiteral("newReceipt"));
-    QPushButton *open = new QPushButton(tr("&Open..."));
+    QPushButton *open = new QPushButton(T("receiptsui.open"));
     open->setObjectName(QStringLiteral("openReceipt"));
     buttons->addWidget(add);
     buttons->addWidget(open);
@@ -734,7 +732,7 @@ void ReceiptsTab::refresh()
     m_model->removeRows(0, m_model->rowCount());
     try {
         ui::fillSuppliers(m_supplier, m_services.suppliers(), m_supplier->currentData().toLongLong(),
-                          tr("All suppliers"));
+                          T("receiptsui.all_suppliers"));
         const Currency home = m_services.currencies().home();
         ReceiptFilter filter;
         filter.supplierId = m_supplier->currentData().toLongLong();
@@ -744,9 +742,9 @@ void ReceiptsTab::refresh()
         const QList<Receipt> list = m_services.receipts().list(filter);
         for (const Receipt &r : list) {
             const Currency currency = m_services.currencies().find(r.currency);
-            QString status = r.reversed ? tr("Reversed") : tr("Posted");
+            QString status = r.reversed ? T("receiptsui.reversed_2") : T("receiptsui.posted");
             if (!r.reversed && r.credited > 0)
-                status = tr("Posted, %1 credited").arg(formatMoney(r.credited, currency, MoneyLabel::Code));
+                status = T("receiptsui.posted_credited").arg(formatMoney(r.credited, currency, MoneyLabel::Code));
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(r.number(), false, r.id) << ui::cell(toDateText(r.date))
                                << ui::cell(r.supplierName) << ui::cell(r.invoiceNumber)
@@ -755,7 +753,7 @@ void ReceiptsTab::refresh()
             if (!r.reversed)
                 totalHome += r.totalHome;
         }
-        m_summary->setText(tr("%1 deliveries, %2 in the home currency, not counting reversed ones.")
+        m_summary->setText(T("receiptsui.deliveries_in_home_currency_not")
                                .arg(list.size())
                                .arg(ui::money(home, totalHome)));
     } catch (const Error &e) {
@@ -772,7 +770,7 @@ void ReceiptsTab::newReceipt()
         return;
     refresh();
     ui::selectId(m_table, dialog.receiptId());
-    ui::setMessage(m_message, tr("%1 posted.").arg(ReceiptService::number(dialog.receiptId())), false);
+    ui::setMessage(m_message, T("receiptsui.posted_2").arg(ReceiptService::number(dialog.receiptId())), false);
 }
 
 void ReceiptsTab::openReceipt()

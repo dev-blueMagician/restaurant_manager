@@ -1,4 +1,5 @@
 #include "purchasingpage.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "error.h"
@@ -35,11 +36,11 @@ PriceChangesTab::PriceChangesTab(Services &services, QWidget *parent)
     m_from->setObjectName(QStringLiteral("from"));
     m_to = ui::dateEdit(today);
     m_to->setObjectName(QStringLiteral("to"));
-    m_all = new QCheckBox(tr("Show &all changes"));
+    m_all = new QCheckBox(T("purchasingpage.show_all_changes"));
     m_all->setObjectName(QStringLiteral("showAll"));
-    QLabel *fromLabel = new QLabel(tr("&From:"));
+    QLabel *fromLabel = new QLabel(T("purchasingpage.from"));
     fromLabel->setBuddy(m_from);
-    QLabel *toLabel = new QLabel(tr("&To:"));
+    QLabel *toLabel = new QLabel(T("purchasingpage.to"));
     toLabel->setBuddy(m_to);
     filters->addWidget(fromLabel);
     filters->addWidget(m_from);
@@ -51,8 +52,8 @@ PriceChangesTab::PriceChangesTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("changesTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Date") << tr("Supplier") << tr("Ingredient") << tr("Item")
-                                                     << tr("Change") << tr("Delivery"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("purchasingpage.date") << T("purchasingpage.supplier") << T("purchasingpage.ingredient") << T("purchasingpage.item")
+                                                     << T("purchasingpage.change") << T("purchasingpage.delivery"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
     m_summary = ui::plainLabel();
@@ -80,9 +81,8 @@ void PriceChangesTab::refresh()
         }
         const QString level = ui::percentText(m_services.settings().priceAlertBasisPoints()).mid(1);
         m_summary->setText(m_all->isChecked()
-                               ? tr("Every price compared with the same supplier's previous price for the ingredient.")
-                               : tr("Prices that changed by more than %1 against the same supplier's previous price. The "
-                                    "level is set in Settings.")
+                               ? T("purchasingpage.every_price_compared_with_same")
+                               : T("purchasingpage.prices_that_changed_by_more")
                                      .arg(level));
     } catch (const Error &e) {
         m_summary->setText(e.message());
@@ -96,13 +96,13 @@ PurchasingPage::PurchasingPage(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("purchasingPage"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 12, 12, 12);
-    layout->addWidget(ui::headingLabel(tr("Purchasing")));
+    layout->addWidget(ui::headingLabel(T("purchasingpage.purchasing")));
     m_tabs = new QTabWidget;
     m_tabs->setObjectName(QStringLiteral("purchasingTabs"));
-    m_tabs->addTab(new ReceiptsTab(services), tr("&Deliveries"));
-    m_tabs->addTab(new OrdersTab(services), tr("Purchase &orders"));
-    m_tabs->addTab(new ReturnsTab(services), tr("&Returns"));
-    m_tabs->addTab(new PriceChangesTab(services), tr("&Price changes"));
+    m_tabs->addTab(new ReceiptsTab(services), T("purchasingpage.deliveries"));
+    m_tabs->addTab(new OrdersTab(services), T("purchasingpage.purchase_orders"));
+    m_tabs->addTab(new ReturnsTab(services), T("purchasingpage.returns"));
+    m_tabs->addTab(new PriceChangesTab(services), T("purchasingpage.price_changes"));
     layout->addWidget(m_tabs, 1);
     connect(m_tabs, &QTabWidget::currentChanged, this, &PurchasingPage::refreshCurrent);
 }

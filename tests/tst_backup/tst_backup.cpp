@@ -209,7 +209,7 @@ void TestBackup::checkRefusesBadFiles()
     c = BackupService::check(tamperedCopy(
         QStringLiteral("keys.db"), QStringList() << QStringLiteral("INSERT INTO stock_levels (ingredient_id) VALUES (999)")));
     QVERIFY(!c.ok);
-    QVERIFY(c.problems.join(QLatin1Char(' ')).contains(QStringLiteral("point to records that don't exist")));
+    QVERIFY(c.problems.join(QLatin1Char(' ')).contains(QStringLiteral("that doesn't exist")));
 
     c = BackupService::check(tamperedCopy(QStringLiteral("account.db"),
                                           QStringList() << QStringLiteral("DROP TRIGGER manager_not_deleted")

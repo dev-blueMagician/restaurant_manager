@@ -1,4 +1,5 @@
 #include "orders.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -61,15 +62,15 @@ QString OrderService::statusText(OrderStatus status)
 {
     switch (status) {
     case OrderStatus::Draft:
-        return tr("Draft");
+        return T("orders.draft");
     case OrderStatus::Sent:
-        return tr("Sent");
+        return T("orders.sent");
     case OrderStatus::PartlyReceived:
-        return tr("Partly received");
+        return T("orders.partly_received");
     case OrderStatus::Received:
-        return tr("Received");
+        return T("orders.received");
     case OrderStatus::Cancelled:
-        return tr("Cancelled");
+        return T("orders.cancelled");
     }
     return QString();
 }
@@ -94,7 +95,7 @@ PurchaseOrder OrderService::get(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That purchase order no longer exists."));
+        throw Error(T("orders.that_purchase_order_no_longer"));
     PurchaseOrder o;
     o.id = q.int64(0);
     o.supplierId = q.int64(1);
@@ -154,7 +155,7 @@ void OrderService::check(PurchaseOrder *o) const
 {
     const Supplier supplier = m_suppliers.get(o->supplierId);
     if (!supplier.active)
-        throw Error(tr("%1 has been deactivated.").arg(supplier.name));
+        throw Error(T("orders.has_been_deactivated").arg(supplier.name));
     o->supplierName = supplier.name;
     o->note = o->note.trimmed().left(2000);
     o->currency = o->currency.trimmed().toUpper();
@@ -164,26 +165,26 @@ void OrderService::check(PurchaseOrder *o) const
     for (const CurrencyInfo &info : m_currencies.list(false))
         currencyOk = currencyOk || info.currency.code == o->currency;
     if (!currencyOk)
-        throw Error(tr("Choose an active currency for the order."));
+        throw Error(T("orders.choose_active_currency_for_order"));
     if (!o->orderDate.isValid())
-        throw Error(tr("Enter the order date."));
+        throw Error(T("orders.enter_order_date"));
     if (o->expectedDate.isValid() && o->expectedDate < o->orderDate)
-        throw Error(tr("The expected delivery date can't be before the order date."));
+        throw Error(T("orders.expected_delivery_date_can_t"));
     if (o->lines.isEmpty())
-        throw Error(tr("Add at least one item to the order."));
+        throw Error(T("orders.add_at_least_one_item"));
     QList<qint64> seen;
     for (const OrderLine &line : o->lines) {
         const SupplierItem item = m_suppliers.item(line.itemId);
         if (item.supplierId != o->supplierId)
-            throw Error(tr("%1 isn't in the catalogue of %2.").arg(item.description(), supplier.name));
+            throw Error(T("orders.isn_t_in_catalogue_of").arg(item.description(), supplier.name));
         if (!item.active)
-            throw Error(tr("%1 has been deactivated in the catalogue.").arg(item.description()));
+            throw Error(T("orders.has_been_deactivated_in_catalogue").arg(item.description()));
         if (line.packs <= 0)
-            throw Error(tr("Enter how many packs of %1 to order.").arg(item.description()));
+            throw Error(T("orders.enter_how_many_packs_of").arg(item.description()));
         if (line.price < 0)
-            throw Error(tr("A price can't be below zero."));
+            throw Error(T("orders.price_can_t_be_below"));
         if (seen.contains(line.itemId))
-            throw Error(tr("%1 is on the order twice. Put it on one line.").arg(item.description()));
+            throw Error(T("orders.is_on_order_twice_put").arg(item.description()));
         seen << line.itemId;
     }
 }
@@ -231,7 +232,7 @@ void OrderService::update(const PurchaseOrder &order)
 {
     const PurchaseOrder old = get(order.id);
     if (old.status != OrderStatus::Draft)
-        throw Error(tr("%1 has been sent, so it can't be changed.").arg(old.number()));
+        throw Error(T("orders.has_been_sent_so_it").arg(old.number()));
     PurchaseOrder o = order;
     check(&o);
     Transaction transaction(m_db);
@@ -262,9 +263,9 @@ void OrderService::markSent(qint64 id)
 {
     const PurchaseOrder o = get(id);
     if (o.status != OrderStatus::Draft)
-        throw Error(tr("%1 isn't a draft.").arg(o.number()));
+        throw Error(T("orders.isn_t_draft").arg(o.number()));
     if (o.lines.isEmpty())
-        throw Error(tr("Add at least one item to the order."));
+        throw Error(T("orders.add_at_least_one_item"));
     Transaction transaction(m_db);
     setStatus(id, OrderStatus::Sent);
     m_audit.record(audit::OrderChanged, QStringLiteral("%1 sent to %2.").arg(o.number(), o.supplierName),
@@ -278,7 +279,7 @@ void OrderService::cancel(qint64 id)
     if (o.status == OrderStatus::Cancelled)
         return;
     if (o.status == OrderStatus::Received)
-        throw Error(tr("%1 has been delivered in full, so it can't be cancelled.").arg(o.number()));
+        throw Error(T("orders.has_been_delivered_in_full").arg(o.number()));
     Transaction transaction(m_db);
     setStatus(id, OrderStatus::Cancelled);
     m_audit.record(audit::OrderChanged, QStringLiteral("%1 cancelled.").arg(o.number()), QStringLiteral("purchase_order"),
@@ -290,7 +291,7 @@ void OrderService::removeDraft(qint64 id)
 {
     const PurchaseOrder o = get(id);
     if (o.status != OrderStatus::Draft)
-        throw Error(tr("Only a draft order can be deleted. Cancel %1 instead.").arg(o.number()));
+        throw Error(T("orders.only_draft_order_can_be").arg(o.number()));
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("DELETE FROM purchase_orders WHERE id = :id"));
     q.bind(QStringLiteral(":id"), id);
@@ -306,7 +307,7 @@ void OrderService::addReceived(qint64 orderLineId, qint64 packs)
     find.bind(QStringLiteral(":id"), orderLineId);
     find.exec();
     if (!find.next())
-        throw Error(tr("That order line no longer exists."));
+        throw Error(T("orders.that_order_line_no_longer"));
     const qint64 orderId = find.int64(0);
     const qint64 received = qMax<qint64>(0, checkedAdd(find.int64(1), packs));
 
@@ -357,7 +358,7 @@ OrderService::FromLowStock OrderService::createFromLowStock()
             order.supplierId = supplier.id;
             order.currency = supplier.currency;
             order.orderDate = localToday(m_clock);
-            order.note = tr("Made from the low-stock list.");
+            order.note = T("orders.made_from_low_stock_list");
         }
         OrderLine line;
         line.itemId = chosen.id;
@@ -382,9 +383,9 @@ QString OrderService::html(qint64 id) const
     h += QStringLiteral("<html><body style=\"font-family: sans-serif; font-size: 10pt;\">");
     h += QStringLiteral("<table width=\"100%\"><tr><td valign=\"top\"><b style=\"font-size: 14pt;\">%1</b><br>%2</td>"
                         "<td valign=\"top\" align=\"right\"><b style=\"font-size: 14pt;\">%3</b><br>%4</td></tr></table>")
-             .arg(esc(m_settings.restaurantName()), esc(m_settings.restaurantAddress()), esc(tr("Purchase order")),
+             .arg(esc(m_settings.restaurantName()), esc(m_settings.restaurantAddress()), esc(T("orders.purchase_order")),
                   esc(o.number()));
-    h += QStringLiteral("<p><b>%1</b><br>%2").arg(esc(tr("To:")), esc(supplier.name));
+    h += QStringLiteral("<p><b>%1</b><br>%2").arg(esc(T("orders.to")), esc(supplier.name));
     if (!supplier.contact.isEmpty())
         h += QStringLiteral("<br>%1").arg(esc(supplier.contact));
     if (!supplier.address.isEmpty())
@@ -393,16 +394,16 @@ QString OrderService::html(qint64 id) const
         h += QStringLiteral("<br>%1").arg(esc(supplier.phone));
     if (!supplier.email.isEmpty())
         h += QStringLiteral("<br>%1").arg(esc(supplier.email));
-    h += QStringLiteral("</p><p>%1 %2").arg(esc(tr("Order date:")), esc(toDateText(o.orderDate)));
+    h += QStringLiteral("</p><p>%1 %2").arg(esc(T("orders.order_date")), esc(toDateText(o.orderDate)));
     if (o.expectedDate.isValid())
-        h += QStringLiteral("<br>%1 %2").arg(esc(tr("Please deliver by:")), esc(toDateText(o.expectedDate)));
-    h += QStringLiteral("<br>%1 %2</p>").arg(esc(tr("Currency:")), esc(o.currency));
+        h += QStringLiteral("<br>%1 %2").arg(esc(T("orders.please_deliver_by")), esc(toDateText(o.expectedDate)));
+    h += QStringLiteral("<br>%1 %2</p>").arg(esc(T("orders.currency")), esc(o.currency));
 
     h += QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"4\" border=\"1\">"
                         "<tr><th align=\"left\">%1</th><th align=\"left\">%2</th><th align=\"left\">%3</th>"
                         "<th align=\"right\">%4</th><th align=\"right\">%5</th><th align=\"right\">%6</th></tr>")
-             .arg(esc(tr("Code")), esc(tr("Item")), esc(tr("Pack")), esc(tr("Packs")), esc(tr("Price per pack")),
-                  esc(tr("Amount")));
+             .arg(esc(T("orders.code")), esc(T("orders.item")), esc(T("orders.pack")), esc(T("orders.packs")), esc(T("orders.price_per_pack")),
+                  esc(T("orders.amount")));
     for (const OrderLine &line : o.lines) {
         h += QStringLiteral("<tr><td>%1</td><td>%2</td><td>%3</td><td align=\"right\">%4</td>"
                             "<td align=\"right\">%5</td><td align=\"right\">%6</td></tr>")
@@ -412,7 +413,7 @@ QString OrderService::html(qint64 id) const
     }
     h += QStringLiteral("<tr><td colspan=\"5\" align=\"right\"><b>%1</b></td><td align=\"right\"><b>%2</b></td></tr>"
                         "</table>")
-             .arg(esc(tr("Total")), esc(formatMoney(o.total(), currency, MoneyLabel::Code)));
+             .arg(esc(T("orders.total")), esc(formatMoney(o.total(), currency, MoneyLabel::Code)));
     if (!o.note.isEmpty())
         h += QStringLiteral("<p>%1</p>").arg(esc(o.note));
     h += QStringLiteral("</body></html>");

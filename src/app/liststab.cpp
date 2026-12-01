@@ -1,4 +1,5 @@
 #include "liststab.h"
+#include "texts.h"
 
 #include "error.h"
 #include "lists.h"
@@ -29,7 +30,7 @@ ListsTab::ListsTab(Services &services, QWidget *parent)
     for (ListKind kind : { ListKind::IngredientCategory, ListKind::Location, ListKind::WasteReason,
                            ListKind::ExpenseCategory })
         m_kind->addItem(ListService::kindName(kind), int(kind));
-    top->addRow(tr("&List:"), m_kind);
+    top->addRow(T("liststab.list"), m_kind);
     layout->addLayout(top);
 
     m_items = new QListWidget;
@@ -40,15 +41,15 @@ ListsTab::ListsTab(Services &services, QWidget *parent)
     m_name = new QLineEdit;
     m_name->setObjectName(QStringLiteral("name"));
     m_name->setMaxLength(60);
-    QLabel *nameLabel = new QLabel(tr("&Name:"));
+    QLabel *nameLabel = new QLabel(T("liststab.name"));
     nameLabel->setBuddy(m_name);
-    QPushButton *addButton = new QPushButton(tr("&Add"));
+    QPushButton *addButton = new QPushButton(T("liststab.add"));
     addButton->setObjectName(QStringLiteral("add"));
-    QPushButton *renameButton = new QPushButton(tr("&Rename"));
+    QPushButton *renameButton = new QPushButton(T("liststab.rename"));
     renameButton->setObjectName(QStringLiteral("rename"));
-    m_toggle = new QPushButton(tr("&Deactivate"));
+    m_toggle = new QPushButton(T("liststab.deactivate"));
     m_toggle->setObjectName(QStringLiteral("toggle"));
-    QPushButton *deleteButton = new QPushButton(tr("D&elete"));
+    QPushButton *deleteButton = new QPushButton(T("liststab.delete"));
     deleteButton->setObjectName(QStringLiteral("delete"));
     editRow->addWidget(nameLabel);
     editRow->addWidget(m_name, 1);
@@ -58,8 +59,7 @@ ListsTab::ListsTab(Services &services, QWidget *parent)
     editRow->addWidget(deleteButton);
     layout->addLayout(editRow);
 
-    QLabel *note = ui::plainLabel(tr("An item that has been used can't be deleted, but it can be deactivated so it is no "
-                                     "longer offered."));
+    QLabel *note = ui::hintLabel(T("liststab.item_that_has_been_used"));
     note->setWordWrap(true);
     layout->addWidget(note);
     m_message = ui::messageLabel();
@@ -89,7 +89,7 @@ void ListsTab::refresh()
     try {
         const ListKind kind = ListKind(m_kind->currentData().toInt());
         for (const ListItem &item : m_services.lists().items(kind, true)) {
-            QListWidgetItem *row = new QListWidgetItem(item.active ? item.name : tr("%1 (inactive)").arg(item.name));
+            QListWidgetItem *row = new QListWidgetItem(item.active ? item.name : T("liststab.inactive").arg(item.name));
             row->setData(Qt::UserRole, item.id);
             row->setData(Qt::UserRole + 1, item.active);
             if (!item.active)
@@ -108,7 +108,7 @@ void ListsTab::selectionChanged()
 {
     QListWidgetItem *item = m_items->currentItem();
     const bool active = !item || item->data(Qt::UserRole + 1).toBool();
-    m_toggle->setText(active ? tr("&Deactivate") : tr("Ac&tivate"));
+    m_toggle->setText(active ? T("liststab.deactivate") : T("liststab.activate"));
     if (item) {
         try {
             m_name->setText(m_services.lists().item(selectedId()).name);
@@ -121,7 +121,7 @@ void ListsTab::add()
 {
     try {
         const qint64 id = m_services.lists().add(ListKind(m_kind->currentData().toInt()), m_name->text());
-        ui::setMessage(m_message, tr("Added."), false);
+        ui::setMessage(m_message, T("liststab.added"), false);
         refresh();
         for (int i = 0; i < m_items->count(); ++i) {
             if (m_items->item(i)->data(Qt::UserRole).toLongLong() == id)
@@ -136,12 +136,12 @@ void ListsTab::rename()
 {
     const qint64 id = selectedId();
     if (id == 0) {
-        ui::setMessage(m_message, tr("Choose the item to rename."));
+        ui::setMessage(m_message, T("liststab.choose_item_to_rename"));
         return;
     }
     try {
         m_services.lists().rename(id, m_name->text());
-        ui::setMessage(m_message, tr("Renamed."), false);
+        ui::setMessage(m_message, T("liststab.renamed"), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
         return;
@@ -157,7 +157,7 @@ void ListsTab::toggleActive()
     try {
         const ListItem item = m_services.lists().item(id);
         m_services.lists().setActive(id, !item.active);
-        ui::setMessage(m_message, item.active ? tr("Deactivated.") : tr("Activated."), false);
+        ui::setMessage(m_message, item.active ? T("liststab.deactivated") : T("liststab.activated"), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
         return;
@@ -173,13 +173,13 @@ void ListsTab::remove()
     try {
         const ListItem item = m_services.lists().item(id);
         if (m_services.lists().isUsed(id)) {
-            ui::setMessage(m_message, tr("\"%1\" has been used, so it can only be deactivated.").arg(item.name));
+            ui::setMessage(m_message, T("liststab.has_been_used_so_it").arg(item.name));
             return;
         }
-        if (!ui::confirm(this, tr("Delete \"%1\"?").arg(item.name)))
+        if (!ui::confirm(this, T("liststab.delete_2").arg(item.name)))
             return;
         m_services.lists().remove(id);
-        ui::setMessage(m_message, tr("Deleted."), false);
+        ui::setMessage(m_message, T("liststab.deleted"), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
         return;

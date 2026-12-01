@@ -1,4 +1,5 @@
 #include "accountdialogs.h"
+#include "texts.h"
 
 #include "account.h"
 #include "error.h"
@@ -31,21 +32,21 @@ ChangePasswordDialog::ChangePasswordDialog(AccountService &account, QWidget *par
     , m_account(account)
 {
     ui::prepareDialog(this);
-    setWindowTitle(tr("Change password"));
+    setWindowTitle(T("accountdialogs.change_password"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     QFormLayout *form = new QFormLayout;
     m_current = ui::passwordEdit();
     m_current->setObjectName(QStringLiteral("currentPassword"));
-    form->addRow(tr("&Current password:"), m_current);
+    form->addRow(T("accountdialogs.current_password"), m_current);
     m_password = ui::passwordEdit();
     m_password->setObjectName(QStringLiteral("password"));
-    form->addRow(tr("&New password:"), m_password);
+    form->addRow(T("accountdialogs.new_password"), m_password);
     m_again = ui::passwordEdit();
     m_again->setObjectName(QStringLiteral("passwordAgain"));
-    form->addRow(tr("New password &again:"), m_again);
+    form->addRow(T("accountdialogs.new_password_again"), m_again);
     layout->addLayout(form);
-    layout->addWidget(ui::plainLabel(tr("At least %1 characters, and not the same as the username.")
+    layout->addWidget(ui::plainLabel(T("accountdialogs.at_least_characters_and_not")
                                          .arg(AccountService::kMinPasswordLength)));
 
     m_message = ui::messageLabel();
@@ -74,7 +75,7 @@ ChangeUsernameDialog::ChangeUsernameDialog(AccountService &account, QWidget *par
     , m_account(account)
 {
     ui::prepareDialog(this);
-    setWindowTitle(tr("Change username"));
+    setWindowTitle(T("accountdialogs.change_username"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     QFormLayout *form = new QFormLayout;
@@ -85,10 +86,10 @@ ChangeUsernameDialog::ChangeUsernameDialog(AccountService &account, QWidget *par
         m_username->setText(account.username());
     } catch (const Error &) {
     }
-    form->addRow(tr("New &username:"), m_username);
+    form->addRow(T("accountdialogs.new_username"), m_username);
     m_password = ui::passwordEdit();
     m_password->setObjectName(QStringLiteral("password"));
-    form->addRow(tr("&Password:"), m_password);
+    form->addRow(T("accountdialogs.password"), m_password);
     layout->addLayout(form);
 
     m_message = ui::messageLabel();

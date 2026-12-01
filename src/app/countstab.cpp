@@ -1,4 +1,5 @@
 #include "countstab.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -45,29 +46,28 @@ NewCountDialog::NewCountDialog(Services &services, QWidget *parent)
     , m_countId(0)
 {
     ui::prepareDialog(this);
-    setWindowTitle(tr("New stock count"));
+    setWindowTitle(T("countstab.new_stock_count"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     QFormLayout *form = new QFormLayout;
     m_date = ui::dateEdit(localToday(services.clock()));
     m_date->setObjectName(QStringLiteral("date"));
     m_date->setMaximumDate(localToday(services.clock()));
-    form->addRow(tr("Count as at the &end of:"), m_date);
+    form->addRow(T("countstab.count_as_at_end_of"), m_date);
     m_scope = new QComboBox;
     m_scope->setObjectName(QStringLiteral("scope"));
     for (CountScope scope : { CountScope::All, CountScope::Category, CountScope::Location })
         m_scope->addItem(StockCountService::scopeText(scope), int(scope));
-    form->addRow(tr("&Count:"), m_scope);
+    form->addRow(T("countstab.count"), m_scope);
     m_scopeItem = new QComboBox;
     m_scopeItem->setObjectName(QStringLiteral("scopeItem"));
-    form->addRow(tr("&Which:"), m_scopeItem);
+    form->addRow(T("countstab.which"), m_scopeItem);
     m_note = new QLineEdit;
     m_note->setObjectName(QStringLiteral("note"));
     m_note->setMaxLength(500);
-    form->addRow(tr("&Note:"), m_note);
+    form->addRow(T("countstab.note"), m_note);
     layout->addLayout(form);
 
-    QLabel *help = ui::plainLabel(tr("The count is compared with what should have been on hand at the end of that day. "
-                                     "Enter that day's sales before posting the count."));
+    QLabel *help = ui::hintLabel(T("countstab.count_is_compared_with_what"));
     help->setWordWrap(true);
     layout->addWidget(help);
     m_salesWarning = ui::messageLabel();
@@ -77,7 +77,7 @@ NewCountDialog::NewCountDialog(Services &services, QWidget *parent)
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    QPushButton *create = buttons->addButton(tr("&Start count"), QDialogButtonBox::AcceptRole);
+    QPushButton *create = buttons->addButton(T("countstab.start_count"), QDialogButtonBox::AcceptRole);
     create->setObjectName(QStringLiteral("create"));
     create->setDefault(true);
     buttons->addButton(QDialogButtonBox::Cancel);
@@ -98,8 +98,7 @@ void NewCountDialog::dateChanged()
     QString warning;
     try {
         if (!m_services.sales().hasSales(m_date->date()))
-            warning = tr("No sales have been entered for %1 yet. Enter them on the Daily sales page first, or the "
-                         "expected quantities will be too high.")
+            warning = T("countstab.no_sales_have_been_entered")
                           .arg(toDateText(m_date->date()));
     } catch (const Error &) {
     }
@@ -152,8 +151,7 @@ CountDialog::CountDialog(Services &services, qint64 countId, QWidget *parent)
     m_salesWarning = ui::messageLabel();
     m_salesWarning->setObjectName(QStringLiteral("salesWarning"));
     layout->addWidget(m_salesWarning);
-    QLabel *help = ui::plainLabel(tr("Type each counted quantity in the Counted column, in the unit shown. Leave it empty "
-                                     "for an ingredient you didn't count; it is left as it is."));
+    QLabel *help = ui::hintLabel(T("countstab.type_each_counted_quantity_in"));
     help->setWordWrap(true);
     layout->addWidget(help);
 
@@ -161,8 +159,8 @@ CountDialog::CountDialog(Services &services, qint64 countId, QWidget *parent)
     m_table->setObjectName(QStringLiteral("linesTable"));
     m_table->setSelectionBehavior(QAbstractItemView::SelectItems);
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Ingredient") << tr("Unit") << tr("Expected") << tr("Counted")
-                                                     << tr("Difference") << tr("Value"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("countstab.ingredient") << T("countstab.unit") << T("countstab.expected") << T("countstab.counted")
+                                                     << T("countstab.difference") << T("countstab.value"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
 
@@ -173,7 +171,7 @@ CountDialog::CountDialog(Services &services, qint64 countId, QWidget *parent)
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    m_post = buttons->addButton(tr("&Post count..."), QDialogButtonBox::ActionRole);
+    m_post = buttons->addButton(T("countstab.post_count"), QDialogButtonBox::ActionRole);
     m_post->setObjectName(QStringLiteral("post"));
     buttons->addButton(QDialogButtonBox::Close);
     connect(m_post, &QPushButton::clicked, this, &CountDialog::post);
@@ -191,10 +189,10 @@ void CountDialog::load()
     m_model->removeRows(0, m_model->rowCount());
     try {
         const StockCount count = m_services.counts().get(m_countId);
-        setWindowTitle(tr("Stock count %1").arg(toDateText(count.date)));
-        m_header->setText(tr("Stock count at the end of %1: %2%3")
+        setWindowTitle(T("countstab.stock_count").arg(toDateText(count.date)));
+        m_header->setText(T("countstab.stock_count_at_end_of")
                               .arg(toDateText(count.date), count.scopeName,
-                                   count.posted ? tr(" (posted)") : QString()));
+                                   count.posted ? T("countstab.posted") : QString()));
         m_table->setEditTriggers(count.posted ? QAbstractItemView::NoEditTriggers
                                               : QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
                                                     | QAbstractItemView::AnyKeyPressed);
@@ -210,8 +208,7 @@ void CountDialog::load()
         m_post->setEnabled(!count.posted);
         ui::setMessage(m_salesWarning,
                        !count.posted && !m_services.sales().hasSales(count.date)
-                           ? tr("No sales have been entered for %1 yet. Enter them on the Daily sales page before "
-                                "posting, or the expected quantities will be too high.")
+                           ? T("countstab.no_sales_have_been_entered_2")
                                  .arg(toDateText(count.date))
                            : QString());
     } catch (const Error &e) {
@@ -246,7 +243,7 @@ void CountDialog::updateFigures()
                 total += line.differenceValue;
             }
         }
-        m_summary->setText(tr("%1 of %2 ingredients counted. Net difference %3.")
+        m_summary->setText(T("countstab.of_ingredients_counted_net_difference")
                                .arg(counted)
                                .arg(lines)
                                .arg(ui::money(home, total)));
@@ -273,7 +270,7 @@ void CountDialog::itemChanged(QStandardItem *item)
                 m_services.counts().setCounted(m_countId, ingredientId, true, quantity);
                 ui::setMessage(m_message, QString());
             } else {
-                ui::setMessage(m_message, tr("\"%1\" isn't a quantity of %2. Type a number in %3, such as 2.5.")
+                ui::setMessage(m_message, T("countstab.isn_t_quantity_of_type")
                                               .arg(text, ingredient.name, ingredient.unit().symbol));
             }
         }
@@ -298,21 +295,21 @@ void CountDialog::post()
 {
     try {
         const StockCount count = m_services.counts().get(m_countId);
-        QString question = tr("Post the count for %1?").arg(toDateText(count.date));
+        QString question = T("countstab.post_count_for").arg(toDateText(count.date));
         if (count.counted < count.lines)
             question += QLatin1Char(' ')
-                + tr("%1 of %2 ingredients are counted; the others are left as they are.")
+                + T("countstab.of_ingredients_are_counted_others")
                       .arg(count.counted)
                       .arg(count.lines);
         if (!m_services.sales().hasSales(count.date))
-            question += QStringLiteral("\n\n") + tr("No sales have been entered for %1.").arg(toDateText(count.date));
+            question += QStringLiteral("\n\n") + T("countstab.no_sales_have_been_entered_3").arg(toDateText(count.date));
         question += QStringLiteral("\n\n")
-            + tr("Posting closes stock up to %1: nothing can be entered on or before that day afterwards.")
+            + T("countstab.posting_closes_stock_up_to")
                   .arg(toDateText(count.date));
         if (!ui::confirm(this, question))
             return;
         const int adjustments = m_services.counts().post(m_countId);
-        ui::setMessage(m_message, tr("Posted, with %1 adjustments.").arg(adjustments), false);
+        ui::setMessage(m_message, T("countstab.posted_with_adjustments").arg(adjustments), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
         return;
@@ -335,17 +332,17 @@ CountsTab::CountsTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("countsTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Date") << tr("Counting") << tr("Status") << tr("Counted")
-                                                     << tr("Note"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("countstab.date") << T("countstab.counting") << T("countstab.status") << T("countstab.counted")
+                                                     << T("countstab.note_2"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
 
     QHBoxLayout *buttons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New count..."));
+    QPushButton *add = new QPushButton(T("countstab.new_count"));
     add->setObjectName(QStringLiteral("newCount"));
-    m_open = new QPushButton(tr("&Open..."));
+    m_open = new QPushButton(T("countstab.open"));
     m_open->setObjectName(QStringLiteral("openCount"));
-    m_delete = new QPushButton(tr("&Delete draft"));
+    m_delete = new QPushButton(T("countstab.delete_draft"));
     m_delete->setObjectName(QStringLiteral("deleteCount"));
     buttons->addWidget(add);
     buttons->addWidget(m_open);
@@ -369,13 +366,13 @@ void CountsTab::refresh()
     m_model->removeRows(0, m_model->rowCount());
     try {
         const QDate closed = m_services.stock().closedThrough();
-        m_closed->setText(closed.isValid() ? tr("Stock is closed up to %1 by a posted count.").arg(toDateText(closed))
-                                           : tr("No count has been posted yet."));
+        m_closed->setText(closed.isValid() ? T("countstab.stock_is_closed_up_to").arg(toDateText(closed))
+                                           : T("countstab.no_count_has_been_posted"));
         for (const StockCount &c : m_services.counts().list()) {
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(toDateText(c.date), false, c.id) << ui::cell(c.scopeName)
-                               << ui::cell(c.posted ? tr("Posted") : tr("Draft"))
-                               << ui::cell(tr("%1 of %2").arg(c.counted).arg(c.lines), true) << ui::cell(c.note));
+                               << ui::cell(c.posted ? T("countstab.posted_2") : T("countstab.draft"))
+                               << ui::cell(T("countstab.of").arg(c.counted).arg(c.lines), true) << ui::cell(c.note));
         }
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -426,11 +423,11 @@ void CountsTab::deleteDraft()
     const qint64 id = ui::selectedId(m_table);
     if (id == 0)
         return;
-    if (!ui::confirm(this, tr("Delete this draft count and the quantities typed into it?")))
+    if (!ui::confirm(this, T("countstab.delete_this_draft_count_and")))
         return;
     try {
         m_services.counts().removeDraft(id);
-        ui::setMessage(m_message, tr("Draft deleted."), false);
+        ui::setMessage(m_message, T("countstab.draft_deleted"), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

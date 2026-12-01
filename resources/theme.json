@@ -1,0 +1,7 @@
+{
+  "fonts": {
+    "text": { "family": "Segoe UI", "weight": "normal" },
+    "heading": { "family": "Segoe UI", "weight": "bold" }
+  },
+  "sizes": { "small": 9, "normal": 10, "large": 14 }
+}

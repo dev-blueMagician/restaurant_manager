@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -54,14 +55,14 @@ QString MenuService::checkName(const char *table, const QString &name, qint64 ex
 {
     const QString clean = name.simplified();
     if (clean.isEmpty())
-        throw Error(tr("Enter a name."));
+        throw Error(T("menu.enter_name"));
     if (clean.size() > maxLength)
-        throw Error(tr("A name can have at most %1 characters.").arg(maxLength));
+        throw Error(T("menu.name_can_have_at_most").arg(maxLength));
     Query q(m_db, QStringLiteral("SELECT id, name FROM %1").arg(QLatin1String(table)));
     q.exec();
     while (q.next()) {
         if (q.int64(0) != exceptId && q.text(1).compare(clean, Qt::CaseInsensitive) == 0)
-            throw Error(tr("\"%1\" is already used.").arg(q.text(1)));
+            throw Error(T("menu.is_already_used").arg(q.text(1)));
     }
     return clean;
 }
@@ -111,7 +112,7 @@ void MenuService::renameCategory(qint64 id, const QString &name)
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (q.rowsAffected() == 0)
-        throw Error(tr("That menu category no longer exists."));
+        throw Error(T("menu.that_menu_category_no_longer"));
     m_audit.record(audit::MenuChanged, QStringLiteral("Menu category renamed to %1.").arg(clean),
                    QStringLiteral("menu_category"), id);
     transaction.commit();
@@ -164,7 +165,7 @@ bool MenuService::isCategoryUsed(qint64 id) const
 void MenuService::removeCategory(qint64 id)
 {
     if (isCategoryUsed(id))
-        throw Error(tr("This category has dishes, so it can only be deactivated."));
+        throw Error(T("menu.this_category_has_dishes_so"));
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("DELETE FROM menu_categories WHERE id = :id"));
     q.bind(QStringLiteral(":id"), id);
@@ -184,7 +185,7 @@ void MenuService::describe(RecipeLine *line) const
             line->componentName = i.name;
             line->unit = i.unit();
         } catch (const Error &) {
-            line->componentName = tr("(missing ingredient)");
+            line->componentName = T("menu.missing_ingredient");
         }
         return;
     }
@@ -192,7 +193,7 @@ void MenuService::describe(RecipeLine *line) const
     q.bind(QStringLiteral(":id"), line->componentId);
     q.exec();
     if (!q.next()) {
-        line->componentName = tr("(missing prep recipe)");
+        line->componentName = T("menu.missing_prep_recipe");
         return;
     }
     line->componentName = q.text(0);
@@ -267,18 +268,18 @@ void MenuService::checkLines(QList<RecipeLine> *lines, qint64 ownPrepId) const
     for (RecipeLine &line : *lines) {
         describe(&line);
         if (line.componentId == 0 || line.componentName.startsWith(QLatin1Char('(')))
-            throw Error(tr("A recipe line names an ingredient or prep recipe that doesn't exist."));
+            throw Error(T("menu.recipe_line_names_ingredient_or"));
         if (line.quantity <= 0)
-            throw Error(tr("Enter the quantity of %1.").arg(line.componentName));
+            throw Error(T("menu.enter_quantity_of").arg(line.componentName));
         if (line.yield < 1 || line.yield > 10000)
-            throw Error(tr("The yield of %1 must be above 0% and at most 100%.").arg(line.componentName));
+            throw Error(T("menu.yield_of_must_be_above").arg(line.componentName));
         const QPair<int, qint64> key(int(line.kind), line.componentId);
         if (seen.contains(key))
-            throw Error(tr("%1 is on the recipe twice. Put it on one line.").arg(line.componentName));
+            throw Error(T("menu.is_on_recipe_twice_put").arg(line.componentName));
         seen << key;
         // FR-R3: a recipe that uses itself, directly or through others, is refused.
         if (line.kind == ComponentKind::Prep && ownPrepId != 0 && prepReaches(line.componentId, ownPrepId, 0))
-            throw Error(tr("%1 uses this prep recipe, so it can't be used in it.").arg(line.componentName));
+            throw Error(T("menu.uses_this_prep_recipe_so").arg(line.componentName));
     }
 }
 
@@ -292,7 +293,7 @@ Dish MenuService::readDish(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That dish no longer exists."));
+        throw Error(T("menu.that_dish_no_longer_exists"));
     Dish d;
     d.id = q.int64(0);
     d.name = q.text(1);
@@ -337,13 +338,13 @@ qint64 MenuService::createDish(const Dish &dish)
     Dish d = dish;
     d.name = checkName("dishes", d.name, 0, 100);
     if (d.price < 0)
-        throw Error(tr("The price can't be below zero."));
+        throw Error(T("menu.price_can_t_be_below"));
     if (d.categoryId != 0) {
         bool ok = false;
         for (const MenuCategory &c : categories())
             ok = ok || c.id == d.categoryId;
         if (!ok)
-            throw Error(tr("Choose an active menu category."));
+            throw Error(T("menu.choose_active_menu_category"));
     }
     checkLines(&d.lines, 0);
     Transaction transaction(m_db);
@@ -373,13 +374,13 @@ void MenuService::updateDish(const Dish &dish)
     Dish d = dish;
     d.name = checkName("dishes", d.name, d.id, 100);
     if (d.price < 0)
-        throw Error(tr("The price can't be below zero."));
+        throw Error(T("menu.price_can_t_be_below"));
     if (d.categoryId != 0 && d.categoryId != old.categoryId) {
         bool ok = false;
         for (const MenuCategory &c : categories())
             ok = ok || c.id == d.categoryId;
         if (!ok)
-            throw Error(tr("Choose an active menu category."));
+            throw Error(T("menu.choose_active_menu_category"));
     }
     checkLines(&d.lines, 0);
     Transaction transaction(m_db);
@@ -441,7 +442,7 @@ void MenuService::removeDish(qint64 id)
 {
     const Dish d = readDish(id);
     if (isDishUsed(id))
-        throw Error(tr("%1 has been sold, so it can only be deactivated.").arg(d.name));
+        throw Error(T("menu.has_been_sold_so_it").arg(d.name));
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("DELETE FROM dishes WHERE id = :id"));
     q.bind(QStringLiteral(":id"), id);
@@ -459,7 +460,7 @@ PrepRecipe MenuService::prep(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That prep recipe no longer exists."));
+        throw Error(T("menu.that_prep_recipe_no_longer"));
     PrepRecipe p;
     p.id = q.int64(0);
     p.name = q.text(1);
@@ -494,10 +495,10 @@ qint64 MenuService::createPrep(const PrepRecipe &prep)
     p.name = checkName("prep_recipes", p.name, 0, 100);
     Unit unit;
     if (!findUnit(p.baseUnit, p.displayUnit, &unit))
-        throw Error(tr("%1 isn't a unit for this prep recipe.").arg(p.displayUnit));
+        throw Error(T("menu.isn_t_unit_for_this").arg(p.displayUnit));
     p.displayUnit = unit.symbol;
     if (p.yieldQuantity <= 0)
-        throw Error(tr("Enter how much one batch makes."));
+        throw Error(T("menu.enter_how_much_one_batch"));
     checkLines(&p.lines, 0);
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("INSERT INTO prep_recipes (name, base_unit, display_unit, yield_quantity, notes, active, "
@@ -525,12 +526,12 @@ void MenuService::updatePrep(const PrepRecipe &prep)
     p.name = checkName("prep_recipes", p.name, p.id, 100);
     Unit unit;
     if (!findUnit(p.baseUnit, p.displayUnit, &unit))
-        throw Error(tr("%1 isn't a unit for this prep recipe.").arg(p.displayUnit));
+        throw Error(T("menu.isn_t_unit_for_this").arg(p.displayUnit));
     p.displayUnit = unit.symbol;
     if (p.baseUnit != old.baseUnit && prepUseCount(p.id) > 0)
-        throw Error(tr("%1 is used in other recipes, so how it is measured can't change.").arg(old.name));
+        throw Error(T("menu.is_used_in_other_recipes").arg(old.name));
     if (p.yieldQuantity <= 0)
-        throw Error(tr("Enter how much one batch makes."));
+        throw Error(T("menu.enter_how_much_one_batch"));
     checkLines(&p.lines, p.id);
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("UPDATE prep_recipes SET name = :name, base_unit = :base, display_unit = :display, "
@@ -576,7 +577,7 @@ void MenuService::removePrep(qint64 id)
 {
     const PrepRecipe p = prep(id);
     if (prepUseCount(id) > 0)
-        throw Error(tr("%1 is used in other recipes. Take it out of them first, or deactivate it.").arg(p.name));
+        throw Error(T("menu.is_used_in_other_recipes_2").arg(p.name));
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("DELETE FROM prep_recipes WHERE id = :id"));
     q.bind(QStringLiteral(":id"), id);
@@ -673,7 +674,7 @@ void MenuService::expand(const QList<RecipeLine> &lines, qint64 numerator, qint6
                          int depth) const
 {
     if (depth > kMaxDepth)
-        throw Error(tr("The recipes use each other too deeply to be broken down."));
+        throw Error(T("menu.recipes_use_each_other_too"));
     for (const RecipeLine &line : lines) {
         const qint64 used = mulDiv(line.quantity, numerator, checkedMul(denominator, line.yield), 4, 0);
         if (used <= 0)

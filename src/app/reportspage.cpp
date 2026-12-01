@@ -1,4 +1,5 @@
 #include "reportspage.h"
+#include "texts.h"
 
 #include "chartview.h"
 #include "clock.h"
@@ -6,6 +7,7 @@
 #include "pickers.h"
 #include "services.h"
 #include "settings.h"
+#include "theme.h"
 #include "uihelpers.h"
 
 #include <QCheckBox>
@@ -49,7 +51,7 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("reportsPage"));
     QVBoxLayout *outer = new QVBoxLayout(this);
     outer->setContentsMargins(12, 12, 12, 12);
-    outer->addWidget(ui::headingLabel(tr("Reports")));
+    outer->addWidget(ui::headingLabel(T("reportspage.reports")));
     QHBoxLayout *body = new QHBoxLayout;
 
     m_list = new QListWidget;
@@ -60,9 +62,7 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
         if (info.group != group) {
             group = info.group;
             QListWidgetItem *header = new QListWidgetItem(group);
-            QFont bold = header->font();
-            bold.setBold(true);
-            header->setFont(bold);
+            header->setFont(ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Normal));
             header->setFlags(Qt::ItemIsEnabled);
             m_list->addItem(header);
         }
@@ -95,12 +95,12 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
     m_grouping->setObjectName(QStringLiteral("grouping"));
     for (Grouping g : { Grouping::Day, Grouping::Week, Grouping::Month })
         m_grouping->addItem(groupingName(g), int(g));
-    m_groupingLabel = ui::plainLabel(tr("Trend:"));
-    periodLayout->addWidget(ui::plainLabel(tr("Period:")));
+    m_groupingLabel = ui::plainLabel(T("reportspage.trend"));
+    periodLayout->addWidget(ui::plainLabel(T("reportspage.period")));
     periodLayout->addWidget(m_preset);
-    periodLayout->addWidget(ui::plainLabel(tr("From:")));
+    periodLayout->addWidget(ui::plainLabel(T("reportspage.from")));
     periodLayout->addWidget(m_from);
-    periodLayout->addWidget(ui::plainLabel(tr("To:")));
+    periodLayout->addWidget(ui::plainLabel(T("reportspage.to")));
     periodLayout->addWidget(m_to);
     periodLayout->addWidget(m_groupingLabel);
     periodLayout->addWidget(m_grouping);
@@ -108,13 +108,13 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
     right->addWidget(m_periodRow);
 
     QHBoxLayout *options = new QHBoxLayout;
-    m_ingredientLabel = ui::plainLabel(tr("Ingredient:"));
+    m_ingredientLabel = ui::plainLabel(T("reportspage.ingredient"));
     m_ingredient = new QComboBox;
     m_ingredient->setObjectName(QStringLiteral("ingredient"));
-    m_supplierLabel = ui::plainLabel(tr("Supplier:"));
+    m_supplierLabel = ui::plainLabel(T("reportspage.supplier"));
     m_supplier = new QComboBox;
     m_supplier->setObjectName(QStringLiteral("supplier"));
-    m_byLocation = new QCheckBox(tr("By storage &location"));
+    m_byLocation = new QCheckBox(T("reportspage.by_storage_location"));
     m_byLocation->setObjectName(QStringLiteral("byLocation"));
     options->addWidget(m_ingredientLabel);
     options->addWidget(m_ingredient);
@@ -148,11 +148,11 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
     QHBoxLayout *buttons = new QHBoxLayout;
     m_message = ui::messageLabel();
     buttons->addWidget(m_message, 1);
-    QPushButton *printButton = new QPushButton(tr("&Print..."));
+    QPushButton *printButton = new QPushButton(T("reportspage.print"));
     printButton->setObjectName(QStringLiteral("print"));
-    QPushButton *pdfButton = new QPushButton(tr("Save P&DF..."));
+    QPushButton *pdfButton = new QPushButton(T("reportspage.save_pdf"));
     pdfButton->setObjectName(QStringLiteral("savePdf"));
-    QPushButton *csvButton = new QPushButton(tr("Export &CSV..."));
+    QPushButton *csvButton = new QPushButton(T("reportspage.export_csv"));
     csvButton->setObjectName(QStringLiteral("saveCsv"));
     buttons->addWidget(printButton);
     buttons->addWidget(pdfButton);
@@ -187,8 +187,8 @@ void ReportsPage::fillPickers()
 {
     try {
         ui::fillIngredients(m_ingredient, m_services.ingredients(), m_ingredient->currentData().toLongLong(),
-                            tr("Choose..."));
-        ui::fillSuppliers(m_supplier, m_services.suppliers(), m_supplier->currentData().toLongLong(), tr("Choose..."));
+                            T("reportspage.choose"));
+        ui::fillSuppliers(m_supplier, m_services.suppliers(), m_supplier->currentData().toLongLong(), T("reportspage.choose"));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -333,11 +333,7 @@ void ReportsPage::showReport()
     int index = 0;
     for (const ReportSection &section : m_report.sections) {
         if (!section.title.isEmpty()) {
-            QLabel *title = ui::plainLabel(section.title);
-            QFont bold = title->font();
-            bold.setBold(true);
-            title->setFont(bold);
-            m_sectionsLayout->addWidget(title);
+            m_sectionsLayout->addWidget(ui::titleLabel(section.title));
         }
         QTableView *table = ui::tableView();
         table->setObjectName(QStringLiteral("section%1").arg(index++));
@@ -348,11 +344,8 @@ void ReportsPage::showReport()
             const QStringList &row = section.rows.at(r);
             for (int c = 0; c < row.size(); ++c) {
                 QStandardItem *cell = ui::cell(row.at(c), c < section.numeric.size() && section.numeric.at(c));
-                if (section.boldRows.contains(r)) {
-                    QFont bold = cell->font();
-                    bold.setBold(true);
-                    cell->setFont(bold);
-                }
+                if (section.boldRows.contains(r))
+                    cell->setFont(ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Normal));
                 cells << cell;
             }
             model->appendRow(cells);
@@ -424,7 +417,7 @@ bool ReportsPage::exportPdf(const QString &path, QString *error) const
     document.print(&writer);
     QFileInfo written(path);
     if (!written.exists() || written.size() == 0) {
-        *error = tr("The file couldn't be written.");
+        *error = T("reportspage.file_couldn_t_be_written");
         return false;
     }
     return true;
@@ -448,30 +441,30 @@ void ReportsPage::print()
 
 void ReportsPage::savePdf()
 {
-    const QString path = QFileDialog::getSaveFileName(this, tr("Save report"),
+    const QString path = QFileDialog::getSaveFileName(this, T("reportspage.save_report"),
                                                       QDir::home().filePath(fileStem() + QStringLiteral(".pdf")),
-                                                      tr("PDF files (*.pdf)"));
+                                                      T("reportspage.pdf_files_pdf"));
     if (path.isEmpty())
         return;
     QString error;
     if (exportPdf(path, &error))
-        ui::setMessage(m_message, tr("Saved %1.").arg(QDir::toNativeSeparators(path)), false);
+        ui::setMessage(m_message, T("reportspage.saved").arg(QDir::toNativeSeparators(path)), false);
     else
-        ui::setMessage(m_message, tr("The PDF can't be saved: %1").arg(error));
+        ui::setMessage(m_message, T("reportspage.pdf_can_t_be_saved").arg(error));
 }
 
 void ReportsPage::saveCsv()
 {
-    const QString path = QFileDialog::getSaveFileName(this, tr("Export report"),
+    const QString path = QFileDialog::getSaveFileName(this, T("reportspage.export_report"),
                                                       QDir::home().filePath(fileStem() + QStringLiteral(".csv")),
-                                                      tr("CSV files (*.csv)"));
+                                                      T("reportspage.csv_files_csv"));
     if (path.isEmpty())
         return;
     QString error;
     if (exportCsv(path, &error))
-        ui::setMessage(m_message, tr("Saved %1.").arg(QDir::toNativeSeparators(path)), false);
+        ui::setMessage(m_message, T("reportspage.saved").arg(QDir::toNativeSeparators(path)), false);
     else
-        ui::setMessage(m_message, tr("The CSV file can't be saved: %1").arg(error));
+        ui::setMessage(m_message, T("reportspage.csv_file_can_t_be").arg(error));
 }
 
 } // namespace rm

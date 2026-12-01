@@ -1,4 +1,5 @@
 #include "stock.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -77,21 +78,21 @@ QString movementKindName(MovementKind kind)
 {
     switch (kind) {
     case MovementKind::Opening:
-        return QCoreApplication::translate("Stock", "Opening stock");
+        return T("stock.opening_stock");
     case MovementKind::Receipt:
-        return QCoreApplication::translate("Stock", "Delivery");
+        return T("stock.delivery");
     case MovementKind::Return:
-        return QCoreApplication::translate("Stock", "Return to supplier");
+        return T("stock.return_to_supplier");
     case MovementKind::Sale:
-        return QCoreApplication::translate("Stock", "Sales");
+        return T("stock.sales");
     case MovementKind::Waste:
-        return QCoreApplication::translate("Stock", "Waste");
+        return T("stock.waste");
     case MovementKind::StaffMeal:
-        return QCoreApplication::translate("Stock", "Staff meal");
+        return T("stock.staff_meal");
     case MovementKind::KitchenUse:
-        return QCoreApplication::translate("Stock", "Kitchen use");
+        return T("stock.kitchen_use");
     case MovementKind::Count:
-        return QCoreApplication::translate("Stock", "Stock count");
+        return T("stock.stock_count");
     }
     return QString();
 }
@@ -140,12 +141,12 @@ QDate StockService::closedThrough() const
 void StockService::checkDateOpen(const QDate &date, bool forCount) const
 {
     if (!date.isValid())
-        throw Error(tr("Enter a date."));
+        throw Error(T("stock.enter_date"));
     if (date > localToday(m_clock))
-        throw Error(tr("The date can't be in the future."));
+        throw Error(T("stock.date_can_t_be_in"));
     const QDate closed = closedThrough();
     if (closed.isValid() && (date < closed || (date == closed && !forCount)))
-        throw Error(tr("Stock is closed up to %1 by a posted stock count, so nothing can be dated on or before then.")
+        throw Error(T("stock.stock_is_closed_up_to")
                         .arg(toDateText(closed)));
 }
 
@@ -187,11 +188,11 @@ qint64 StockService::addOpeningStock(qint64 ingredientId, const QDate &date, qin
 {
     const Ingredient ingredient = m_ingredients.get(ingredientId);
     if (!ingredient.active)
-        throw Error(tr("%1 has been deactivated.").arg(ingredient.name));
+        throw Error(T("stock.has_been_deactivated").arg(ingredient.name));
     if (quantity <= 0)
-        throw Error(tr("Enter a quantity above zero."));
+        throw Error(T("stock.enter_quantity_above_zero"));
     if (value < 0)
-        throw Error(tr("The value can't be below zero."));
+        throw Error(T("stock.value_can_t_be_below"));
     checkDateOpen(date);
 
     NewMovement m;
@@ -217,19 +218,19 @@ qint64 StockService::takeOut(qint64 ingredientId, const QDate &date, MovementKin
                              qint64 reasonId, const QString &note)
 {
     if (kind != MovementKind::Waste && kind != MovementKind::StaffMeal && kind != MovementKind::KitchenUse)
-        throw Error(tr("Only waste, staff meals and kitchen use are recorded here."));
+        throw Error(T("stock.only_waste_staff_meals_and"));
     const Ingredient ingredient = m_ingredients.get(ingredientId);
     if (!ingredient.active)
-        throw Error(tr("%1 has been deactivated.").arg(ingredient.name));
+        throw Error(T("stock.has_been_deactivated").arg(ingredient.name));
     if (quantity <= 0)
-        throw Error(tr("Enter a quantity above zero."));
+        throw Error(T("stock.enter_quantity_above_zero"));
     if (quantity > ingredient.onHand)
-        throw Error(tr("Only %1 of %2 is in stock, so %3 can't be taken out.")
+        throw Error(T("stock.only_of_is_in_stock")
                         .arg(formatQuantity(qMax<qint64>(0, ingredient.onHand), ingredient.unit()), ingredient.name,
                              formatQuantity(quantity, ingredient.unit())));
     if (kind == MovementKind::Waste) {
         if (reasonId == 0)
-            throw Error(tr("Choose the reason for the waste."));
+            throw Error(T("stock.choose_reason_for_waste"));
         m_lists.checkUsable(reasonId, ListKind::WasteReason);
     } else {
         reasonId = 0;
@@ -262,7 +263,7 @@ Movement StockService::movement(qint64 id) const
     query.bind(QStringLiteral(":id"), id);
     query.exec();
     if (!query.next())
-        throw Error(tr("That stock movement doesn't exist."));
+        throw Error(T("stock.that_stock_movement_doesn_t"));
     return readMovement(query);
 }
 
@@ -278,19 +279,18 @@ qint64 StockService::reverse(qint64 movementId)
 {
     const Movement original = movement(movementId);
     if (!isManualKind(original.kind))
-        throw Error(tr("Only opening stock, waste, staff meals and kitchen use can be reversed here."));
+        throw Error(T("stock.only_opening_stock_waste_staff"));
     if (original.reversesId != 0)
-        throw Error(tr("This is itself a reversal."));
+        throw Error(T("stock.this_is_itself_reversal"));
     if (original.reversedById != 0)
-        throw Error(tr("This has already been reversed."));
+        throw Error(T("stock.this_has_already_been_reversed"));
     const QDate closed = closedThrough();
     if (closed.isValid() && original.date <= closed)
-        throw Error(tr("Stock is closed up to %1 by a posted stock count, so this can't be reversed.")
+        throw Error(T("stock.stock_is_closed_up_to_2")
                         .arg(toDateText(closed)));
     const Ingredient ingredient = m_ingredients.get(original.ingredientId);
     if (original.quantity > 0 && ingredient.onHand < original.quantity)
-        throw Error(tr("Some of this %1 has already been used, so it can't be reversed. Correct the stock with a stock "
-                       "count instead.")
+        throw Error(T("stock.some_of_this_has_already")
                         .arg(ingredient.name));
 
     NewMovement m;
@@ -300,7 +300,7 @@ qint64 StockService::reverse(qint64 movementId)
     m.quantity = -original.quantity;
     m.value = -original.value;
     m.reasonId = original.reasonId;
-    m.note = tr("Reversal");
+    m.note = T("stock.reversal");
     m.reversesId = original.id;
 
     Transaction transaction(m_db);

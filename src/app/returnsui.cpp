@@ -1,4 +1,5 @@
 #include "returnsui.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -32,40 +33,40 @@ ReturnDialog::ReturnDialog(Services &services, qint64 receiptId, QWidget *parent
     , m_creditTouched(false)
 {
     ui::prepareDialog(this);
-    setWindowTitle(tr("Return to supplier"));
+    setWindowTitle(T("returnsui.return_to_supplier"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     QFormLayout *form = new QFormLayout;
     m_supplier = new QComboBox;
     m_supplier->setObjectName(QStringLiteral("supplier"));
-    form->addRow(tr("&Supplier:"), m_supplier);
+    form->addRow(T("returnsui.supplier"), m_supplier);
     m_receipt = new QComboBox;
     m_receipt->setObjectName(QStringLiteral("receipt"));
-    form->addRow(tr("From &delivery:"), m_receipt);
+    form->addRow(T("returnsui.from_delivery"), m_receipt);
     m_line = new QComboBox;
     m_line->setObjectName(QStringLiteral("line"));
-    form->addRow(tr("&Item:"), m_line);
+    form->addRow(T("returnsui.item"), m_line);
     m_date = ui::dateEdit(localToday(services.clock()));
     m_date->setObjectName(QStringLiteral("date"));
     m_date->setMaximumDate(localToday(services.clock()));
-    form->addRow(tr("Da&te:"), m_date);
+    form->addRow(T("returnsui.date"), m_date);
     m_quantity = new QLineEdit;
     m_quantity->setObjectName(QStringLiteral("quantity"));
     m_unit = ui::plainLabel();
     QHBoxLayout *quantityRow = new QHBoxLayout;
     quantityRow->addWidget(m_quantity, 1);
     quantityRow->addWidget(m_unit);
-    form->addRow(tr("&Quantity returned:"), quantityRow);
+    form->addRow(T("returnsui.quantity_returned"), quantityRow);
     m_credit = new QLineEdit;
     m_credit->setObjectName(QStringLiteral("credit"));
     m_creditCurrency = ui::plainLabel();
     QHBoxLayout *creditRow = new QHBoxLayout;
     creditRow->addWidget(m_credit, 1);
     creditRow->addWidget(m_creditCurrency);
-    form->addRow(tr("&Credit:"), creditRow);
+    form->addRow(T("returnsui.credit"), creditRow);
     m_reason = new QLineEdit;
     m_reason->setObjectName(QStringLiteral("reason"));
     m_reason->setMaxLength(500);
-    form->addRow(tr("&Reason:"), m_reason);
+    form->addRow(T("returnsui.reason"), m_reason);
     layout->addLayout(form);
     m_info = ui::plainLabel();
     m_info->setObjectName(QStringLiteral("info"));
@@ -75,7 +76,7 @@ ReturnDialog::ReturnDialog(Services &services, qint64 receiptId, QWidget *parent
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    QPushButton *post = buttons->addButton(tr("&Post return..."), QDialogButtonBox::AcceptRole);
+    QPushButton *post = buttons->addButton(T("returnsui.post_return"), QDialogButtonBox::AcceptRole);
     post->setObjectName(QStringLiteral("post"));
     buttons->addButton(QDialogButtonBox::Cancel);
     connect(buttons, &QDialogButtonBox::accepted, this, &ReturnDialog::post);
@@ -115,7 +116,7 @@ void ReturnDialog::supplierChanged()
         if (filter.supplierId != 0) {
             for (const Receipt &r : m_services.receipts().list(filter)) {
                 if (!r.reversed)
-                    m_receipt->addItem(tr("%1, %2, invoice %3").arg(r.number(), toDateText(r.date), r.invoiceNumber), r.id);
+                    m_receipt->addItem(T("returnsui.invoice").arg(r.number(), toDateText(r.date), r.invoiceNumber), r.id);
             }
         }
     } catch (const Error &e) {
@@ -136,7 +137,7 @@ void ReturnDialog::receiptChanged()
             for (const ReceiptLine &l : r.lines) {
                 const qint64 left = l.quantity - l.returned;
                 if (left > 0)
-                    m_line->addItem(tr("%1: %2 can be returned").arg(l.description, formatQuantity(left, l.unit)), l.id);
+                    m_line->addItem(T("returnsui.can_be_returned").arg(l.description, formatQuantity(left, l.unit)), l.id);
             }
         }
     } catch (const Error &e) {
@@ -152,7 +153,7 @@ void ReturnDialog::lineChanged()
     m_info->clear();
     if (lineId == 0) {
         if (m_supplier->count() > 0)
-            m_info->setText(tr("Choose a delivery with something left to return."));
+            m_info->setText(T("returnsui.choose_delivery_with_something_left"));
         return;
     }
     try {
@@ -161,8 +162,7 @@ void ReturnDialog::lineChanged()
             if (l.id != lineId)
                 continue;
             m_unit->setText(l.unit.symbol);
-            m_info->setText(tr("%1 arrived on %2 at %3 per pack. The credit is filled in at the price paid, after "
-                               "discount and charges; change it if the supplier credits another amount.")
+            m_info->setText(T("returnsui.arrived_on_at_per_pack")
                                 .arg(formatQuantity(l.quantity, l.unit), toDateText(r.date),
                                      formatMoney(l.price, m_services.currencies().find(r.currency), MoneyLabel::Code)));
         }
@@ -201,7 +201,7 @@ void ReturnDialog::post()
 {
     const qint64 lineId = m_line->currentData().toLongLong();
     if (lineId == 0) {
-        ui::setMessage(m_message, tr("Choose the item to return."));
+        ui::setMessage(m_message, T("returnsui.choose_item_to_return"));
         return;
     }
     try {
@@ -215,16 +215,16 @@ void ReturnDialog::post()
                 continue;
             const Ingredient ingredient = m_services.ingredients().get(l.ingredientId);
             if (!parseQuantity(m_quantity->text(), ingredient.baseUnit, l.unit, &in.quantity) || in.quantity <= 0) {
-                ui::setMessage(m_message, tr("Enter the quantity returned, such as 2 (in %1).").arg(l.unit.symbol));
+                ui::setMessage(m_message, T("returnsui.enter_quantity_returned_such_as").arg(l.unit.symbol));
                 return;
             }
         }
         const Currency currency = m_services.currencies().find(r.currency);
         if (!parseMoney(m_credit->text(), currency, &in.credit) || in.credit < 0) {
-            ui::setMessage(m_message, tr("Enter the credit as an amount in %1.").arg(currency.code));
+            ui::setMessage(m_message, T("returnsui.enter_credit_as_amount_in").arg(currency.code));
             return;
         }
-        if (!ui::confirm(this, tr("Post this return to %1? The stock goes out, and %2 is taken off what you owe.")
+        if (!ui::confirm(this, T("returnsui.post_this_return_to_stock")
                                    .arg(r.supplierName, formatMoney(in.credit, currency, MoneyLabel::Code))))
             return;
         m_returnId = m_services.receipts().postReturn(in);
@@ -246,14 +246,14 @@ ReturnsTab::ReturnsTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("returnsTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Number") << tr("Date") << tr("Supplier") << tr("Ingredient")
-                                                     << tr("Quantity") << tr("Credit") << tr("Reason") << tr("Status"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("returnsui.number") << T("returnsui.date_2") << T("returnsui.supplier_2") << T("returnsui.ingredient")
+                                                     << T("returnsui.quantity") << T("returnsui.credit_2") << T("returnsui.reason_2") << T("returnsui.status"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
     QHBoxLayout *buttons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New return..."));
+    QPushButton *add = new QPushButton(T("returnsui.new_return"));
     add->setObjectName(QStringLiteral("newReturn"));
-    m_reverse = new QPushButton(tr("&Reverse return..."));
+    m_reverse = new QPushButton(T("returnsui.reverse_return"));
     m_reverse->setObjectName(QStringLiteral("reverseReturn"));
     buttons->addWidget(add);
     buttons->addWidget(m_reverse);
@@ -280,7 +280,7 @@ void ReturnsTab::refresh()
                                << ui::cell(x.supplierName) << ui::cell(x.ingredientName)
                                << ui::cell(formatQuantity(x.quantity, x.unit), true)
                                << ui::cell(ui::moneyPair(currency, x.credit, home, x.creditHome), true)
-                               << ui::cell(x.reason) << ui::cell(x.reversed ? tr("Reversed") : tr("Posted")));
+                               << ui::cell(x.reason) << ui::cell(x.reversed ? T("returnsui.reversed") : T("returnsui.posted")));
         }
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -319,10 +319,10 @@ void ReturnsTab::reverseReturn()
         return;
     try {
         const SupplierReturn x = m_services.receipts().getReturn(id);
-        if (!ui::confirm(this, tr("Reverse %1? The goods come back into stock and the credit is cancelled.").arg(x.number())))
+        if (!ui::confirm(this, T("returnsui.reverse_goods_come_back_into").arg(x.number())))
             return;
         m_services.receipts().reverseReturn(id);
-        ui::setMessage(m_message, tr("%1 reversed.").arg(x.number()), false);
+        ui::setMessage(m_message, T("returnsui.reversed_2").arg(x.number()), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

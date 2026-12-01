@@ -1,4 +1,5 @@
 #include "recipespage.h"
+#include "texts.h"
 
 #include "currencies.h"
 #include "decimal.h"
@@ -65,7 +66,7 @@ qint64 costPerUnit(qint64 batchCost, qint64 batchQuantity, const Unit &unit)
 
 QString missingText(const Costing &costing)
 {
-    return MenuService::tr("No cost for: %1").arg(costing.missing.join(QStringLiteral(", ")));
+    return T("recipespage.no_cost_for").arg(costing.missing.join(QStringLiteral(", ")));
 }
 
 const QColor kAboveTarget(255, 228, 196);
@@ -80,7 +81,7 @@ DishDialog::DishDialog(Services &services, qint64 id, QWidget *parent)
     , m_id(id)
 {
     ui::prepareDialog(this);
-    setWindowTitle(id == 0 ? tr("New dish") : tr("Edit dish"));
+    setWindowTitle(id == 0 ? T("recipespage.new_dish") : T("recipespage.edit_dish"));
     Dish d;
     if (id != 0)
         d = services.menu().dish(id);
@@ -91,35 +92,34 @@ DishDialog::DishDialog(Services &services, qint64 id, QWidget *parent)
     m_name = new QLineEdit(d.name);
     m_name->setObjectName(QStringLiteral("name"));
     m_name->setMaxLength(100);
-    form->addRow(tr("&Name:"), m_name);
+    form->addRow(T("recipespage.name"), m_name);
     m_category = new QComboBox;
     m_category->setObjectName(QStringLiteral("category"));
     for (const MenuCategory &c : services.menu().categories(true)) {
         if (c.active || c.id == d.categoryId)
-            m_category->addItem(c.active ? c.name : tr("%1 (inactive)").arg(c.name), c.id);
+            m_category->addItem(c.active ? c.name : T("recipespage.inactive").arg(c.name), c.id);
     }
     ui::selectData(m_category, d.categoryId);
-    form->addRow(tr("&Category:"), m_category);
+    form->addRow(T("recipespage.category"), m_category);
     m_price = new QLineEdit(id == 0 ? QString() : formatAmount(d.price, home));
     m_price->setObjectName(QStringLiteral("price"));
     QHBoxLayout *priceRow = new QHBoxLayout;
     priceRow->addWidget(m_price, 1);
     priceRow->addWidget(ui::plainLabel(home.code));
-    form->addRow(tr("Selling &price:"), priceRow);
+    form->addRow(T("recipespage.selling_price"), priceRow);
     m_notes = notesBox(d.notes);
-    form->addRow(tr("N&otes:"), m_notes);
-    m_active = new QCheckBox(tr("Acti&ve"));
+    form->addRow(T("recipespage.notes"), m_notes);
+    m_active = new QCheckBox(T("recipespage.active"));
     m_active->setObjectName(QStringLiteral("active"));
     m_active->setChecked(d.active);
     form->addRow(QString(), m_active);
     layout->addLayout(form);
 
-    QGroupBox *recipeBox = new QGroupBox(tr("Recipe for one portion"));
+    QGroupBox *recipeBox = new QGroupBox(T("recipespage.recipe_for_one_portion"));
     QVBoxLayout *recipeLayout = new QVBoxLayout(recipeBox);
     m_editor = new RecipeEditor(services, 0);
     recipeLayout->addWidget(m_editor);
-    QLabel *help = ui::plainLabel(tr("The stock used is the quantity divided by the yield: 200 g of fish at 80% yield "
-                                     "uses 250 g. A dish with no recipe can still be sold; it uses no stock."));
+    QLabel *help = ui::hintLabel(T("recipespage.stock_used_is_quantity_divided"));
     help->setWordWrap(true);
     recipeLayout->addWidget(help);
     layout->addWidget(recipeBox, 1);
@@ -158,14 +158,14 @@ void DishDialog::updateCosting()
         const DishCosting dc = m_services.menu().costDish(d);
         QStringList parts;
         if (!dc.hasRecipe) {
-            parts << tr("No recipe: this dish uses no stock.");
+            parts << T("recipespage.no_recipe_this_dish_uses");
         } else {
-            parts << tr("Cost per portion: %1").arg(ui::money(home, dc.costing.cost));
+            parts << T("recipespage.cost_per_portion").arg(ui::money(home, dc.costing.cost));
             if (d.price > 0) {
-                parts << tr("Food cost: %1").arg(percent(dc.foodCost))
-                      << tr("Gross margin: %1").arg(ui::money(home, dc.margin));
+                parts << T("recipespage.food_cost").arg(percent(dc.foodCost))
+                      << T("recipespage.gross_margin").arg(ui::money(home, dc.margin));
                 if (dc.aboveTarget)
-                    parts << tr("Above the target of %1")
+                    parts << T("recipespage.above_target_of")
                                  .arg(percent(m_services.settings().targetFoodCostBasisPoints()));
             }
             if (!dc.costing.complete)
@@ -187,7 +187,7 @@ void DishDialog::save()
         d.name = m_name->text();
         d.categoryId = m_category->currentData().toLongLong();
         if (!parseMoney(m_price->text(), m_services.currencies().home(), &d.price)) {
-            ui::setMessage(m_message, tr("Enter the selling price, such as 120."));
+            ui::setMessage(m_message, T("recipespage.enter_selling_price_such_as"));
             return;
         }
         d.notes = m_notes->toPlainText();
@@ -216,7 +216,7 @@ PrepDialog::PrepDialog(Services &services, qint64 id, QWidget *parent)
     , m_id(id)
 {
     ui::prepareDialog(this);
-    setWindowTitle(id == 0 ? tr("New prep recipe") : tr("Edit prep recipe"));
+    setWindowTitle(id == 0 ? T("recipespage.new_prep_recipe") : T("recipespage.edit_prep_recipe"));
     PrepRecipe p;
     if (id != 0)
         p = services.menu().prep(id);
@@ -226,19 +226,19 @@ PrepDialog::PrepDialog(Services &services, qint64 id, QWidget *parent)
     m_name = new QLineEdit(p.name);
     m_name->setObjectName(QStringLiteral("name"));
     m_name->setMaxLength(100);
-    m_name->setPlaceholderText(tr("For example: Tomato sauce"));
-    form->addRow(tr("&Name:"), m_name);
+    m_name->setPlaceholderText(T("recipespage.for_example_tomato_sauce"));
+    form->addRow(T("recipespage.name"), m_name);
     m_baseUnit = new QComboBox;
     m_baseUnit->setObjectName(QStringLiteral("baseUnit"));
-    m_baseUnit->addItem(tr("By weight (g, kg)"), int(BaseUnit::Gram));
-    m_baseUnit->addItem(tr("By volume (ml, L)"), int(BaseUnit::Millilitre));
-    m_baseUnit->addItem(tr("By the piece (pcs)"), int(BaseUnit::Piece));
+    m_baseUnit->addItem(T("recipespage.by_weight_g_kg"), int(BaseUnit::Gram));
+    m_baseUnit->addItem(T("recipespage.by_volume_ml_l"), int(BaseUnit::Millilitre));
+    m_baseUnit->addItem(T("recipespage.by_piece_pcs"), int(BaseUnit::Piece));
     ui::selectData(m_baseUnit, int(p.baseUnit));
     if (id != 0 && services.menu().prepUseCount(id) > 0) {
         m_baseUnit->setEnabled(false);
-        m_baseUnit->setToolTip(tr("Other recipes use this one, so how it is measured can't change."));
+        m_baseUnit->setToolTip(T("recipespage.other_recipes_use_this_one"));
     }
-    form->addRow(tr("&Measured:"), m_baseUnit);
+    form->addRow(T("recipespage.measured"), m_baseUnit);
     m_yield = new QLineEdit;
     m_yield->setObjectName(QStringLiteral("batchYield"));
     m_displayUnit = new QComboBox;
@@ -246,21 +246,20 @@ PrepDialog::PrepDialog(Services &services, qint64 id, QWidget *parent)
     QHBoxLayout *yieldRow = new QHBoxLayout;
     yieldRow->addWidget(m_yield, 1);
     yieldRow->addWidget(m_displayUnit);
-    form->addRow(tr("One &batch makes:"), yieldRow);
+    form->addRow(T("recipespage.one_batch_makes"), yieldRow);
     m_notes = notesBox(p.notes);
-    form->addRow(tr("N&otes:"), m_notes);
-    m_active = new QCheckBox(tr("Acti&ve"));
+    form->addRow(T("recipespage.notes"), m_notes);
+    m_active = new QCheckBox(T("recipespage.active"));
     m_active->setObjectName(QStringLiteral("active"));
     m_active->setChecked(p.active);
     form->addRow(QString(), m_active);
     layout->addLayout(form);
 
-    QGroupBox *recipeBox = new QGroupBox(tr("What goes into one batch"));
+    QGroupBox *recipeBox = new QGroupBox(T("recipespage.what_goes_into_one_batch"));
     QVBoxLayout *recipeLayout = new QVBoxLayout(recipeBox);
     m_editor = new RecipeEditor(services, id);
     recipeLayout->addWidget(m_editor);
-    QLabel *help = ui::plainLabel(tr("Prep recipes aren't kept as stock. When sales are saved, they are broken down into "
-                                     "their raw ingredients."));
+    QLabel *help = ui::hintLabel(T("recipespage.prep_recipes_aren_t_kept"));
     help->setWordWrap(true);
     recipeLayout->addWidget(help);
     layout->addWidget(recipeBox, 1);
@@ -325,14 +324,14 @@ void PrepDialog::updateCosting()
         const Currency home = m_services.currencies().home();
         const Costing costing = m_services.menu().cost(lines);
         QStringList parts;
-        parts << tr("Cost per batch: %1").arg(ui::money(home, costing.cost));
+        parts << T("recipespage.cost_per_batch").arg(ui::money(home, costing.cost));
         qint64 quantity = 0;
         if (readYield(&quantity)) {
             const BaseUnit base = BaseUnit(m_baseUnit->currentData().toInt());
             Unit unit;
             if (!findUnit(base, m_displayUnit->currentData().toString(), &unit))
                 unit = baseUnit(base);
-            parts << tr("Cost per %1: %2").arg(unit.symbol, ui::money(home, costPerUnit(costing.cost, quantity, unit)));
+            parts << T("recipespage.cost_per").arg(unit.symbol, ui::money(home, costPerUnit(costing.cost, quantity, unit)));
         }
         if (!costing.complete)
             parts << missingText(costing);
@@ -353,7 +352,7 @@ void PrepDialog::save()
         p.baseUnit = BaseUnit(m_baseUnit->currentData().toInt());
         p.displayUnit = m_displayUnit->currentData().toString();
         if (!readYield(&p.yieldQuantity)) {
-            ui::setMessage(m_message, tr("Enter how much one batch makes, such as 2 (in %1).").arg(p.displayUnit));
+            ui::setMessage(m_message, T("recipespage.enter_how_much_one_batch").arg(p.displayUnit));
             return;
         }
         p.notes = m_notes->toPlainText();
@@ -385,9 +384,9 @@ DishesTab::DishesTab(Services &services, QWidget *parent)
     QHBoxLayout *filters = new QHBoxLayout;
     m_category = new QComboBox;
     m_category->setObjectName(QStringLiteral("categoryFilter"));
-    QLabel *categoryLabel = new QLabel(tr("&Category:"));
+    QLabel *categoryLabel = new QLabel(T("recipespage.category"));
     categoryLabel->setBuddy(m_category);
-    m_showInactive = new QCheckBox(tr("Show &inactive"));
+    m_showInactive = new QCheckBox(T("recipespage.show_inactive"));
     m_showInactive->setObjectName(QStringLiteral("showInactive"));
     filters->addWidget(categoryLabel);
     filters->addWidget(m_category);
@@ -398,9 +397,9 @@ DishesTab::DishesTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("dishesTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Dish") << tr("Category") << tr("Price")
-                                                     << tr("Cost per portion") << tr("Food cost") << tr("Gross margin")
-                                                     << tr("Notes"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("recipespage.dish") << T("recipespage.category_2") << T("recipespage.price")
+                                                     << T("recipespage.cost_per_portion_2") << T("recipespage.food_cost_2") << T("recipespage.gross_margin_2")
+                                                     << T("recipespage.notes_2"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
     m_summary = ui::plainLabel();
@@ -408,13 +407,13 @@ DishesTab::DishesTab(Services &services, QWidget *parent)
     layout->addWidget(m_summary);
 
     QHBoxLayout *buttons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New dish..."));
+    QPushButton *add = new QPushButton(T("recipespage.new_dish_2"));
     add->setObjectName(QStringLiteral("newDish"));
-    QPushButton *edit = new QPushButton(tr("&Edit..."));
+    QPushButton *edit = new QPushButton(T("recipespage.edit"));
     edit->setObjectName(QStringLiteral("editDish"));
-    m_toggle = new QPushButton(tr("&Deactivate"));
+    m_toggle = new QPushButton(T("recipespage.deactivate"));
     m_toggle->setObjectName(QStringLiteral("toggleDish"));
-    QPushButton *remove = new QPushButton(tr("De&lete"));
+    QPushButton *remove = new QPushButton(T("recipespage.delete"));
     remove->setObjectName(QStringLiteral("deleteDish"));
     buttons->addWidget(add);
     buttons->addWidget(edit);
@@ -443,7 +442,7 @@ void DishesTab::refresh()
     m_model->removeRows(0, m_model->rowCount());
     try {
         m_category->clear();
-        m_category->addItem(tr("All categories"), 0);
+        m_category->addItem(T("recipespage.all_categories"), 0);
         for (const MenuCategory &c : m_services.menu().categories(true))
             m_category->addItem(c.name, c.id);
         ui::selectData(m_category, category);
@@ -454,13 +453,13 @@ void DishesTab::refresh()
             const DishCosting dc = m_services.menu().costDish(d);
             QStringList notes;
             if (!d.active)
-                notes << tr("Inactive");
+                notes << T("recipespage.inactive_2");
             if (!dc.hasRecipe)
-                notes << tr("No recipe");
+                notes << T("recipespage.no_recipe");
             if (!dc.costing.complete)
                 notes << missingText(dc.costing);
             if (dc.aboveTarget)
-                notes << tr("Above target");
+                notes << T("recipespage.above_target");
             const bool costed = dc.hasRecipe;
             QList<QStandardItem *> row;
             row << ui::cell(d.name, false, d.id) << ui::cell(d.categoryName)
@@ -478,8 +477,8 @@ void DishesTab::refresh()
             ++count;
         }
         const QString target = percent(m_services.settings().targetFoodCostBasisPoints());
-        m_summary->setText(above == 0 ? tr("%n dish(es). None is above the target food cost of %1.", nullptr, count).arg(target)
-                                      : tr("%n dish(es). %1 above the target food cost of %2 (highlighted).", nullptr, count)
+        m_summary->setText(above == 0 ? T("recipespage.dishes_none_above_target", count).arg(target)
+                                      : T("recipespage.dishes_above_target", count)
                                             .arg(above)
                                             .arg(target));
     } catch (const Error &e) {
@@ -501,7 +500,7 @@ void DishesTab::selectionChanged()
         } catch (const Error &) {
         }
     }
-    m_toggle->setText(active ? tr("&Deactivate") : tr("Ac&tivate"));
+    m_toggle->setText(active ? T("recipespage.deactivate") : T("recipespage.activate"));
 }
 
 void DishesTab::newDish()
@@ -535,8 +534,8 @@ void DishesTab::toggleDish()
     try {
         const Dish d = m_services.menu().dish(id);
         m_services.menu().setDishActive(id, !d.active);
-        ui::setMessage(m_message, d.active ? tr("%1 deactivated. It is no longer on the sales sheet.").arg(d.name)
-                                           : tr("%1 activated.").arg(d.name),
+        ui::setMessage(m_message, d.active ? T("recipespage.deactivated_it_is_no_longer").arg(d.name)
+                                           : T("recipespage.activated").arg(d.name),
                        false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -552,13 +551,13 @@ void DishesTab::deleteDish()
     try {
         const Dish d = m_services.menu().dish(id);
         if (m_services.menu().isDishUsed(id)) {
-            ui::setMessage(m_message, tr("%1 has been sold, so it can only be deactivated.").arg(d.name));
+            ui::setMessage(m_message, T("recipespage.has_been_sold_so_it").arg(d.name));
             return;
         }
-        if (!ui::confirm(this, tr("Delete %1 and its recipe?").arg(d.name)))
+        if (!ui::confirm(this, T("recipespage.delete_and_its_recipe").arg(d.name)))
             return;
         m_services.menu().removeDish(id);
-        ui::setMessage(m_message, tr("%1 deleted.").arg(d.name), false);
+        ui::setMessage(m_message, T("recipespage.deleted").arg(d.name), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -573,25 +572,25 @@ PrepsTab::PrepsTab(Services &services, QWidget *parent)
 {
     setObjectName(QStringLiteral("prepsTab"));
     QVBoxLayout *layout = new QVBoxLayout(this);
-    m_showInactive = new QCheckBox(tr("Show &inactive"));
+    m_showInactive = new QCheckBox(T("recipespage.show_inactive"));
     m_showInactive->setObjectName(QStringLiteral("showInactive"));
     layout->addWidget(m_showInactive);
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("prepsTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Prep recipe") << tr("One batch makes")
-                                                     << tr("Cost per batch") << tr("Cost per unit") << tr("Used in")
-                                                     << tr("Notes"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("recipespage.prep_recipe") << T("recipespage.one_batch_makes_2")
+                                                     << T("recipespage.cost_per_batch_2") << T("recipespage.cost_per_unit") << T("recipespage.used_in")
+                                                     << T("recipespage.notes_2"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
     QHBoxLayout *buttons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New prep recipe..."));
+    QPushButton *add = new QPushButton(T("recipespage.new_prep_recipe_2"));
     add->setObjectName(QStringLiteral("newPrep"));
-    QPushButton *edit = new QPushButton(tr("&Edit..."));
+    QPushButton *edit = new QPushButton(T("recipespage.edit"));
     edit->setObjectName(QStringLiteral("editPrep"));
-    m_toggle = new QPushButton(tr("&Deactivate"));
+    m_toggle = new QPushButton(T("recipespage.deactivate"));
     m_toggle->setObjectName(QStringLiteral("togglePrep"));
-    QPushButton *remove = new QPushButton(tr("De&lete"));
+    QPushButton *remove = new QPushButton(T("recipespage.delete"));
     remove->setObjectName(QStringLiteral("deletePrep"));
     buttons->addWidget(add);
     buttons->addWidget(edit);
@@ -623,17 +622,17 @@ void PrepsTab::refresh()
             const Unit unit = p.unit();
             QStringList notes;
             if (!p.active)
-                notes << tr("Inactive");
+                notes << T("recipespage.inactive_2");
             if (!costing.complete)
                 notes << missingText(costing);
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(p.name, false, p.id) << ui::cell(formatQuantity(p.yieldQuantity, unit), true)
                                << ui::cell(ui::money(home, costing.cost), true)
-                               << ui::cell(tr("%1 per %2")
+                               << ui::cell(T("recipespage.per")
                                                .arg(ui::money(home, costPerUnit(costing.cost, p.yieldQuantity, unit)),
                                                     unit.symbol),
                                            true)
-                               << ui::cell(tr("%n recipe(s)", nullptr, m_services.menu().prepUseCount(p.id)), true)
+                               << ui::cell(T("recipespage.recipes", m_services.menu().prepUseCount(p.id)), true)
                                << ui::cell(notes.join(QStringLiteral("; "))));
         }
     } catch (const Error &e) {
@@ -655,7 +654,7 @@ void PrepsTab::selectionChanged()
         } catch (const Error &) {
         }
     }
-    m_toggle->setText(active ? tr("&Deactivate") : tr("Ac&tivate"));
+    m_toggle->setText(active ? T("recipespage.deactivate") : T("recipespage.activate"));
 }
 
 void PrepsTab::newPrep()
@@ -689,8 +688,8 @@ void PrepsTab::togglePrep()
     try {
         const PrepRecipe p = m_services.menu().prep(id);
         m_services.menu().setPrepActive(id, !p.active);
-        ui::setMessage(m_message, p.active ? tr("%1 deactivated. Recipes that use it still work.").arg(p.name)
-                                           : tr("%1 activated.").arg(p.name),
+        ui::setMessage(m_message, p.active ? T("recipespage.deactivated_recipes_that_use_it").arg(p.name)
+                                           : T("recipespage.activated").arg(p.name),
                        false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -707,13 +706,13 @@ void PrepsTab::deletePrep()
         const PrepRecipe p = m_services.menu().prep(id);
         if (m_services.menu().prepUseCount(id) > 0) {
             ui::setMessage(m_message,
-                           tr("%1 is used in other recipes. Take it out of them first, or deactivate it.").arg(p.name));
+                           T("recipespage.is_used_in_other_recipes").arg(p.name));
             return;
         }
-        if (!ui::confirm(this, tr("Delete %1?").arg(p.name)))
+        if (!ui::confirm(this, T("recipespage.delete_2").arg(p.name)))
             return;
         m_services.menu().removePrep(id);
-        ui::setMessage(m_message, tr("%1 deleted.").arg(p.name), false);
+        ui::setMessage(m_message, T("recipespage.deleted").arg(p.name), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -728,7 +727,7 @@ MenuCategoriesTab::MenuCategoriesTab(Services &services, QWidget *parent)
 {
     setObjectName(QStringLiteral("menuCategoriesTab"));
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->addWidget(ui::plainLabel(tr("Categories appear on the sales sheet and in reports in this order.")));
+    layout->addWidget(ui::plainLabel(T("recipespage.categories_appear_on_sales_sheet")));
     m_items = new QListWidget;
     m_items->setObjectName(QStringLiteral("categories"));
     layout->addWidget(m_items, 1);
@@ -737,19 +736,19 @@ MenuCategoriesTab::MenuCategoriesTab(Services &services, QWidget *parent)
     m_name = new QLineEdit;
     m_name->setObjectName(QStringLiteral("name"));
     m_name->setMaxLength(60);
-    QLabel *nameLabel = new QLabel(tr("&Name:"));
+    QLabel *nameLabel = new QLabel(T("recipespage.name"));
     nameLabel->setBuddy(m_name);
-    QPushButton *addButton = new QPushButton(tr("&Add"));
+    QPushButton *addButton = new QPushButton(T("recipespage.add"));
     addButton->setObjectName(QStringLiteral("add"));
-    QPushButton *renameButton = new QPushButton(tr("&Rename"));
+    QPushButton *renameButton = new QPushButton(T("recipespage.rename"));
     renameButton->setObjectName(QStringLiteral("rename"));
-    QPushButton *upButton = new QPushButton(tr("Move &up"));
+    QPushButton *upButton = new QPushButton(T("recipespage.move_up"));
     upButton->setObjectName(QStringLiteral("moveUp"));
-    QPushButton *downButton = new QPushButton(tr("Move do&wn"));
+    QPushButton *downButton = new QPushButton(T("recipespage.move_down"));
     downButton->setObjectName(QStringLiteral("moveDown"));
-    m_toggle = new QPushButton(tr("&Deactivate"));
+    m_toggle = new QPushButton(T("recipespage.deactivate"));
     m_toggle->setObjectName(QStringLiteral("toggle"));
-    QPushButton *deleteButton = new QPushButton(tr("D&elete"));
+    QPushButton *deleteButton = new QPushButton(T("recipespage.delete_3"));
     deleteButton->setObjectName(QStringLiteral("delete"));
     editRow->addWidget(nameLabel);
     editRow->addWidget(m_name, 1);
@@ -786,7 +785,7 @@ void MenuCategoriesTab::refresh()
     m_items->clear();
     try {
         for (const MenuCategory &c : m_services.menu().categories(true)) {
-            QListWidgetItem *row = new QListWidgetItem(c.active ? c.name : tr("%1 (inactive)").arg(c.name));
+            QListWidgetItem *row = new QListWidgetItem(c.active ? c.name : T("recipespage.inactive").arg(c.name));
             row->setData(Qt::UserRole, c.id);
             row->setData(Qt::UserRole + 1, c.active);
             row->setData(Qt::UserRole + 2, c.name);
@@ -806,7 +805,7 @@ void MenuCategoriesTab::selectionChanged()
 {
     QListWidgetItem *item = m_items->currentItem();
     const bool active = !item || item->data(Qt::UserRole + 1).toBool();
-    m_toggle->setText(active ? tr("&Deactivate") : tr("Ac&tivate"));
+    m_toggle->setText(active ? T("recipespage.deactivate") : T("recipespage.activate"));
     if (item)
         m_name->setText(item->data(Qt::UserRole + 2).toString());
 }
@@ -815,7 +814,7 @@ void MenuCategoriesTab::add()
 {
     try {
         const qint64 id = m_services.menu().addCategory(m_name->text());
-        ui::setMessage(m_message, tr("Added."), false);
+        ui::setMessage(m_message, T("recipespage.added"), false);
         refresh();
         for (int i = 0; i < m_items->count(); ++i) {
             if (m_items->item(i)->data(Qt::UserRole).toLongLong() == id)
@@ -830,12 +829,12 @@ void MenuCategoriesTab::rename()
 {
     const qint64 id = selectedId();
     if (id == 0) {
-        ui::setMessage(m_message, tr("Choose the category to rename."));
+        ui::setMessage(m_message, T("recipespage.choose_category_to_rename"));
         return;
     }
     try {
         m_services.menu().renameCategory(id, m_name->text());
-        ui::setMessage(m_message, tr("Renamed."), false);
+        ui::setMessage(m_message, T("recipespage.renamed"), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
         return;
@@ -875,8 +874,8 @@ void MenuCategoriesTab::toggleActive()
     const bool active = item->data(Qt::UserRole + 1).toBool();
     try {
         m_services.menu().setCategoryActive(selectedId(), !active);
-        ui::setMessage(m_message, active ? tr("Deactivated. Its dishes stay on the sales sheet while they are active.")
-                                         : tr("Activated."),
+        ui::setMessage(m_message, active ? T("recipespage.deactivated_its_dishes_stay_on")
+                                         : T("recipespage.activated_2"),
                        false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -894,13 +893,13 @@ void MenuCategoriesTab::remove()
     const QString name = item->data(Qt::UserRole + 2).toString();
     try {
         if (m_services.menu().isCategoryUsed(id)) {
-            ui::setMessage(m_message, tr("\"%1\" has dishes, so it can only be deactivated.").arg(name));
+            ui::setMessage(m_message, T("recipespage.has_dishes_so_it_can").arg(name));
             return;
         }
-        if (!ui::confirm(this, tr("Delete \"%1\"?").arg(name)))
+        if (!ui::confirm(this, T("recipespage.delete_4").arg(name)))
             return;
         m_services.menu().removeCategory(id);
-        ui::setMessage(m_message, tr("Deleted."), false);
+        ui::setMessage(m_message, T("recipespage.deleted_2"), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
         return;
@@ -916,12 +915,12 @@ RecipesPage::RecipesPage(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("recipesPage"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 12, 12, 12);
-    layout->addWidget(ui::headingLabel(tr("Recipes & menu")));
+    layout->addWidget(ui::headingLabel(T("recipespage.recipes_menu")));
     m_tabs = new QTabWidget;
     m_tabs->setObjectName(QStringLiteral("recipesTabs"));
-    m_tabs->addTab(new DishesTab(services), tr("&Dishes"));
-    m_tabs->addTab(new PrepsTab(services), tr("&Prep recipes"));
-    m_tabs->addTab(new MenuCategoriesTab(services), tr("Menu &categories"));
+    m_tabs->addTab(new DishesTab(services), T("recipespage.dishes"));
+    m_tabs->addTab(new PrepsTab(services), T("recipespage.prep_recipes"));
+    m_tabs->addTab(new MenuCategoriesTab(services), T("recipespage.menu_categories"));
     layout->addWidget(m_tabs, 1);
     connect(m_tabs, &QTabWidget::currentChanged, this, &RecipesPage::refreshCurrent);
 }

@@ -1,4 +1,5 @@
 #include "homepage.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -27,10 +28,7 @@ namespace {
 
 QLabel *figureLabel()
 {
-    QLabel *label = ui::plainLabel();
-    QFont font = label->font();
-    font.setPointSizeF(font.pointSizeF() * 1.2);
-    label->setFont(font);
+    QLabel *label = ui::figureLabel();
     label->setWordWrap(true);
     return label;
 }
@@ -50,7 +48,7 @@ QGroupBox *box(const QString &title, QWidget *content, QLabel **titleLabel = nul
 
 QString comparison(const QString &previousName, qint64 current, qint64 previous, const Currency &home)
 {
-    QString text = HomePage::tr("%1 against %2 %3").arg(ui::money(home, current), ui::money(home, previous), previousName);
+    QString text = T("homepage.against").arg(ui::money(home, current), ui::money(home, previous), previousName);
     if (previous > 0)
         text += QStringLiteral(" (%1)").arg(ui::percentText(mulDiv(current - previous, 10000, previous)));
     return text;
@@ -65,7 +63,7 @@ HomePage::HomePage(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("homePage"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 16, 16, 16);
-    layout->addWidget(ui::headingLabel(tr("Home")));
+    layout->addWidget(ui::headingLabel(T("homepage.home")));
 
     QHBoxLayout *figures = new QHBoxLayout;
     m_today = figureLabel();
@@ -76,34 +74,34 @@ HomePage::HomePage(Services &services, QWidget *parent)
     m_month->setObjectName(QStringLiteral("revenueMonth"));
     m_foodCost = figureLabel();
     m_foodCost->setObjectName(QStringLiteral("foodCost"));
-    figures->addWidget(box(tr("Revenue today"), m_today), 1);
-    figures->addWidget(box(tr("This week"), m_week), 1);
-    figures->addWidget(box(tr("This month"), m_month), 1);
-    figures->addWidget(box(tr("Food cost this month"), m_foodCost), 1);
+    figures->addWidget(box(T("homepage.revenue_today"), m_today), 1);
+    figures->addWidget(box(T("homepage.this_week"), m_week), 1);
+    figures->addWidget(box(T("homepage.this_month"), m_month), 1);
+    figures->addWidget(box(T("homepage.food_cost_this_month"), m_foodCost), 1);
     layout->addLayout(figures);
 
     QGridLayout *grid = new QGridLayout;
     m_lowStock = ui::tableView();
     m_lowStock->setObjectName(QStringLiteral("lowStock"));
     m_lowStockModel = new QStandardItemModel(this);
-    m_lowStockModel->setHorizontalHeaderLabels(QStringList() << tr("Ingredient") << tr("On hand") << tr("Reorder level")
-                                                             << tr("Suggested order"));
+    m_lowStockModel->setHorizontalHeaderLabels(QStringList() << T("homepage.ingredient") << T("homepage.on_hand") << T("homepage.reorder_level")
+                                                             << T("homepage.suggested_order"));
     m_lowStock->setModel(m_lowStockModel);
-    grid->addWidget(box(tr("Low stock"), m_lowStock, &m_lowStockTitle), 0, 0);
+    grid->addWidget(box(T("homepage.low_stock"), m_lowStock, &m_lowStockTitle), 0, 0);
     m_payables = ui::tableView();
     m_payables->setObjectName(QStringLiteral("payablesDue"));
     m_payablesModel = new QStandardItemModel(this);
-    m_payablesModel->setHorizontalHeaderLabels(QStringList() << tr("Supplier") << tr("Delivery") << tr("Due")
-                                                             << tr("Still owed") << tr("Status"));
+    m_payablesModel->setHorizontalHeaderLabels(QStringList() << T("homepage.supplier") << T("homepage.delivery") << T("homepage.due")
+                                                             << T("homepage.still_owed") << T("homepage.status"));
     m_payables->setModel(m_payablesModel);
-    grid->addWidget(box(tr("Payables overdue or due within 7 days"), m_payables, &m_payablesTitle), 0, 1);
+    grid->addWidget(box(T("homepage.payables_overdue_or_due_within"), m_payables, &m_payablesTitle), 0, 1);
     m_prices = ui::tableView();
     m_prices->setObjectName(QStringLiteral("priceRises"));
     m_pricesModel = new QStandardItemModel(this);
-    m_pricesModel->setHorizontalHeaderLabels(QStringList() << tr("Date") << tr("Supplier") << tr("Ingredient")
-                                                           << tr("Change"));
+    m_pricesModel->setHorizontalHeaderLabels(QStringList() << T("homepage.date") << T("homepage.supplier") << T("homepage.ingredient")
+                                                           << T("homepage.change"));
     m_prices->setModel(m_pricesModel);
-    grid->addWidget(box(tr("Price rises in the last 30 days"), m_prices, &m_pricesTitle), 1, 0);
+    grid->addWidget(box(T("homepage.price_rises_in_last_30"), m_prices, &m_pricesTitle), 1, 0);
 
     QWidget *other = new QWidget;
     QVBoxLayout *otherLayout = new QVBoxLayout(other);
@@ -117,13 +115,13 @@ HomePage::HomePage(Services &services, QWidget *parent)
     m_drafts->setWordWrap(true);
     otherLayout->addWidget(m_drafts);
     QGridLayout *buttons = new QGridLayout;
-    QPushButton *sales = new QPushButton(tr("Enter &sales"));
+    QPushButton *sales = new QPushButton(T("homepage.enter_sales"));
     sales->setObjectName(QStringLiteral("goSales"));
-    QPushButton *order = new QPushButton(tr("&Order stock"));
+    QPushButton *order = new QPushButton(T("homepage.order_stock"));
     order->setObjectName(QStringLiteral("goPurchasing"));
-    QPushButton *pay = new QPushButton(tr("&Pay suppliers"));
+    QPushButton *pay = new QPushButton(T("homepage.pay_suppliers"));
     pay->setObjectName(QStringLiteral("goFinance"));
-    QPushButton *reports = new QPushButton(tr("&Reports"));
+    QPushButton *reports = new QPushButton(T("homepage.reports"));
     reports->setObjectName(QStringLiteral("goReports"));
     buttons->addWidget(sales, 0, 0);
     buttons->addWidget(order, 0, 1);
@@ -131,7 +129,7 @@ HomePage::HomePage(Services &services, QWidget *parent)
     buttons->addWidget(reports, 1, 1);
     otherLayout->addLayout(buttons);
     otherLayout->addStretch(1);
-    grid->addWidget(box(tr("To do"), other), 1, 1);
+    grid->addWidget(box(T("homepage.to_do"), other), 1, 1);
     grid->setColumnStretch(0, 1);
     grid->setColumnStretch(1, 1);
     layout->addLayout(grid, 1);
@@ -162,18 +160,18 @@ void HomePage::refresh()
         const Currency home = m_services.currencies().home();
         const Dashboard d = m_services.reports().dashboard();
         const QDate today = localToday(m_services.clock());
-        m_today->setText(comparison(tr("yesterday"), d.today.current, d.today.previous, home));
-        m_week->setText(comparison(tr("the same days last week"), d.week.current, d.week.previous, home));
-        m_month->setText(comparison(tr("the same days last month"), d.month.current, d.month.previous, home));
+        m_today->setText(comparison(T("homepage.yesterday"), d.today.current, d.today.previous, home));
+        m_week->setText(comparison(T("homepage.same_days_last_week"), d.week.current, d.week.previous, home));
+        m_month->setText(comparison(T("homepage.same_days_last_month"), d.month.current, d.month.previous, home));
         const int target = m_services.settings().targetFoodCostBasisPoints();
         if (d.monthDishRevenue > 0) {
             const qint64 foodCost = mulDiv(d.monthFoodCost, 10000, d.monthDishRevenue);
-            m_foodCost->setText(tr("%1 of dish sales (target %2)%3")
+            m_foodCost->setText(T("homepage.of_dish_sales_target")
                                     .arg(formatScaled(foodCost, 2, 0) + QLatin1Char('%'),
                                          formatScaled(target, 2, 0) + QLatin1Char('%'),
-                                         foodCost > target ? tr(": above target") : QString()));
+                                         foodCost > target ? T("homepage.above_target") : QString()));
         } else {
-            m_foodCost->setText(tr("No dish sales this month yet."));
+            m_foodCost->setText(T("homepage.no_dish_sales_this_month"));
         }
 
         for (const StockService::LowStock &l : d.lowStock) {
@@ -184,8 +182,8 @@ void HomePage::refresh()
                                        << ui::cell(formatQuantity(l.suggested, i.unit()), true));
         }
         m_lowStockTitle->setText(d.lowStock.isEmpty()
-                                     ? tr("Nothing is at or below its reorder level.")
-                                     : tr("%n ingredient(s) at or below the reorder level.", nullptr, d.lowStock.size()));
+                                     ? T("homepage.nothing_is_at_or_below")
+                                     : T("homepage.ingredients_at_or_below_reorder", d.lowStock.size()));
 
         int overdue = 0;
         for (const Payable &p : d.payablesDue) {
@@ -197,11 +195,11 @@ void HomePage::refresh()
                 QList<QStandardItem *>()
                 << ui::cell(p.supplierName, false, p.receiptId) << ui::cell(p.number) << ui::cell(toDateText(p.dueDate))
                 << ui::cell(formatMoney(p.outstanding, currency, MoneyLabel::Code), true)
-                << ui::cell(days > 0 ? tr("Overdue %n day(s)", nullptr, days) : tr("Due soon")));
+                << ui::cell(days > 0 ? T("homepage.overdue_days", days) : T("homepage.due_soon")));
         }
         m_payablesTitle->setText(d.payablesDue.isEmpty()
-                                     ? tr("Nothing is overdue or due within 7 days.")
-                                     : tr("%1 overdue, %2 due within 7 days.").arg(overdue).arg(d.payablesDue.size() - overdue));
+                                     ? T("homepage.nothing_is_overdue_or_due")
+                                     : T("homepage.overdue_due_within_7_days").arg(overdue).arg(d.payablesDue.size() - overdue));
 
         for (const PriceChange &c : d.priceRises) {
             m_pricesModel->appendRow(QList<QStandardItem *>()
@@ -209,19 +207,19 @@ void HomePage::refresh()
                                      << ui::cell(c.ingredientName) << ui::cell(ui::percentText(c.priceChange), true));
         }
         m_pricesTitle->setText(d.priceRises.isEmpty()
-                                   ? tr("No price rose by more than the alert threshold.")
-                                   : tr("%n price rise(s) above the alert threshold.", nullptr, d.priceRises.size()));
+                                   ? T("homepage.no_price_rose_by_more")
+                                   : T("homepage.price_rises_above_alert", d.priceRises.size()));
 
         if (d.missingSalesDays.isEmpty()) {
-            m_missingSales->setText(tr("Sales have been entered for every day in the last 30 days."));
+            m_missingSales->setText(T("homepage.sales_have_been_entered_for"));
         } else {
             QStringList dates;
             for (const QDate &date : d.missingSalesDays)
                 dates << toDateText(date);
-            m_missingSales->setText(tr("No sales entered for %n day(s): %1.", nullptr, dates.size())
+            m_missingSales->setText(T("homepage.no_sales_entered_for_days", dates.size())
                                         .arg(dates.join(QStringLiteral(", "))));
         }
-        m_drafts->setText(tr("Draft stock counts: %1. Draft purchase orders: %2. Orders awaiting delivery: %3.")
+        m_drafts->setText(T("homepage.draft_stock_counts_draft_purchase")
                               .arg(d.draftCounts)
                               .arg(d.draftOrders)
                               .arg(d.openOrders));

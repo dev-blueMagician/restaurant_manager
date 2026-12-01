@@ -34,6 +34,7 @@ HEADERS += \
     sales.h \
     payments.h \
     expenses.h \
+    texts.h \
     reports.h \
     backup.h \
     demodata.h \
@@ -69,6 +70,7 @@ SOURCES += \
     sales.cpp \
     payments.cpp \
     expenses.cpp \
+    texts.cpp \
     reports.cpp \
     backup.cpp \
     demodata.cpp \
@@ -81,3 +83,5 @@ SOURCES += \
     licence/issuelog.cpp \
     $$RM_ROOT/3rdparty/monocypher/monocypher.c \
     $$RM_ROOT/3rdparty/monocypher/monocypher-ed25519.c
+
+RESOURCES += texts.qrc

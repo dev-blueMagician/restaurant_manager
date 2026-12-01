@@ -1,4 +1,5 @@
 #include "lists.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -50,13 +51,13 @@ QString ListService::kindName(ListKind kind)
 {
     switch (kind) {
     case ListKind::IngredientCategory:
-        return tr("Ingredient categories");
+        return T("lists.ingredient_categories");
     case ListKind::Location:
-        return tr("Storage locations");
+        return T("lists.storage_locations");
     case ListKind::WasteReason:
-        return tr("Waste reasons");
+        return T("lists.waste_reasons");
     case ListKind::ExpenseCategory:
-        return tr("Expense categories");
+        return T("lists.expense_categories");
     }
     return QString();
 }
@@ -84,7 +85,7 @@ ListItem ListService::item(qint64 id) const
     query.bind(QStringLiteral(":id"), id);
     query.exec();
     if (!query.next())
-        throw Error(tr("That list item no longer exists."));
+        throw Error(T("lists.that_list_item_no_longer"));
     return readItem(query);
 }
 
@@ -92,12 +93,12 @@ QString ListService::checkName(ListKind kind, const QString &name, qint64 except
 {
     const QString clean = name.simplified();
     if (clean.isEmpty())
-        throw Error(tr("Enter a name."));
+        throw Error(T("lists.enter_name"));
     if (clean.size() > 60)
-        throw Error(tr("A name can have at most 60 characters."));
+        throw Error(T("lists.name_can_have_at_most"));
     for (const ListItem &other : items(kind, true)) {
         if (other.id != exceptId && other.name.compare(clean, Qt::CaseInsensitive) == 0)
-            throw Error(tr("\"%1\" is already in the list.").arg(other.name));
+            throw Error(T("lists.is_already_in_list").arg(other.name));
     }
     return clean;
 }
@@ -170,7 +171,7 @@ void ListService::remove(qint64 id)
 {
     const ListItem current = item(id);
     if (isUsed(id))
-        throw Error(tr("\"%1\" has been used, so it can only be deactivated.").arg(current.name));
+        throw Error(T("lists.has_been_used_so_it").arg(current.name));
     Transaction transaction(m_db);
     Query query(m_db, QStringLiteral("DELETE FROM lists WHERE id = :id"));
     query.bind(QStringLiteral(":id"), id);
@@ -185,9 +186,9 @@ void ListService::checkUsable(qint64 id, ListKind kind) const
         return;
     const ListItem found = item(id);
     if (found.kind != kind)
-        throw Error(tr("\"%1\" isn't one of the %2.").arg(found.name, kindName(kind).toLower()));
+        throw Error(T("lists.isn_t_one_of").arg(found.name, kindName(kind).toLower()));
     if (!found.active)
-        throw Error(tr("\"%1\" has been deactivated.").arg(found.name));
+        throw Error(T("lists.has_been_deactivated").arg(found.name));
 }
 
 } // namespace rm

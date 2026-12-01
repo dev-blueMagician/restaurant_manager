@@ -1,4 +1,5 @@
 #include "lockscreen.h"
+#include "texts.h"
 
 #include "account.h"
 #include "audit.h"
@@ -55,7 +56,7 @@ protected:
         QPainter painter(this);
         painter.fillRect(rect(), palette().color(QPalette::Window));
         painter.setPen(palette().color(QPalette::WindowText));
-        painter.drawText(rect(), Qt::AlignCenter, QCoreApplication::translate("LockScreen", "Locked"));
+        painter.drawText(rect(), Qt::AlignCenter, T("lockscreen.locked"));
     }
 };
 
@@ -67,17 +68,17 @@ LockDialog::LockDialog(AccountService &account, QWidget *parent)
 {
     // A title bar without a close button: the dialog only goes away when the password is right.
     setWindowFlags(Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint);
-    setWindowTitle(tr("Locked"));
+    setWindowTitle(T("lockscreen.locked"));
     setObjectName(QStringLiteral("lockDialog"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->addWidget(ui::headingLabel(tr("Restaurant Manager is locked")));
+    layout->addWidget(ui::headingLabel(T("lockscreen.restaurant_manager_is_locked")));
     QString username;
     try {
         username = account.username();
     } catch (const Error &) {
     }
-    QLabel *prompt = ui::plainLabel(tr("Enter the password for %1 to carry on. Your work is kept as it was.")
+    QLabel *prompt = ui::plainLabel(T("lockscreen.enter_password_for_to_carry")
                                         .arg(username));
     prompt->setWordWrap(true);
     layout->addWidget(prompt);
@@ -90,10 +91,10 @@ LockDialog::LockDialog(AccountService &account, QWidget *parent)
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    m_unlock = buttons->addButton(tr("&Unlock"), QDialogButtonBox::AcceptRole);
+    m_unlock = buttons->addButton(T("lockscreen.unlock"), QDialogButtonBox::AcceptRole);
     m_unlock->setObjectName(QStringLiteral("unlock"));
     m_unlock->setDefault(true);
-    QPushButton *quit = buttons->addButton(tr("&Quit Restaurant Manager..."), QDialogButtonBox::DestructiveRole);
+    QPushButton *quit = buttons->addButton(T("lockscreen.quit_restaurant_manager"), QDialogButtonBox::DestructiveRole);
     layout->addWidget(buttons);
 
     connect(buttons, &QDialogButtonBox::accepted, this, &LockDialog::tryUnlock);
@@ -135,7 +136,7 @@ void LockDialog::tryUnlock()
         return;
     }
     if (result == AccountService::Result::Wrong)
-        ui::setMessage(m_message, tr("The password is wrong."));
+        ui::setMessage(m_message, T("lockscreen.password_is_wrong"));
     updateWait();
 }
 
@@ -148,7 +149,7 @@ void LockDialog::updateWait()
     }
     if (wait > 0) {
         m_unlock->setEnabled(false);
-        ui::setMessage(m_message, tr("Too many wrong tries in a row. You can try again in %1.")
+        ui::setMessage(m_message, T("lockscreen.too_many_wrong_tries_in")
                                       .arg(ui::formatWait(wait)));
         if (!m_timer.isActive())
             m_timer.start();
@@ -163,7 +164,7 @@ void LockDialog::updateWait()
 
 void LockDialog::quitApp()
 {
-    if (!ui::confirm(this, tr("Quit Restaurant Manager? Anything not saved yet will be lost.")))
+    if (!ui::confirm(this, T("lockscreen.quit_restaurant_manager_anything_not")))
         return;
     QCoreApplication::exit(0);
 }

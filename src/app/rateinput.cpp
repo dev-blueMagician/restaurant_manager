@@ -1,4 +1,5 @@
 #include "rateinput.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -26,7 +27,7 @@ RateInput::RateInput(Services &services, QWidget *parent)
     QHBoxLayout *row = new QHBoxLayout;
     m_rate = new QLineEdit;
     m_rate->setObjectName(QStringLiteral("rate"));
-    QLabel *label = new QLabel(tr("Exchange &rate:"));
+    QLabel *label = new QLabel(T("rateinput.exchange_rate"));
     label->setBuddy(m_rate);
     row->addWidget(label);
     row->addWidget(m_rate, 1);
@@ -35,7 +36,7 @@ RateInput::RateInput(Services &services, QWidget *parent)
     m_info->setObjectName(QStringLiteral("rateInfo"));
     m_info->setWordWrap(true);
     layout->addWidget(m_info);
-    m_save = new QCheckBox(tr("Save this rate to the rate list"));
+    m_save = new QCheckBox(T("rateinput.save_this_rate_to_rate"));
     m_save->setObjectName(QStringLiteral("saveRate"));
     layout->addWidget(m_save);
     connect(m_rate, &QLineEdit::textChanged, this, &RateInput::changed);
@@ -58,12 +59,12 @@ void RateInput::update(const QString &code, const QDate &date)
             ExchangeRate found;
             if (m_services.currencies().rateOn(code, date, &found)) {
                 m_rate->setText(formatRate(found.rate));
-                m_info->setText(tr("1 %1 = %2 %3, from the rate list for %4. Change it if your bank used another rate.")
+                m_info->setText(T("rateinput.1_from_rate_list_for")
                                     .arg(code, formatRate(found.rate), home.code, toDateText(found.date)));
                 m_save->setChecked(false);
             } else {
                 m_rate->clear();
-                m_info->setText(tr("There is no %1 rate on or before %2. Enter how many %3 one %1 is worth.")
+                m_info->setText(T("rateinput.there_is_no_rate_on")
                                     .arg(code, toDateText(date), home.code));
                 m_save->setChecked(true);
             }
@@ -86,7 +87,7 @@ bool RateInput::read(qint64 *rate, QString *error) const
             home = m_services.currencies().home().code;
         } catch (const Error &) {
         }
-        *error = tr("Enter the exchange rate: how many %1 one %2 is worth.").arg(home, m_code);
+        *error = T("rateinput.enter_exchange_rate_how_many").arg(home, m_code);
         return false;
     }
     return true;

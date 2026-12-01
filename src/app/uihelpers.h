@@ -48,8 +48,15 @@ QString money(const Currency &currency, qint64 minor);
 // that looks like HTML as formatting.
 QLabel *plainLabel(const QString &text = QString(), QWidget *parent = nullptr);
 
-// A bold, larger plain-text label for the top of a screen or dialog.
+// Plain-text labels in the theme's fonts (FR-T2, UI-DESIGN.md section 2).
+// The heading of a page: heading style, large.
 QLabel *headingLabel(const QString &text, QWidget *parent = nullptr);
+// The title of a section or of a dialog: heading style, normal size.
+QLabel *titleLabel(const QString &text, QWidget *parent = nullptr);
+// A key figure, such as a bill's total: heading style, large.
+QLabel *figureLabel(const QString &text = QString(), QWidget *parent = nullptr);
+// A hint or note under a form: text style, small. It wraps.
+QLabel *hintLabel(const QString &text, QWidget *parent = nullptr);
 
 // A plain-text label for messages inside a form. Hidden while empty.
 QLabel *messageLabel(QWidget *parent = nullptr);

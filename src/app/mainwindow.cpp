@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "texts.h"
 
 #include "backuptab.h"
 #include "currenciestab.h"
@@ -58,9 +59,9 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
     headerLayout->addStretch(1);
     m_user = ui::plainLabel();
     headerLayout->addWidget(m_user);
-    QPushButton *lockButton = new QPushButton(tr("&Lock"));
+    QPushButton *lockButton = new QPushButton(T("mainwindow.lock"));
     lockButton->setObjectName(QStringLiteral("lockButton"));
-    lockButton->setToolTip(tr("Lock the screen (Ctrl+L)"));
+    lockButton->setToolTip(T("mainwindow.lock_screen_ctrl_l"));
     lockButton->setAutoDefault(false);
     headerLayout->addWidget(lockButton);
     outer->addWidget(header);
@@ -71,9 +72,6 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
     m_navigation = new QListWidget;
     m_navigation->setObjectName(QStringLiteral("navigation"));
     m_navigation->setFixedWidth(200);
-    QFont navFont = m_navigation->font();
-    navFont.setPointSizeF(navFont.pointSizeF() * 1.15);
-    m_navigation->setFont(navFont);
     m_pages = new QStackedWidget;
     m_pages->setObjectName(QStringLiteral("pages"));
     body->addWidget(m_navigation);
@@ -83,8 +81,8 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
 
     // The pages, in the order of the Page enum.
     const QString names[PageCount] = {
-        tr("Home"),      tr("Daily sales"), tr("Ingredients & stock"), tr("Recipes & menu"), tr("Suppliers"),
-        tr("Purchasing"), tr("Finance"),     tr("Reports"),             tr("Settings"),
+        T("mainwindow.home"),      T("mainwindow.daily_sales"), T("mainwindow.ingredients_stock"), T("mainwindow.recipes_menu"), T("mainwindow.suppliers"),
+        T("mainwindow.purchasing"), T("mainwindow.finance"),     T("mainwindow.reports"),             T("mainwindow.settings"),
     };
     SettingsPage *settingsPage = nullptr;
     for (int i = 0; i < PageCount; ++i) {
@@ -112,14 +110,14 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             settingsPage = new SettingsPage(services);
             QTabWidget *settingsTabs = new QTabWidget;
             settingsTabs->setObjectName(QStringLiteral("settingsTabs"));
-            settingsTabs->addTab(settingsPage, tr("&General"));
-            settingsTabs->addTab(new CurrenciesTab(services), tr("C&urrencies"));
-            settingsTabs->addTab(new ListsTab(services), tr("Li&sts"));
-            settingsTabs->addTab(new SupplierTiersTab(services), tr("Supplier &tiers"));
+            settingsTabs->addTab(settingsPage, T("mainwindow.general"));
+            settingsTabs->addTab(new CurrenciesTab(services), T("mainwindow.currencies"));
+            settingsTabs->addTab(new ListsTab(services), T("mainwindow.lists"));
+            settingsTabs->addTab(new SupplierTiersTab(services), T("mainwindow.supplier_tiers"));
             BackupTab *backupTab = new BackupTab(services);
             connect(backupTab, &BackupTab::restoreStaged, this, &MainWindow::restartRequested);
-            settingsTabs->addTab(backupTab, tr("&Backup"));
-            settingsTabs->addTab(new AuditTab(services), tr("&Audit log"));
+            settingsTabs->addTab(backupTab, T("mainwindow.backup"));
+            settingsTabs->addTab(new AuditTab(services), T("mainwindow.audit_log"));
             connect(settingsTabs, &QTabWidget::currentChanged, settingsTabs, [settingsTabs](int) {
                 QMetaObject::invokeMethod(settingsTabs->currentWidget(), "refresh");
             });
@@ -173,9 +171,9 @@ void MainWindow::refreshHeader()
     } catch (const Error &) {
     }
     m_restaurant->setText(restaurant);
-    m_user->setText(tr("Signed in as %1").arg(username));
-    setWindowTitle(restaurant.isEmpty() ? tr("Restaurant Manager")
-                                        : tr("%1 - Restaurant Manager").arg(restaurant));
+    m_user->setText(T("mainwindow.signed_in_as").arg(username));
+    setWindowTitle(restaurant.isEmpty() ? T("mainwindow.restaurant_manager")
+                                        : T("mainwindow.restaurant_manager_2").arg(restaurant));
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)

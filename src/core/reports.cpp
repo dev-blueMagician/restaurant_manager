@@ -1,4 +1,5 @@
 #include "reports.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -41,7 +42,7 @@ QString pct(qint64 basisPoints)
 QString change(qint64 current, qint64 previous)
 {
     if (previous <= 0)
-        return ReportService::tr("n/a");
+        return T("reports.n");
     const qint64 bp = mulDiv(current - previous, 10000, previous);
     return (bp > 0 ? QStringLiteral("+") : QString()) + formatScaled(bp, 2, 0) + QLatin1Char('%');
 }
@@ -99,19 +100,19 @@ QString presetName(PeriodPreset preset)
 {
     switch (preset) {
     case PeriodPreset::Today:
-        return ReportService::tr("Today");
+        return T("reports.today");
     case PeriodPreset::ThisWeek:
-        return ReportService::tr("This week");
+        return T("reports.this_week");
     case PeriodPreset::ThisMonth:
-        return ReportService::tr("This month");
+        return T("reports.this_month");
     case PeriodPreset::LastMonth:
-        return ReportService::tr("Last month");
+        return T("reports.last_month");
     case PeriodPreset::ThisYear:
-        return ReportService::tr("This year");
+        return T("reports.this_year");
     case PeriodPreset::Custom:
         break;
     }
-    return ReportService::tr("Custom dates");
+    return T("reports.custom_dates");
 }
 
 ReportPeriod previousPeriod(const ReportPeriod &period)
@@ -136,20 +137,20 @@ QString periodText(const ReportPeriod &period)
 {
     if (period.from == period.to)
         return toDateText(period.from);
-    return ReportService::tr("%1 to %2").arg(toDateText(period.from), toDateText(period.to));
+    return T("reports.to").arg(toDateText(period.from), toDateText(period.to));
 }
 
 QString groupingName(Grouping grouping)
 {
     switch (grouping) {
     case Grouping::Day:
-        return ReportService::tr("By day");
+        return T("reports.by_day");
     case Grouping::Week:
-        return ReportService::tr("By week");
+        return T("reports.by_week");
     case Grouping::Month:
         break;
     }
-    return ReportService::tr("By month");
+    return T("reports.by_month");
 }
 
 QDate groupStart(const QDate &date, Grouping grouping)
@@ -184,7 +185,7 @@ QString groupLabel(const QDate &start, Grouping grouping)
     case Grouping::Day:
         return toDateText(start);
     case Grouping::Week:
-        return ReportService::tr("Week of %1").arg(toDateText(start));
+        return T("reports.week_of").arg(toDateText(start));
     case Grouping::Month:
         break;
     }
@@ -282,7 +283,7 @@ QString reportHtml(const Report &report, const QString &restaurantName, const QS
         if (section.rows.isEmpty())
             h += QStringLiteral("<tr><td colspan=\"%1\">%2</td></tr>")
                      .arg(section.columns.size())
-                     .arg(esc(ReportService::tr("Nothing in this period.")));
+                     .arg(esc(T("reports.nothing_in_this_period")));
         h += QStringLiteral("</table>");
     }
     for (const QString &note : report.notes)
@@ -295,40 +296,40 @@ QString reportHtml(const Report &report, const QString &restaurantName, const QS
 
 QList<ReportInfo> reportList()
 {
-    const QString performance = ReportService::tr("Performance");
-    const QString materials = ReportService::tr("Materials");
-    const QString suppliers = ReportService::tr("Suppliers");
+    const QString performance = T("reports.performance");
+    const QString materials = T("reports.materials");
+    const QString suppliers = T("reports.suppliers");
     QList<ReportInfo> list;
     //       id                               code     title                                                group        period grouping ingr.  supp.  loc.
-    list << ReportInfo{ ReportId::SalesSummary, QStringLiteral("RP-1"), ReportService::tr("Sales summary"), performance,
+    list << ReportInfo{ ReportId::SalesSummary, QStringLiteral("RP-1"), T("reports.sales_summary"), performance,
                         true, true, false, false, false }
-         << ReportInfo{ ReportId::DishPerformance, QStringLiteral("RP-2"), ReportService::tr("Dish performance and menu engineering"),
+         << ReportInfo{ ReportId::DishPerformance, QStringLiteral("RP-2"), T("reports.dish_performance_and_menu_engineering"),
                         performance, true, false, false, false, false }
-         << ReportInfo{ ReportId::CategoryPerformance, QStringLiteral("RP-3"), ReportService::tr("Category performance"),
+         << ReportInfo{ ReportId::CategoryPerformance, QStringLiteral("RP-3"), T("reports.category_performance"),
                         performance, true, false, false, false, false }
-         << ReportInfo{ ReportId::ProfitSummary, QStringLiteral("RP-4"), ReportService::tr("Profit summary"), performance,
+         << ReportInfo{ ReportId::ProfitSummary, QStringLiteral("RP-4"), T("reports.profit_summary"), performance,
                         true, false, false, false, false }
-         << ReportInfo{ ReportId::StockOnHand, QStringLiteral("RM-1"), ReportService::tr("Stock on hand and value"),
+         << ReportInfo{ ReportId::StockOnHand, QStringLiteral("RM-1"), T("reports.stock_on_hand_and_value"),
                         materials, false, false, false, false, true }
-         << ReportInfo{ ReportId::LowStock, QStringLiteral("RM-1"), ReportService::tr("Low stock"), materials, false,
+         << ReportInfo{ ReportId::LowStock, QStringLiteral("RM-1"), T("reports.low_stock"), materials, false,
                         false, false, false, false }
-         << ReportInfo{ ReportId::Usage, QStringLiteral("RM-2"), ReportService::tr("Ingredient usage"), materials, true,
+         << ReportInfo{ ReportId::Usage, QStringLiteral("RM-2"), T("reports.ingredient_usage"), materials, true,
                         false, false, false, false }
          << ReportInfo{ ReportId::TheoreticalVsActual, QStringLiteral("RM-3"),
-                        ReportService::tr("Theoretical against actual usage"), materials, true, false, false, false, false }
-         << ReportInfo{ ReportId::Waste, QStringLiteral("RM-4"), ReportService::tr("Waste"), materials, true, false, false,
+                        T("reports.theoretical_against_actual_usage"), materials, true, false, false, false, false }
+         << ReportInfo{ ReportId::Waste, QStringLiteral("RM-4"), T("reports.waste"), materials, true, false, false,
                         false, false }
-         << ReportInfo{ ReportId::PurchasePrices, QStringLiteral("RM-5"), ReportService::tr("Purchase prices"), materials,
+         << ReportInfo{ ReportId::PurchasePrices, QStringLiteral("RM-5"), T("reports.purchase_prices"), materials,
                         true, false, true, false, false }
-         << ReportInfo{ ReportId::MovementHistory, QStringLiteral("RM-6"), ReportService::tr("Movement history"), materials,
+         << ReportInfo{ ReportId::MovementHistory, QStringLiteral("RM-6"), T("reports.movement_history"), materials,
                         true, false, true, false, false }
-         << ReportInfo{ ReportId::SupplierRanking, QStringLiteral("RS-1"), ReportService::tr("Supplier ranking and tiers"),
+         << ReportInfo{ ReportId::SupplierRanking, QStringLiteral("RS-1"), T("reports.supplier_ranking_and_tiers"),
                         suppliers, true, false, false, false, false }
-         << ReportInfo{ ReportId::SpendTrend, QStringLiteral("RS-3"), ReportService::tr("Spend trend"), suppliers, true,
+         << ReportInfo{ ReportId::SpendTrend, QStringLiteral("RS-3"), T("reports.spend_trend"), suppliers, true,
                         false, false, false, false }
-         << ReportInfo{ ReportId::SupplierStatement, QStringLiteral("RS-4"), ReportService::tr("Supplier statement"),
+         << ReportInfo{ ReportId::SupplierStatement, QStringLiteral("RS-4"), T("reports.supplier_statement"),
                         suppliers, true, false, false, true, false }
-         << ReportInfo{ ReportId::PriceComparison, QStringLiteral("RS-5"), ReportService::tr("Price comparison"),
+         << ReportInfo{ ReportId::PriceComparison, QStringLiteral("RS-5"), T("reports.price_comparison"),
                         suppliers, false, false, true, false, false };
     return list;
 }
@@ -346,13 +347,13 @@ QString menuClassName(MenuClass menuClass)
 {
     switch (menuClass) {
     case MenuClass::Star:
-        return ReportService::tr("Star");
+        return T("reports.star");
     case MenuClass::Plowhorse:
-        return ReportService::tr("Plowhorse");
+        return T("reports.plowhorse");
     case MenuClass::Puzzle:
-        return ReportService::tr("Puzzle");
+        return T("reports.puzzle");
     case MenuClass::Dog:
-        return ReportService::tr("Dog");
+        return T("reports.dog");
     case MenuClass::None:
         break;
     }
@@ -394,7 +395,7 @@ Report ReportService::run(ReportId id, const ReportOptions &o) const
 {
     const ReportInfo info = reportInfo(id);
     if (info.usesPeriod && !o.period.isValid())
-        throw Error(tr("Choose a period whose start isn't after its end."));
+        throw Error(T("reports.choose_period_whose_start_isn"));
     Report r;
     switch (id) {
     case ReportId::SalesSummary:
@@ -446,7 +447,7 @@ Report ReportService::run(ReportId id, const ReportOptions &o) const
     r.title = QStringLiteral("%1 %2").arg(info.code, info.title);
     if (r.subtitle.isEmpty())
         r.subtitle = info.usesPeriod ? periodText(o.period)
-                                     : tr("As of %1").arg(toDateText(localToday(m_clock)));
+                                     : T("reports.as_of").arg(toDateText(localToday(m_clock)));
     return r;
 }
 
@@ -628,15 +629,15 @@ void ReportService::setTiers(const QList<SupplierTier> &tiers)
     for (SupplierTier t : tiers) {
         t.name = t.name.trimmed();
         if (t.name.isEmpty())
-            throw Error(tr("Give each tier a name."));
+            throw Error(T("reports.give_each_tier_name"));
         if (t.name.size() > 40)
-            throw Error(tr("A tier's name can have at most 40 characters."));
+            throw Error(T("reports.tier_s_name_can_have"));
         if (t.minShare <= 0 || t.minShare > 10000)
-            throw Error(tr("The share of spend for %1 must be above 0% and at most 100%.").arg(t.name));
+            throw Error(T("reports.share_of_spend_for_must").arg(t.name));
         if (names.contains(t.name.toLower()))
-            throw Error(tr("There are two tiers called %1.").arg(t.name));
+            throw Error(T("reports.there_are_two_tiers_called").arg(t.name));
         if (shares.contains(t.minShare))
-            throw Error(tr("Two tiers start at %1.").arg(pct(t.minShare)));
+            throw Error(T("reports.two_tiers_start_at").arg(pct(t.minShare)));
         names.insert(t.name.toLower());
         shares.insert(t.minShare);
         clean << t;
@@ -718,12 +719,12 @@ Report ReportService::salesSummary(const ReportOptions &o) const
 
     Report r;
     ReportSection s;
-    s.columns << tr("Period") << tr("Days entered") << tr("Portions") << tr("Dish sales") << tr("Other revenue")
-              << tr("Revenue") << tr("Food cost") << tr("Food cost %");
+    s.columns << T("reports.period") << T("reports.days_entered") << T("reports.portions") << T("reports.dish_sales") << T("reports.other_revenue")
+              << T("reports.revenue") << T("reports.food_cost") << T("reports.food_cost_2");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = tr("Revenue");
-    r.chart.seriesNames << tr("Revenue");
+    r.chart.title = T("reports.revenue");
+    r.chart.seriesNames << T("reports.revenue");
     r.chart.series << QList<qint64>();
     r.chart.decimals = home.decimals;
     r.chart.unit = home.symbol;
@@ -753,7 +754,7 @@ Report ReportService::salesSummary(const ReportOptions &o) const
         total.portions += sum.portions;
         totalDays += entered;
     }
-    s.addRow(QStringList() << tr("Total") << QString::number(totalDays) << QString::number(total.portions)
+    s.addRow(QStringList() << T("reports.total") << QString::number(totalDays) << QString::number(total.portions)
                            << money(total.revenue) << money(total.other) << money(total.revenue + total.other)
                            << money(total.cost) << (total.revenue > 0 ? pct(share(total.cost, total.revenue)) : QString()),
              true);
@@ -762,17 +763,16 @@ Report ReportService::salesSummary(const ReportOptions &o) const
     const ReportPeriod before = previousPeriod(o.period);
     const SalesFigures previous = salesFigures(before.from, before.to);
     const qint64 revenue = total.revenue + total.other;
-    r.summary << tr("Revenue %1. The previous period, %2, had %3: %4.")
+    r.summary << T("reports.revenue_previous_period_had")
                      .arg(money(revenue), periodText(before), money(previous.revenue()), change(revenue, previous.revenue()));
-    r.summary << tr("Portions sold: %1 (previous period %2). Sales entered on %3 of %4 days; average revenue per day "
-                    "entered: %5.")
+    r.summary << T("reports.portions_sold_previous_period_sales")
                      .arg(total.portions)
                      .arg(previous.portions)
                      .arg(totalDays)
                      .arg(o.period.days())
                      .arg(money(totalDays > 0 ? mulDiv(revenue, 1, totalDays) : 0));
     if (total.revenue > 0)
-        r.summary << tr("Food cost from recipes: %1, %2 of dish sales.").arg(money(total.cost), pct(share(total.cost, total.revenue)));
+        r.summary << T("reports.food_cost_from_recipes_of").arg(money(total.cost), pct(share(total.cost, total.revenue)));
     return r;
 }
 
@@ -789,13 +789,13 @@ Report ReportService::dishPerformance(const ReportOptions &o) const
     }
     Report r;
     ReportSection s;
-    s.columns << tr("Dish") << tr("Category") << tr("Portions") << tr("Revenue") << tr("Share of revenue")
-              << tr("Cost per portion") << tr("Total cost") << tr("Gross profit") << tr("Food cost") << tr("Class");
+    s.columns << T("reports.dish") << T("reports.category") << T("reports.portions") << T("reports.revenue") << T("reports.share_of_revenue")
+              << T("reports.cost_per_portion") << T("reports.total_cost") << T("reports.gross_profit") << T("reports.food_cost") << T("reports.class");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1 << 9);
     QMap<MenuClass, int> classes;
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = tr("Revenue by dish");
-    r.chart.seriesNames << tr("Revenue");
+    r.chart.title = T("reports.revenue_by_dish");
+    r.chart.seriesNames << T("reports.revenue");
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
@@ -811,25 +811,22 @@ Report ReportService::dishPerformance(const ReportOptions &o) const
         }
     }
     if (!dishes.isEmpty())
-        s.addRow(QStringList() << tr("Total") << QString() << QString::number(portions) << money(revenue)
+        s.addRow(QStringList() << T("reports.total") << QString() << QString::number(portions) << money(revenue)
                                << QStringLiteral("100%") << money(portions > 0 ? mulDiv(cost, 1, portions) : 0)
                                << money(cost) << money(revenue - cost)
                                << (revenue > 0 ? pct(share(cost, revenue)) : QString()) << QString(),
                  true);
     r.sections << s;
-    r.summary << tr("%n dish(es) sold. Revenue %1, gross profit %2.", nullptr, dishes.size())
+    r.summary << T("reports.dishes_sold_revenue_profit", dishes.size())
                      .arg(money(revenue), money(revenue - cost));
     if (!dishes.isEmpty())
-        r.summary << tr("Stars %1, plowhorses %2, puzzles %3, dogs %4.")
+        r.summary << T("reports.stars_plowhorses_puzzles_dogs")
                          .arg(classes.value(MenuClass::Star))
                          .arg(classes.value(MenuClass::Plowhorse))
                          .arg(classes.value(MenuClass::Puzzle))
                          .arg(classes.value(MenuClass::Dog));
-    r.notes << tr("Menu engineering: a dish is popular when it sells at least 70% of an equal share of the portions, "
-                  "and has a high margin when its gross profit per portion is at least the average. Stars are popular "
-                  "with a high margin, plowhorses popular with a low one, puzzles unpopular with a high one, and dogs "
-                  "unpopular with a low one.");
-    r.notes << tr("Costs are the food cost from each dish's recipe when its sales were saved.");
+    r.notes << T("reports.menu_engineering_dish_is_popular");
+    r.notes << T("reports.costs_are_food_cost_from");
     return r;
 }
 
@@ -859,12 +856,12 @@ Report ReportService::categoryPerformance(const ReportOptions &o) const
                      [&byName](const QString &a, const QString &b) { return byName[a].revenue > byName[b].revenue; });
     Report r;
     ReportSection s;
-    s.columns << tr("Category") << tr("Dishes sold") << tr("Portions") << tr("Revenue") << tr("Share of revenue")
-              << tr("Total cost") << tr("Gross profit") << tr("Food cost");
+    s.columns << T("reports.category") << T("reports.dishes_sold") << T("reports.portions") << T("reports.revenue") << T("reports.share_of_revenue")
+              << T("reports.total_cost") << T("reports.gross_profit") << T("reports.food_cost");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = tr("Revenue by category");
-    r.chart.seriesNames << tr("Revenue");
+    r.chart.title = T("reports.revenue_by_category");
+    r.chart.seriesNames << T("reports.revenue");
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
@@ -877,12 +874,12 @@ Report ReportService::categoryPerformance(const ReportOptions &o) const
         r.chart.series[0] << c.revenue;
     }
     if (!names.isEmpty())
-        s.addRow(QStringList() << tr("Total") << QString() << QString::number(portions) << money(revenue)
+        s.addRow(QStringList() << T("reports.total") << QString() << QString::number(portions) << money(revenue)
                                << QStringLiteral("100%") << money(cost) << money(revenue - cost)
                                << (revenue > 0 ? pct(share(cost, revenue)) : QString()),
                  true);
     r.sections << s;
-    r.summary << tr("Revenue %1 from %n categor(ies).", nullptr, names.size()).arg(money(revenue));
+    r.summary << T("reports.revenue_from_categories", names.size()).arg(money(revenue));
     return r;
 }
 
@@ -910,35 +907,35 @@ Report ReportService::profitSummary(const ReportOptions &o) const
 
     Report r;
     ReportSection s;
-    s.columns << tr("Line") << tr("Amount") << tr("Share of revenue");
+    s.columns << T("reports.line") << T("reports.amount") << T("reports.share_of_revenue");
     s.numeric = numericColumns(3, QList<int>() << 0);
     auto line = [&](const QString &name, qint64 amount, bool bold) {
         s.addRow(QStringList() << name << money(amount) << (revenue != 0 ? pct(share(amount, revenue)) : QString()), bold);
     };
-    line(tr("Dish sales"), f.dishRevenue, false);
-    line(tr("Other revenue"), f.otherRevenue, false);
-    line(tr("Revenue"), revenue, true);
-    line(tr("Food cost from recipes"), -f.cost, false);
-    line(tr("Gross profit"), gross, true);
-    line(tr("Waste"), -wasteValue, false);
+    line(T("reports.dish_sales"), f.dishRevenue, false);
+    line(T("reports.other_revenue"), f.otherRevenue, false);
+    line(T("reports.revenue"), revenue, true);
+    line(T("reports.food_cost_from_recipes"), -f.cost, false);
+    line(T("reports.gross_profit"), gross, true);
+    line(T("reports.waste"), -wasteValue, false);
     for (auto it = expenses.constBegin(); it != expenses.constEnd(); ++it)
-        line(tr("Expenses: %1").arg(it.key()), -it.value(), false);
-    line(tr("Operating result"), result, true);
+        line(T("reports.expenses").arg(it.key()), -it.value(), false);
+    line(T("reports.operating_result"), result, true);
     r.sections << s;
 
     ReportSection other;
-    other.title = tr("Not in the operating result");
-    other.columns << tr("Line") << tr("Amount");
+    other.title = T("reports.not_in_operating_result");
+    other.columns << T("reports.line") << T("reports.amount");
     other.numeric = numericColumns(2, QList<int>() << 0);
-    other.addRow(QStringList() << tr("Staff meals, at cost") << money(out.value(QStringLiteral("staff_meal"))));
-    other.addRow(QStringList() << tr("Kitchen use, at cost") << money(out.value(QStringLiteral("kitchen_use"))));
+    other.addRow(QStringList() << T("reports.staff_meals_at_cost") << money(out.value(QStringLiteral("staff_meal"))));
+    other.addRow(QStringList() << T("reports.kitchen_use_at_cost") << money(out.value(QStringLiteral("kitchen_use"))));
     const qint64 exchange = m_payments.exchangeDifference(from, to);
-    other.addRow(QStringList() << tr("Exchange gains less losses on supplier payments") << money(exchange));
+    other.addRow(QStringList() << T("reports.exchange_gains_less_losses_on") << money(exchange));
     r.sections << other;
 
-    r.summary << tr("Operating result %1 on revenue of %2.").arg(money(result), money(revenue));
+    r.summary << T("reports.operating_result_on_revenue_of").arg(money(result), money(revenue));
     if (revenue > 0)
-        r.summary << tr("Food cost from recipes is %1 of revenue.").arg(pct(share(f.cost, revenue)));
+        r.summary << T("reports.food_cost_from_recipes_is").arg(pct(share(f.cost, revenue)));
 
     const QDate opening = from.addDays(-1);
     if (fullCountPosted(opening) && fullCountPosted(to)) {
@@ -953,26 +950,26 @@ Report ReportService::profitSummary(const ReportOptions &o) const
         const qint64 recorded = f.cost + wasteValue + out.value(QStringLiteral("staff_meal"))
             + out.value(QStringLiteral("kitchen_use"));
         ReportSection a;
-        a.title = tr("Actual food cost, from the counts");
-        a.columns << tr("Line") << tr("Amount") << tr("Share of revenue");
+        a.title = T("reports.actual_food_cost_from_counts");
+        a.columns << T("reports.line") << T("reports.amount") << T("reports.share_of_revenue");
         a.numeric = numericColumns(3, QList<int>() << 0);
         auto actualLine = [&](const QString &name, qint64 amount, bool bold) {
             a.addRow(QStringList() << name << money(amount) << (revenue != 0 ? pct(share(amount, revenue)) : QString()),
                      bold);
         };
-        actualLine(tr("Opening stock, counted %1").arg(toDateText(opening)), openingValue, false);
-        actualLine(tr("Purchases, less returns"), purchases, false);
-        actualLine(tr("Closing stock, counted %1").arg(toDateText(to)), -closingValue, false);
-        actualLine(tr("Actual food cost"), actual, true);
-        actualLine(tr("From recipes, plus waste, staff meals and kitchen use"), recorded, false);
-        actualLine(tr("Not explained by sales or recorded use"), actual - recorded, true);
+        actualLine(T("reports.opening_stock_counted").arg(toDateText(opening)), openingValue, false);
+        actualLine(T("reports.purchases_less_returns"), purchases, false);
+        actualLine(T("reports.closing_stock_counted").arg(toDateText(to)), -closingValue, false);
+        actualLine(T("reports.actual_food_cost"), actual, true);
+        actualLine(T("reports.from_recipes_plus_waste_staff"), recorded, false);
+        actualLine(T("reports.not_explained_by_sales_or"), actual - recorded, true);
         r.sections << a;
-        r.summary << tr("Actual food cost from the counts: %1.").arg(money(actual));
+        r.summary << T("reports.actual_food_cost_from_counts_2").arg(money(actual));
     } else {
-        r.notes << tr("The actual food cost is shown when a count of all ingredients was posted for %1 and for %2.")
+        r.notes << T("reports.actual_food_cost_is_shown")
                        .arg(toDateText(opening), toDateText(to));
     }
-    r.notes << tr("Operating result = revenue - food cost from recipes - waste - other expenses.");
+    r.notes << T("reports.operating_result_revenue_food_cost");
     return r;
 }
 
@@ -985,17 +982,17 @@ Report ReportService::stockOnHand(const ReportOptions &o) const
     for (const Ingredient &i : all) {
         QString key = o.byLocation ? i.locationName : i.categoryName;
         if (key.isEmpty())
-            key = o.byLocation ? tr("No location") : tr("No category");
+            key = o.byLocation ? T("reports.no_location") : T("reports.no_category");
         groups[key] << i;
     }
     Report r;
     ReportSection s;
-    s.columns << (o.byLocation ? tr("Location") : tr("Category")) << tr("Ingredient") << tr("On hand")
-              << tr("Average cost") << tr("Value") << tr("Reorder level") << tr("Status");
+    s.columns << (o.byLocation ? T("reports.location") : T("reports.category")) << T("reports.ingredient") << T("reports.on_hand")
+              << T("reports.average_cost") << T("reports.value") << T("reports.reorder_level") << T("reports.status");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1 << 6);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = o.byLocation ? tr("Stock value by location") : tr("Stock value by category");
-    r.chart.seriesNames << tr("Value");
+    r.chart.title = o.byLocation ? T("reports.stock_value_by_location") : T("reports.stock_value_by_category");
+    r.chart.seriesNames << T("reports.value");
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
@@ -1006,33 +1003,33 @@ Report ReportService::stockOnHand(const ReportOptions &o) const
         for (const Ingredient &i : it.value()) {
             QString status;
             if (i.onHand < 0)
-                status = tr("Below zero");
+                status = T("reports.below_zero");
             else if (i.isLow())
-                status = tr("Low");
+                status = T("reports.low");
             if (i.isLow())
                 ++low;
             s.addRow(QStringList() << it.key() << i.name << formatQuantity(i.onHand, i.unit())
-                                   << (i.hasCost() ? tr("%1 per %2").arg(money(i.averageCostPerUnit()), i.unit().symbol)
-                                                   : tr("no cost"))
+                                   << (i.hasCost() ? T("reports.per").arg(money(i.averageCostPerUnit()), i.unit().symbol)
+                                                   : T("reports.no_cost"))
                                    << money(i.stockValue)
                                    << (i.reorderLevel > 0 ? formatQuantity(i.reorderLevel, i.unit()) : QString())
                                    << status);
             groupValue += i.stockValue;
         }
-        s.addRow(QStringList() << tr("Total %1").arg(it.key()) << QString() << QString() << QString() << money(groupValue)
+        s.addRow(QStringList() << T("reports.total_2").arg(it.key()) << QString() << QString() << QString() << money(groupValue)
                                << QString() << QString(),
                  true);
         r.chart.labels << it.key();
         r.chart.series[0] << groupValue;
         total += groupValue;
     }
-    s.addRow(QStringList() << tr("Total") << QString() << QString() << QString() << money(total) << QString() << QString(),
+    s.addRow(QStringList() << T("reports.total") << QString() << QString() << QString() << money(total) << QString() << QString(),
              true);
     r.sections << s;
-    r.summary << tr("Stock value %1 across %n ingredient(s); %2 at or below the reorder level.", nullptr, all.size())
+    r.summary << T("reports.stock_value_across_ingredients", all.size())
                      .arg(money(total))
                      .arg(low);
-    r.notes << tr("Stock is valued at weighted average cost in the home currency.");
+    r.notes << T("reports.stock_is_valued_at_weighted");
     return r;
 }
 
@@ -1040,8 +1037,8 @@ Report ReportService::lowStockReport() const
 {
     Report r;
     ReportSection s;
-    s.columns << tr("Ingredient") << tr("On hand") << tr("Reorder level") << tr("Suggested order")
-              << tr("Preferred supplier");
+    s.columns << T("reports.ingredient") << T("reports.on_hand") << T("reports.reorder_level") << T("reports.suggested_order")
+              << T("reports.preferred_supplier");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 4);
     const QList<StockService::LowStock> low = m_stock.lowStock();
     for (const StockService::LowStock &l : low) {
@@ -1050,9 +1047,9 @@ Report ReportService::lowStockReport() const
                                << formatQuantity(l.suggested, i.unit()) << i.supplierName);
     }
     r.sections << s;
-    r.summary << (low.isEmpty() ? tr("No ingredient is at or below its reorder level.")
-                                : tr("%n ingredient(s) at or below the reorder level.", nullptr, low.size()));
-    r.notes << tr("The suggested order is the reorder quantity, or enough to bring the stock to twice the reorder level.");
+    r.summary << (low.isEmpty() ? T("reports.no_ingredient_is_at_or")
+                                : T("reports.ingredients_at_or_below_reorder", low.size()));
+    r.notes << T("reports.suggested_order_is_reorder_quantity");
     return r;
 }
 
@@ -1106,12 +1103,12 @@ Report ReportService::usage(const ReportOptions &o) const
     });
     Report r;
     ReportSection s;
-    s.columns << tr("Ingredient") << tr("Sales") << tr("Waste") << tr("Staff meals") << tr("Kitchen use")
-              << tr("Count differences") << tr("Total used") << tr("Value");
+    s.columns << T("reports.ingredient") << T("reports.sales") << T("reports.waste") << T("reports.staff_meals") << T("reports.kitchen_use")
+              << T("reports.count_differences") << T("reports.total_used") << T("reports.value");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = tr("Value used");
-    r.chart.seriesNames << tr("Value");
+    r.chart.title = T("reports.value_used");
+    r.chart.seriesNames << T("reports.value");
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
@@ -1130,12 +1127,12 @@ Report ReportService::usage(const ReportOptions &o) const
         }
     }
     if (!rows.isEmpty())
-        s.addRow(QStringList() << tr("Total") << QString() << QString() << QString() << QString() << QString() << QString()
+        s.addRow(QStringList() << T("reports.total") << QString() << QString() << QString() << QString() << QString() << QString()
                                << money(total),
                  true);
     r.sections << s;
-    r.summary << tr("Stock used in the period: %1 at cost.").arg(money(total));
-    r.notes << tr("Count differences are losses found by stock counts; a gain shows as a negative amount.");
+    r.summary << T("reports.stock_used_in_period_at").arg(money(total));
+    r.notes << T("reports.count_differences_are_losses_found");
     return r;
 }
 
@@ -1191,9 +1188,9 @@ Report ReportService::theoreticalVsActual(const ReportOptions &o) const
     });
     Report r;
     ReportSection s;
-    s.columns << tr("Ingredient") << tr("Opening") << tr("Received") << tr("Closing") << tr("Actual usage")
-              << tr("Used by sales") << tr("Waste and other recorded use") << tr("Variance") << tr("Variance value")
-              << tr("Variance %");
+    s.columns << T("reports.ingredient") << T("reports.opening") << T("reports.received") << T("reports.closing") << T("reports.actual_usage")
+              << T("reports.used_by_sales") << T("reports.waste_and_other_recorded_use") << T("reports.variance") << T("reports.variance_value")
+              << T("reports.variance_2");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0);
     qint64 totalValue = 0, salesValue = 0;
     for (const Row &row : rows) {
@@ -1208,25 +1205,21 @@ Report ReportService::theoreticalVsActual(const ReportOptions &o) const
         salesValue += row.salesValue;
     }
     if (!rows.isEmpty())
-        s.addRow(QStringList() << tr("Total") << QString() << QString() << QString() << QString() << QString() << QString()
+        s.addRow(QStringList() << T("reports.total") << QString() << QString() << QString() << QString() << QString() << QString()
                                << QString() << money(totalValue)
                                << (salesValue > 0 ? pct(share(totalValue, salesValue)) : QString()),
                  true);
     r.sections << s;
     r.summary << (fullCountPosted(opening)
-                      ? tr("Opening: the count of all ingredients posted for %1.").arg(toDateText(opening))
-                      : tr("Opening: no count of all ingredients was posted for %1, so the opening is the ledger's "
-                           "figure.")
+                      ? T("reports.opening_count_of_all_ingredients").arg(toDateText(opening))
+                      : T("reports.opening_no_count_of_all")
                             .arg(toDateText(opening)));
     r.summary << (fullCountPosted(o.period.to)
-                      ? tr("Closing: the count of all ingredients posted for %1.").arg(toDateText(o.period.to))
-                      : tr("Closing: no count of all ingredients was posted for %1, so the closing is the ledger's "
-                           "figure.")
+                      ? T("reports.closing_count_of_all_ingredients").arg(toDateText(o.period.to))
+                      : T("reports.closing_no_count_of_all")
                             .arg(toDateText(o.period.to)));
-    r.summary << tr("Variance at cost: %1.").arg(money(totalValue));
-    r.notes << tr("Actual usage = opening + received - closing. The variance is what neither sales nor recorded waste, "
-                  "staff meals and kitchen use explain: over-portioning, waste that wasn't recorded, or theft. A loss is "
-                  "positive. Choose a period that starts the day after one posted count and ends on the day of another.");
+    r.summary << T("reports.variance_at_cost").arg(money(totalValue));
+    r.notes << T("reports.actual_usage_opening_received_closing");
     return r;
 }
 
@@ -1236,12 +1229,12 @@ Report ReportService::waste(const ReportOptions &o) const
 {
     Report r;
     ReportSection byReason;
-    byReason.title = tr("By reason");
-    byReason.columns << tr("Reason") << tr("Entries") << tr("Value");
+    byReason.title = T("reports.by_reason");
+    byReason.columns << T("reports.reason") << T("reports.entries") << T("reports.value");
     byReason.numeric = numericColumns(3, QList<int>() << 0);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = tr("Waste by reason");
-    r.chart.seriesNames << tr("Value");
+    r.chart.title = T("reports.waste_by_reason");
+    r.chart.seriesNames << T("reports.value");
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
@@ -1257,7 +1250,7 @@ Report ReportService::waste(const ReportOptions &o) const
         while (q.next()) {
             if (q.int64(2) == 0 && q.int64(1) == 0)
                 continue;
-            const QString reason = q.text(0).isEmpty() ? tr("No reason") : q.text(0);
+            const QString reason = q.text(0).isEmpty() ? T("reports.no_reason") : q.text(0);
             byReason.addRow(QStringList() << reason << QString::number(q.int64(2)) << money(q.int64(1)));
             r.chart.labels << reason;
             r.chart.series[0] << q.int64(1);
@@ -1265,10 +1258,10 @@ Report ReportService::waste(const ReportOptions &o) const
         }
     }
     if (!byReason.rows.isEmpty())
-        byReason.addRow(QStringList() << tr("Total") << QString() << money(total), true);
+        byReason.addRow(QStringList() << T("reports.total") << QString() << money(total), true);
     ReportSection byIngredient;
-    byIngredient.title = tr("By ingredient");
-    byIngredient.columns << tr("Ingredient") << tr("Quantity") << tr("Value");
+    byIngredient.title = T("reports.by_ingredient");
+    byIngredient.columns << T("reports.ingredient") << T("reports.quantity") << T("reports.value");
     byIngredient.numeric = numericColumns(3, QList<int>() << 0);
     {
         Query q(m_db, QStringLiteral("SELECT ingredient_id, -sum(quantity), -sum(value) FROM stock_movements WHERE kind = 'waste' "
@@ -1285,8 +1278,8 @@ Report ReportService::waste(const ReportOptions &o) const
     }
     r.sections << byReason << byIngredient;
     const SalesFigures f = salesFigures(o.period.from, o.period.to);
-    r.summary << (f.revenue() > 0 ? tr("Waste %1 at cost, %2 of revenue.").arg(money(total), pct(share(total, f.revenue())))
-                                  : tr("Waste %1 at cost.").arg(money(total)));
+    r.summary << (f.revenue() > 0 ? T("reports.waste_at_cost_of_revenue").arg(money(total), pct(share(total, f.revenue())))
+                                  : T("reports.waste_at_cost").arg(money(total)));
     return r;
 }
 
@@ -1299,9 +1292,9 @@ Report ReportService::purchasePrices(const ReportOptions &o) const
         const Ingredient ingredient = m_ingredients.get(o.ingredientId);
         const Unit unit = ingredient.unit();
         ReportSection history;
-        history.title = tr("Prices paid for %1").arg(ingredient.name);
-        history.columns << tr("Date") << tr("Delivery") << tr("Supplier") << tr("Item") << tr("Price per pack")
-                        << tr("Per %1, home currency").arg(unit.symbol) << tr("Change");
+        history.title = T("reports.prices_paid_for").arg(ingredient.name);
+        history.columns << T("reports.date") << T("reports.delivery") << T("reports.supplier") << T("reports.item") << T("reports.price_per_pack")
+                        << T("reports.per_home_currency").arg(unit.symbol) << T("reports.change");
         history.numeric = numericColumns(history.columns.size(), QList<int>() << 0 << 1 << 2 << 3);
         Query q(m_db, QStringLiteral("SELECT r.receipt_date, r.id, s.name, l.item_id, l.price, r.currency, l.cost_home, "
                                      "l.quantity, l.price_change FROM receipt_lines l JOIN receipts r ON r.id = l.receipt_id "
@@ -1340,7 +1333,7 @@ Report ReportService::purchasePrices(const ReportOptions &o) const
         r.sections << history;
         // A line for each supplier; between deliveries the last price holds.
         r.chart.kind = ReportChart::Lines;
-        r.chart.title = tr("Price per %1 of %2").arg(unit.symbol, ingredient.name);
+        r.chart.title = T("reports.price_per_of").arg(unit.symbol, ingredient.name);
         r.chart.decimals = m_currencies.home().decimals;
         r.chart.unit = m_currencies.home().symbol;
         QList<QDate> dates;
@@ -1364,13 +1357,13 @@ Report ReportService::purchasePrices(const ReportOptions &o) const
             }
             r.chart.series << values;
         }
-        r.summary << tr("%n deliver(ies) of %1 in the period.", nullptr, points.size()).arg(ingredient.name);
+        r.summary << T("reports.deliveries_in_period", points.size()).arg(ingredient.name);
     } else {
-        r.summary << tr("Choose an ingredient to see its price history.");
+        r.summary << T("reports.choose_ingredient_to_see_its");
     }
     ReportSection changes;
-    changes.title = tr("Price changes in the period");
-    changes.columns << tr("Date") << tr("Supplier") << tr("Ingredient") << tr("Item") << tr("Change");
+    changes.title = T("reports.price_changes_in_period");
+    changes.columns << T("reports.date") << T("reports.supplier") << T("reports.ingredient") << T("reports.item") << T("reports.change");
     changes.numeric = numericColumns(changes.columns.size(), QList<int>() << 0 << 1 << 2 << 3);
     for (const PriceChange &c : m_receipts.priceChanges(o.period.from, o.period.to, false)) {
         changes.addRow(QStringList() << toDateText(c.date) << c.supplierName << c.ingredientName << c.description
@@ -1378,7 +1371,7 @@ Report ReportService::purchasePrices(const ReportOptions &o) const
                                             + formatScaled(c.priceChange, 2, 0) + QLatin1Char('%'));
     }
     r.sections << changes;
-    r.notes << tr("The price per unit includes each delivery's share of discounts and charges, at that day's rate.");
+    r.notes << T("reports.price_per_unit_includes_each");
     return r;
 }
 
@@ -1392,13 +1385,13 @@ Report ReportService::movementHistory(const ReportOptions &o) const
     filter.to = o.period.to;
     Report r;
     ReportSection s;
-    s.columns << tr("Date") << tr("Ingredient") << tr("What") << tr("Quantity") << tr("Value") << tr("Note");
+    s.columns << T("reports.date") << T("reports.ingredient") << T("reports.what") << T("reports.quantity") << T("reports.value") << T("reports.note");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1 << 2 << 5);
     const QList<Movement> movements = m_stock.movements(filter);
     for (const Movement &m : movements) {
         QString what = movementKindName(m.kind);
         if (m.reversesId != 0)
-            what = tr("%1 (reversal)").arg(what);
+            what = T("reports.reversal").arg(what);
         QString note = m.note;
         if (!m.reasonName.isEmpty())
             note = note.isEmpty() ? m.reasonName : QStringLiteral("%1: %2").arg(m.reasonName, note);
@@ -1406,7 +1399,7 @@ Report ReportService::movementHistory(const ReportOptions &o) const
                                << money(m.value) << note);
     }
     r.sections << s;
-    r.summary << tr("%n movement(s), newest first.", nullptr, movements.size());
+    r.summary << T("reports.movements_newest_first", movements.size());
     return r;
 }
 
@@ -1421,13 +1414,13 @@ Report ReportService::supplierRanking(const ReportOptions &o) const
         total += f.net();
     Report r;
     ReportSection s;
-    s.columns << tr("Supplier") << tr("Tier") << tr("Purchases, less returns") << tr("Share of spend")
-              << tr("Deliveries") << tr("Items") << tr("Average delivery") << tr("Returns") << tr("Price rises")
-              << tr("On time") << tr("Rating") << tr("Owed");
+    s.columns << T("reports.supplier") << T("reports.tier") << T("reports.purchases_less_returns") << T("reports.share_of_spend")
+              << T("reports.deliveries") << T("reports.items") << T("reports.average_delivery") << T("reports.returns") << T("reports.price_rises")
+              << T("reports.on_time") << T("reports.rating") << T("reports.owed");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1 << 11);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = tr("Purchases by supplier");
-    r.chart.seriesNames << tr("Purchases");
+    r.chart.title = T("reports.purchases_by_supplier");
+    r.chart.seriesNames << T("reports.purchases");
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
@@ -1440,26 +1433,25 @@ Report ReportService::supplierRanking(const ReportOptions &o) const
                                << (f.deliveries > 0 ? money(mulDiv(f.purchases, 1, f.deliveries)) : QString())
                                << (f.purchases > 0 ? pct(share(f.returns, f.purchases)) : QString())
                                << QString::number(f.priceRises)
-                               << (f.withExpectedDate > 0 ? pct(share(f.onTime, f.withExpectedDate)) : tr("n/a"))
-                               << (f.rating > 0 ? tr("%1 of 5").arg(f.rating) : QString())
+                               << (f.withExpectedDate > 0 ? pct(share(f.onTime, f.withExpectedDate)) : T("reports.n"))
+                               << (f.rating > 0 ? T("reports.of_5").arg(f.rating) : QString())
                                << owed.join(QStringLiteral("; ")));
         r.chart.labels << f.name;
         r.chart.series[0] << f.net();
     }
     if (!figures.isEmpty())
-        s.addRow(QStringList() << tr("Total") << QString() << money(total) << QStringLiteral("100%") << QString() << QString()
+        s.addRow(QStringList() << T("reports.total") << QString() << money(total) << QStringLiteral("100%") << QString() << QString()
                                << QString() << QString() << QString() << QString() << QString() << QString(),
                  true);
     r.sections << s;
-    r.summary << tr("Spend %1 with %n supplier(s), less returns.", nullptr, figures.size()).arg(money(total));
+    r.summary << T("reports.spend_with_suppliers", figures.size()).arg(money(total));
     QStringList tierText;
     for (const SupplierTier &t : tiers())
-        tierText << tr("%1 at %2 or more").arg(t.name, pct(t.minShare));
-    r.notes << (tierText.isEmpty() ? tr("No supplier tiers are set up; add them in Settings.")
-                                   : tr("Tiers are by share of spend over the last 12 months: %1. They are the suppliers "
-                                        "you buy most from, and so the ones to ask for a better price or credit.")
+        tierText << T("reports.at_or_more").arg(t.name, pct(t.minShare));
+    r.notes << (tierText.isEmpty() ? T("reports.no_supplier_tiers_are_set")
+                                   : T("reports.tiers_are_by_share_of")
                                          .arg(tierText.join(QStringLiteral(", "))));
-    r.notes << tr("On time is the share of deliveries against a purchase order that arrived by its expected date.");
+    r.notes << T("reports.on_time_is_share_of");
     return r;
 }
 
@@ -1510,14 +1502,14 @@ Report ReportService::spendTrend(const ReportOptions &o) const
 
     Report r;
     ReportSection s;
-    s.title = tr("Spend by month, less returns");
-    s.columns << tr("Supplier");
+    s.title = T("reports.spend_by_month_less_returns");
+    s.columns << T("reports.supplier");
     for (const QDate &m : months)
         s.columns << groupLabel(m, Grouping::Month);
-    s.columns << tr("Total");
+    s.columns << T("reports.total");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0);
     r.chart.kind = ReportChart::Lines;
-    r.chart.title = tr("Monthly spend of the top suppliers");
+    r.chart.title = T("reports.monthly_spend_of_top_suppliers");
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
     for (const QDate &m : months)
@@ -1545,7 +1537,7 @@ Report ReportService::spendTrend(const ReportOptions &o) const
     }
     if (!rows.isEmpty()) {
         QStringList cells;
-        cells << tr("Total");
+        cells << T("reports.total");
         for (const QDate &m : months)
             cells << money(monthTotals.value(m.toString(QStringLiteral("yyyy-MM"))));
         cells << money(grand);
@@ -1577,8 +1569,8 @@ Report ReportService::spendTrend(const ReportOptions &o) const
             byCategory[qMakePair(q.int64(0), q.text(1))] -= q.int64(2);
     }
     ReportSection c;
-    c.title = tr("Spend by supplier and ingredient category");
-    c.columns << tr("Supplier") << tr("Category") << tr("Spend") << tr("Share of the supplier's spend");
+    c.title = T("reports.spend_by_supplier_and_ingredient");
+    c.columns << T("reports.supplier") << T("reports.category") << T("reports.spend") << T("reports.share_of_supplier_s_spend");
     c.numeric = numericColumns(4, QList<int>() << 0 << 1);
     QMap<qint64, qint64> supplierTotals;
     for (auto it = byCategory.constBegin(); it != byCategory.constEnd(); ++it)
@@ -1586,7 +1578,7 @@ Report ReportService::spendTrend(const ReportOptions &o) const
     QList<QStringList> categoryRows;
     for (auto it = byCategory.constBegin(); it != byCategory.constEnd(); ++it) {
         categoryRows << (QStringList() << m_suppliers.get(it.key().first).name
-                                       << (it.key().second.isEmpty() ? tr("No category") : it.key().second)
+                                       << (it.key().second.isEmpty() ? T("reports.no_category") : it.key().second)
                                        << money(it.value()) << pct(share(it.value(), supplierTotals.value(it.key().first))));
     }
     std::stable_sort(categoryRows.begin(), categoryRows.end(), [](const QStringList &a, const QStringList &b) {
@@ -1596,7 +1588,7 @@ Report ReportService::spendTrend(const ReportOptions &o) const
     for (const QStringList &row : categoryRows)
         c.addRow(row);
     r.sections << c;
-    r.summary << tr("Spend %1, less returns.").arg(money(grand));
+    r.summary << T("reports.spend_less_returns").arg(money(grand));
     return r;
 }
 
@@ -1606,18 +1598,18 @@ Report ReportService::supplierStatement(const ReportOptions &o) const
 {
     Report r;
     if (o.supplierId == 0) {
-        r.summary << tr("Choose a supplier.");
+        r.summary << T("reports.choose_supplier");
         return r;
     }
     const Statement st = m_payments.statement(o.supplierId, o.period.from, o.period.to);
-    r.subtitle = tr("%1, %2").arg(st.supplierName, periodText(o.period));
+    r.subtitle = T("reports.text").arg(st.supplierName, periodText(o.period));
     ReportSection s;
-    s.columns << tr("Date") << tr("Number") << tr("Details") << tr("Currency") << tr("Owed") << tr("Paid or credited")
-              << tr("Balance");
+    s.columns << T("reports.date") << T("reports.number") << T("reports.details") << T("reports.currency") << T("reports.owed") << T("reports.paid_or_credited")
+              << T("reports.balance");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1 << 2 << 3);
     for (auto it = st.opening.constBegin(); it != st.opening.constEnd(); ++it) {
         const Currency currency = m_currencies.find(it.key());
-        s.addRow(QStringList() << toDateText(o.period.from) << QString() << tr("Opening balance") << it.key() << QString()
+        s.addRow(QStringList() << toDateText(o.period.from) << QString() << T("reports.opening_balance") << it.key() << QString()
                                << QString() << formatAmount(it.value(), currency),
                  true);
     }
@@ -1631,14 +1623,14 @@ Report ReportService::supplierStatement(const ReportOptions &o) const
     QStringList closing;
     for (auto it = st.closing.constBegin(); it != st.closing.constEnd(); ++it) {
         const Currency currency = m_currencies.find(it.key());
-        s.addRow(QStringList() << toDateText(o.period.to) << QString() << tr("Closing balance") << it.key() << QString()
+        s.addRow(QStringList() << toDateText(o.period.to) << QString() << T("reports.closing_balance") << it.key() << QString()
                                << QString() << formatAmount(it.value(), currency),
                  true);
         closing << formatMoney(it.value(), currency, MoneyLabel::Code);
     }
     r.sections << s;
-    r.summary << tr("Closing balance: %1.").arg(closing.isEmpty() ? tr("nothing") : closing.join(QStringLiteral(", ")));
-    r.notes << tr("Reversed deliveries and returns and voided payments are shown but not counted.");
+    r.summary << T("reports.closing_balance_2").arg(closing.isEmpty() ? T("reports.nothing") : closing.join(QStringLiteral(", ")));
+    r.notes << T("reports.reversed_deliveries_and_returns_and");
     return r;
 }
 
@@ -1648,27 +1640,27 @@ Report ReportService::priceComparison(const ReportOptions &o) const
 {
     Report r;
     if (o.ingredientId == 0) {
-        r.summary << tr("Choose an ingredient.");
+        r.summary << T("reports.choose_ingredient");
         return r;
     }
     const Ingredient ingredient = m_ingredients.get(o.ingredientId);
     const Currency home = m_currencies.home();
     ReportSection s;
     s.title = ingredient.name;
-    s.columns << tr("Supplier") << tr("Item") << tr("Pack holds") << tr("Last price") << tr("Per unit, home currency")
-              << tr("Since");
+    s.columns << T("reports.supplier") << T("reports.item") << T("reports.pack_holds") << T("reports.last_price") << T("reports.per_unit_home_currency")
+              << T("reports.since");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1 << 5);
     const QList<SupplierItem> items = m_suppliers.compare(o.ingredientId);
     for (const SupplierItem &item : items) {
         const Currency currency = m_currencies.find(item.lastCurrency);
         s.addRow(QStringList() << item.supplierName << item.description() << formatQuantity(item.packSize, item.unit)
                                << formatMoney(item.lastPrice, currency, MoneyLabel::Code)
-                               << tr("%1 per %2").arg(money(item.homePricePerUnit()), item.unit.symbol)
+                               << T("reports.per").arg(money(item.homePricePerUnit()), item.unit.symbol)
                                << toDateText(item.lastPriceDate));
     }
     r.sections << s;
-    r.summary << (items.isEmpty() ? tr("No supplier has a price for %1 yet.").arg(ingredient.name)
-                                  : tr("Cheapest first, at the exchange rate of each price's date."));
+    r.summary << (items.isEmpty() ? T("reports.no_supplier_has_price_for").arg(ingredient.name)
+                                  : T("reports.cheapest_first_at_exchange_rate"));
     Q_UNUSED(home);
     return r;
 }

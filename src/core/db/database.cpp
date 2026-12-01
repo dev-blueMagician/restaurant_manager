@@ -1,6 +1,7 @@
 #include "db/database.h"
 
 #include "error.h"
+#include "texts.h"
 
 #include <QAtomicInt>
 #include <QCoreApplication>
@@ -15,7 +16,7 @@ QAtomicInt g_connectionCounter;
 
 QString databaseMessage(const QString &detail)
 {
-    return QCoreApplication::translate("Database", "The database reported an error: %1").arg(detail);
+    return T("database.database_reported_error").arg(detail);
 }
 
 } // namespace
@@ -28,7 +29,7 @@ Database::Database(const QString &path)
     m_db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
     if (!m_db.isValid()) {
         close();
-        throw DatabaseError(QCoreApplication::translate("Database", "The SQLite database driver is missing."));
+        throw DatabaseError(T("database.sqlite_driver_missing"));
     }
     m_db.setDatabaseName(path);
     m_db.setConnectOptions(QStringLiteral("QSQLITE_BUSY_TIMEOUT=5000"));
@@ -43,7 +44,7 @@ Database::Database(const QString &path)
         scalar(*this, QStringLiteral("SELECT count(*) FROM sqlite_master"));
         execSql(*this, QStringLiteral("PRAGMA foreign_keys = ON"));
         if (scalar(*this, QStringLiteral("PRAGMA foreign_keys")).toInt() != 1)
-            throw DatabaseError(QCoreApplication::translate("Database", "SQLite foreign keys can't be switched on."));
+            throw DatabaseError(T("database.foreign_keys_cant_be_on"));
         execSql(*this, QStringLiteral("PRAGMA synchronous = FULL"));
     } catch (...) {
         close();

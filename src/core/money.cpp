@@ -1,4 +1,5 @@
 #include "money.h"
+#include "texts.h"
 
 #include "decimal.h"
 #include "error.h"
@@ -36,17 +37,17 @@ void validateCurrency(Currency *currency)
     for (int i = 0; codeOk && i < code.size(); ++i)
         codeOk = code.at(i).unicode() >= 'A' && code.at(i).unicode() <= 'Z';
     if (!codeOk)
-        throw Error(QCoreApplication::translate("Money", "The currency code must be three letters, such as USD."));
+        throw Error(T("money.currency_code_must_be_three"));
     if (currency->name.isEmpty())
-        throw Error(QCoreApplication::translate("Money", "Enter the currency's name."));
+        throw Error(T("money.enter_currency_s_name"));
     if (currency->name.size() > 60 || hasControlCharacters(currency->name))
-        throw Error(QCoreApplication::translate("Money", "The currency's name is too long or has characters that can't be used."));
+        throw Error(T("money.currency_s_name_is_too"));
     if (currency->symbol.isEmpty())
-        throw Error(QCoreApplication::translate("Money", "Enter the currency's symbol, such as $."));
+        throw Error(T("money.enter_currency_s_symbol_such"));
     if (currency->symbol.size() > 8 || hasControlCharacters(currency->symbol))
-        throw Error(QCoreApplication::translate("Money", "The currency symbol can have at most 8 characters."));
+        throw Error(T("money.currency_symbol_can_have_at"));
     if (currency->decimals < 0 || currency->decimals > 3)
-        throw Error(QCoreApplication::translate("Money", "A currency has from 0 to 3 decimal places."));
+        throw Error(T("money.currency_has_from_0_to"));
 }
 
 QString formatAmount(qint64 minor, const Currency &currency)

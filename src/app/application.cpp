@@ -1,4 +1,5 @@
 #include "application.h"
+#include "texts.h"
 
 #include "uihelpers.h"
 
@@ -13,7 +14,7 @@ Application::Application(int &argc, char **argv)
     : QApplication(argc, argv)
 {
     setApplicationName(QStringLiteral("RestaurantManager"));
-    setApplicationDisplayName(tr("Restaurant Manager"));
+    setApplicationDisplayName(T("application.restaurant_manager"));
     setApplicationVersion(QStringLiteral("1.0.0"));
 }
 
@@ -34,7 +35,7 @@ bool Application::notify(QObject *receiver, QEvent *event)
 
 void Application::showUnexpectedError(const QString &message)
 {
-    QString text = tr("Something went wrong, and the last action may not have been completed.");
+    QString text = T("application.something_went_wrong_and_last");
     if (!message.isEmpty())
         text += QStringLiteral("\n\n") + message;
     ui::showError(activeWindow(), text);

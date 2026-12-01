@@ -1,4 +1,5 @@
 #include "suppliers.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -122,7 +123,7 @@ Supplier SupplierService::get(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That supplier no longer exists."));
+        throw Error(T("suppliers.that_supplier_no_longer_exists"));
     return readSupplier(q);
 }
 
@@ -137,26 +138,26 @@ void SupplierService::check(Supplier *s) const
     s->notes = clip(s->notes, 2000);
     s->currency = s->currency.trimmed().toUpper();
     if (s->name.isEmpty())
-        throw Error(tr("Enter the supplier's name."));
+        throw Error(T("suppliers.enter_supplier_s_name"));
     if (s->name.size() > 100)
-        throw Error(tr("A supplier's name can have at most 100 characters."));
+        throw Error(T("suppliers.supplier_s_name_can_have"));
     for (const Supplier &other : list(true)) {
         if (other.id != s->id && other.name.compare(s->name, Qt::CaseInsensitive) == 0)
-            throw Error(tr("There is already a supplier called \"%1\".").arg(other.name));
+            throw Error(T("suppliers.there_is_already_supplier_called").arg(other.name));
     }
     if (!s->email.isEmpty() && !s->email.contains(QLatin1Char('@')))
-        throw Error(tr("The email address doesn't look right."));
+        throw Error(T("suppliers.email_address_doesn_t_look"));
     bool currencyOk = false;
     for (const CurrencyInfo &info : m_currencies.list(false)) {
         if (info.currency.code == s->currency)
             currencyOk = true;
     }
     if (!currencyOk)
-        throw Error(tr("Choose the currency the supplier invoices in."));
+        throw Error(T("suppliers.choose_currency_supplier_invoices_in"));
     if (s->paymentTerms < 0 || s->paymentTerms > 365)
-        throw Error(tr("Payment terms are from 0 to 365 days."));
+        throw Error(T("suppliers.payment_terms_are_from_0"));
     if (s->rating < 0 || s->rating > 5)
-        throw Error(tr("The rating is from 1 to 5, or none."));
+        throw Error(T("suppliers.rating_is_from_1_to"));
 }
 
 qint64 SupplierService::create(const Supplier &supplier)
@@ -255,7 +256,7 @@ void SupplierService::remove(qint64 id)
 {
     const Supplier s = get(id);
     if (isUsed(id))
-        throw Error(tr("%1 has been used, so it can only be deactivated.").arg(s.name));
+        throw Error(T("suppliers.has_been_used_so_it").arg(s.name));
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("DELETE FROM suppliers WHERE id = :id"));
     q.bind(QStringLiteral(":id"), id);
@@ -298,7 +299,7 @@ SupplierItem SupplierService::item(qint64 id) const
 {
     const QList<SupplierItem> found = readItems(QStringLiteral("WHERE t.id = :id"), id, true);
     if (found.isEmpty())
-        throw Error(tr("That catalogue item no longer exists."));
+        throw Error(T("suppliers.that_catalogue_item_no_longer"));
     return found.first();
 }
 
@@ -310,29 +311,28 @@ void SupplierService::checkItem(SupplierItem *t, const SupplierItem *old) const
     if (!old || old->supplierId != t->supplierId) {
         const Supplier s = get(t->supplierId);
         if (!s.active)
-            throw Error(tr("%1 has been deactivated.").arg(s.name));
+            throw Error(T("suppliers.has_been_deactivated").arg(s.name));
     }
     const Ingredient ingredient = m_ingredients.get(t->ingredientId);
     if ((!old || old->ingredientId != t->ingredientId) && !ingredient.active)
-        throw Error(tr("%1 has been deactivated.").arg(ingredient.name));
+        throw Error(T("suppliers.has_been_deactivated").arg(ingredient.name));
     if (old && old->ingredientId != t->ingredientId && isItemUsed(old->id))
-        throw Error(tr("This item has been ordered or delivered, so its ingredient can't change. Add a new item "
-                       "instead."));
+        throw Error(T("suppliers.this_item_has_been_ordered"));
     if (t->packSize <= 0)
-        throw Error(tr("Enter the pack size: how much of %1 one pack holds.").arg(ingredient.name));
+        throw Error(T("suppliers.enter_pack_size_how_much").arg(ingredient.name));
     if (!t->code.isEmpty()) {
         for (const SupplierItem &other : items(t->supplierId, true)) {
             if (other.id != t->id && other.code.compare(t->code, Qt::CaseInsensitive) == 0)
-                throw Error(tr("This supplier already has an item with the code %1.").arg(other.code));
+                throw Error(T("suppliers.this_supplier_already_has_item").arg(other.code));
         }
     }
     if (t->hasPrice) {
         t->lastCurrency = t->lastCurrency.trimmed().toUpper();
         if (t->lastPrice < 0)
-            throw Error(tr("A price can't be below zero."));
+            throw Error(T("suppliers.price_can_t_be_below"));
         const Currency currency = m_currencies.find(t->lastCurrency);
         if (!currency.isValid())
-            throw Error(tr("Choose the currency of the price."));
+            throw Error(T("suppliers.choose_currency_of_price"));
         const bool sameAsBefore = old && old->hasPrice && old->lastPrice == t->lastPrice
             && old->lastCurrency == t->lastCurrency;
         if (!sameAsBefore) {
@@ -341,7 +341,7 @@ void SupplierService::checkItem(SupplierItem *t, const SupplierItem *old) const
             if (currency.code != home.code) {
                 ExchangeRate found;
                 if (!m_currencies.rateOn(currency.code, localToday(m_clock), &found))
-                    throw Error(tr("There is no exchange rate for %1 yet. Enter one in Settings, Currencies.")
+                    throw Error(T("suppliers.there_is_no_exchange_rate")
                                     .arg(currency.code));
                 rate = found.rate;
             }
@@ -446,7 +446,7 @@ void SupplierService::removeItem(qint64 id)
 {
     const SupplierItem t = item(id);
     if (isItemUsed(id))
-        throw Error(tr("This item has been ordered or delivered, so it can only be deactivated."));
+        throw Error(T("suppliers.this_item_has_been_ordered_2"));
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("DELETE FROM supplier_items WHERE id = :id"));
     q.bind(QStringLiteral(":id"), id);

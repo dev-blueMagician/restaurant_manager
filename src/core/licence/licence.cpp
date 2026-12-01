@@ -1,4 +1,5 @@
 #include "licence/licence.h"
+#include "texts.h"
 
 #include "error.h"
 #include "licence/crypto.h"
@@ -66,7 +67,7 @@ QString normaliseSignature(const QString &text)
 QString issueLicenceKey(const QString &machineCode, const QByteArray &secretKey)
 {
     if (MachineCode::parse(machineCode) != machineCode)
-        throw Error(QCoreApplication::translate("Licence", "This is not a valid machine code."));
+        throw Error(T("licence.this_is_not_valid_machine"));
     return encodeSignature(crypto::ed25519Sign(secretKey, licenceMessage(machineCode)));
 }
 
@@ -84,7 +85,7 @@ QString readKeyFile(const QString &path)
     if (!file.exists())
         return QString();
     if (!file.open(QIODevice::ReadOnly))
-        throw Error(QCoreApplication::translate("Licence", "The licence key file can't be read: %1")
+        throw Error(T("licence.licence_key_file_can_t")
                         .arg(file.errorString()));
     return QString::fromUtf8(file.read(4096)).trimmed();
 }
@@ -93,11 +94,11 @@ void writeKeyFile(const QString &path, const QString &keyText)
 {
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly))
-        throw Error(QCoreApplication::translate("Licence", "The licence key can't be saved to %1: %2")
+        throw Error(T("licence.licence_key_can_t_be")
                         .arg(QDir::toNativeSeparators(path), file.errorString()));
     file.write(keyText.toUtf8() + "\r\n");
     if (!file.commit())
-        throw Error(QCoreApplication::translate("Licence", "The licence key can't be saved to %1: %2")
+        throw Error(T("licence.licence_key_can_t_be")
                         .arg(QDir::toNativeSeparators(path), file.errorString()));
 }
 
@@ -128,7 +129,7 @@ QString issueResetCode(const QString &request, const QByteArray &secretKey)
 {
     QString canonical, machineCode;
     if (!parseResetRequest(request, &canonical, &machineCode) || canonical != request)
-        throw Error(QCoreApplication::translate("Licence", "This is not a valid reset request code."));
+        throw Error(T("licence.this_is_not_valid_reset"));
     return encodeSignature(crypto::ed25519Sign(secretKey, resetMessage(request)));
 }
 

@@ -1,4 +1,5 @@
 #include "backuptab.h"
+#include "texts.h"
 
 #include "account.h"
 #include "audit.h"
@@ -34,8 +35,8 @@ namespace {
 QString sizeText(qint64 bytes)
 {
     if (bytes < 1024 * 1024)
-        return BackupService::tr("%1 KB").arg((bytes + 1023) / 1024);
-    return BackupService::tr("%1 MB").arg(formatScaled(mulDiv(bytes, 10, 1024 * 1024), 1, 1));
+        return T("backuptab.kb").arg((bytes + 1023) / 1024);
+    return T("backuptab.mb").arg(formatScaled(mulDiv(bytes, 10, 1024 * 1024), 1, 1));
 }
 
 QString localTime(const QDateTime &time)
@@ -54,7 +55,7 @@ BackupTab::BackupTab(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("backupTab"));
     QVBoxLayout *layout = new QVBoxLayout(this);
 
-    QGroupBox *automatic = new QGroupBox(tr("Backups"));
+    QGroupBox *automatic = new QGroupBox(T("backuptab.backups"));
     QVBoxLayout *automaticLayout = new QVBoxLayout(automatic);
     m_folder = ui::plainLabel();
     m_folder->setObjectName(QStringLiteral("backupFolder"));
@@ -63,14 +64,14 @@ BackupTab::BackupTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("backupsTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Backup") << tr("Made") << tr("Size"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("backuptab.backup") << T("backuptab.made") << T("backuptab.size"));
     m_table->setModel(m_model);
     automaticLayout->addWidget(m_table, 1);
     QHBoxLayout *backupButtons = new QHBoxLayout;
-    QPushButton *now = new QPushButton(tr("&Back up now to a folder..."));
+    QPushButton *now = new QPushButton(T("backuptab.back_up_now_to_folder"));
     now->setObjectName(QStringLiteral("backUpNow"));
-    now->setToolTip(tr("For example to a USB stick, to keep a copy away from this PC"));
-    QPushButton *open = new QPushButton(tr("&Open the backup folder"));
+    now->setToolTip(T("backuptab.for_example_to_usb_stick"));
+    QPushButton *open = new QPushButton(T("backuptab.open_backup_folder"));
     open->setObjectName(QStringLiteral("openFolder"));
     backupButtons->addWidget(now);
     backupButtons->addWidget(open);
@@ -80,49 +81,45 @@ BackupTab::BackupTab(Services &services, QWidget *parent)
     automaticLayout->addWidget(m_backupMessage);
     layout->addWidget(automatic, 1);
 
-    QGroupBox *restoreBox = new QGroupBox(tr("Restore"));
+    QGroupBox *restoreBox = new QGroupBox(T("backuptab.restore"));
     QFormLayout *restoreForm = new QFormLayout(restoreBox);
-    QLabel *help = ui::plainLabel(tr("Restoring replaces all the data on this PC with the backup. The data as it is now "
-                                     "is kept in the backup folder first. Restaurant Manager then starts again; sign in "
-                                     "with the username and password that were in use when the backup was made."));
+    QLabel *help = ui::hintLabel(T("backuptab.restoring_replaces_all_data_on"));
     help->setWordWrap(true);
     restoreForm->addRow(help);
     m_file = new QLineEdit;
     m_file->setObjectName(QStringLiteral("restoreFile"));
-    QPushButton *browseButton = new QPushButton(tr("Bro&wse..."));
+    QPushButton *browseButton = new QPushButton(T("backuptab.browse"));
     browseButton->setObjectName(QStringLiteral("browse"));
-    QPushButton *checkButton = new QPushButton(tr("&Check"));
+    QPushButton *checkButton = new QPushButton(T("backuptab.check"));
     checkButton->setObjectName(QStringLiteral("check"));
     QHBoxLayout *fileRow = new QHBoxLayout;
     fileRow->addWidget(m_file, 1);
     fileRow->addWidget(browseButton);
     fileRow->addWidget(checkButton);
-    restoreForm->addRow(tr("Backup &file:"), fileRow);
+    restoreForm->addRow(T("backuptab.backup_file"), fileRow);
     m_check = ui::plainLabel();
     m_check->setObjectName(QStringLiteral("checkResult"));
     m_check->setWordWrap(true);
     restoreForm->addRow(m_check);
     m_password = ui::passwordEdit();
     m_password->setObjectName(QStringLiteral("restorePassword"));
-    m_restore = new QPushButton(tr("&Restore..."));
+    m_restore = new QPushButton(T("backuptab.restore_2"));
     m_restore->setObjectName(QStringLiteral("restore"));
     m_restore->setEnabled(false);
     QHBoxLayout *passwordRow = new QHBoxLayout;
     passwordRow->addWidget(m_password, 1);
     passwordRow->addWidget(m_restore);
-    restoreForm->addRow(tr("Your &password:"), passwordRow);
+    restoreForm->addRow(T("backuptab.your_password"), passwordRow);
     m_restoreMessage = ui::messageLabel();
     restoreForm->addRow(m_restoreMessage);
     layout->addWidget(restoreBox);
 
-    QGroupBox *demo = new QGroupBox(tr("Demo data"));
+    QGroupBox *demo = new QGroupBox(T("backuptab.demo_data"));
     QVBoxLayout *demoLayout = new QVBoxLayout(demo);
-    QLabel *demoHelp = ui::plainLabel(tr("To try Restaurant Manager, fill a new, empty database with two months of example "
-                                         "suppliers, menu, deliveries, sales and payments. Use a separate data folder for "
-                                         "this, not your restaurant's real data."));
+    QLabel *demoHelp = ui::hintLabel(T("backuptab.to_try_restaurant_manager_fill"));
     demoHelp->setWordWrap(true);
     demoLayout->addWidget(demoHelp);
-    m_demo = new QPushButton(tr("&Load demo data"));
+    m_demo = new QPushButton(T("backuptab.load_demo_data"));
     m_demo->setObjectName(QStringLiteral("loadDemo"));
     QHBoxLayout *demoRow = new QHBoxLayout;
     demoRow->addWidget(m_demo);
@@ -152,8 +149,7 @@ void BackupTab::refresh()
 {
     m_model->removeRows(0, m_model->rowCount());
     try {
-        m_folder->setText(tr("A backup is made automatically in %1 on the first start each day, and the last %2 are "
-                             "kept.")
+        m_folder->setText(T("backuptab.backup_is_made_automatically_in")
                               .arg(QDir::toNativeSeparators(m_services.backup().backupDirectory()))
                               .arg(BackupService::kKeepDaily));
         for (const BackupFile &f : m_services.backup().dailyBackups()) {
@@ -172,7 +168,7 @@ bool BackupTab::backUpTo(const QString &folder)
     try {
         ui::BusyCursor busy;
         const QString path = m_services.backup().backupTo(folder);
-        ui::setMessage(m_backupMessage, tr("Backed up to %1.").arg(QDir::toNativeSeparators(path)), false);
+        ui::setMessage(m_backupMessage, T("backuptab.backed_up_to").arg(QDir::toNativeSeparators(path)), false);
     } catch (const Error &e) {
         ui::setMessage(m_backupMessage, e.message());
         return false;
@@ -182,7 +178,7 @@ bool BackupTab::backUpTo(const QString &folder)
 
 void BackupTab::chooseFolder()
 {
-    const QString folder = QFileDialog::getExistingDirectory(this, tr("Back up to"), QDir::homePath());
+    const QString folder = QFileDialog::getExistingDirectory(this, T("backuptab.back_up_to"), QDir::homePath());
     if (!folder.isEmpty())
         backUpTo(folder);
 }
@@ -199,8 +195,8 @@ void BackupTab::browse()
     QString start = m_file->text();
     if (start.isEmpty())
         start = m_services.backup().backupDirectory();
-    const QString path = QFileDialog::getOpenFileName(this, tr("Choose a backup"), start,
-                                                      tr("Restaurant Manager backups (*.db);;All files (*)"));
+    const QString path = QFileDialog::getOpenFileName(this, T("backuptab.choose_backup"), start,
+                                                      T("backuptab.restaurant_manager_backups_db_all"));
     if (path.isEmpty())
         return;
     m_file->setText(QDir::toNativeSeparators(path));
@@ -219,7 +215,7 @@ bool BackupTab::checkFile(const QString &path)
     m_file->blockSignals(false);
     ui::setMessage(m_restoreMessage, QString());
     if (path.isEmpty()) {
-        m_check->setText(tr("Choose a backup file first."));
+        m_check->setText(T("backuptab.choose_backup_file_first"));
         return false;
     }
     BackupCheck c;
@@ -228,15 +224,14 @@ bool BackupTab::checkFile(const QString &path)
         c = BackupService::check(path);
     }
     if (!c.ok) {
-        m_check->setText(tr("This backup can't be restored:\n%1").arg(c.problems.join(QLatin1Char('\n'))));
+        m_check->setText(T("backuptab.this_backup_can_t_be").arg(c.problems.join(QLatin1Char('\n'))));
         m_restore->setEnabled(false);
         m_checkedFile.clear();
         return false;
     }
-    m_check->setText(tr("The backup passed every check: %1, signed in as %2, last changed %3. It holds %4 "
-                        "ingredients, %5 dishes, %6 days of sales and %7 deliveries.")
-                         .arg(c.restaurantName.isEmpty() ? tr("(no restaurant name)") : c.restaurantName, c.username,
-                              c.lastChange.isValid() ? localTime(c.lastChange) : tr("unknown"))
+    m_check->setText(T("backuptab.backup_passed_every_check_signed")
+                         .arg(c.restaurantName.isEmpty() ? T("backuptab.no_restaurant_name") : c.restaurantName, c.username,
+                              c.lastChange.isValid() ? localTime(c.lastChange) : T("backuptab.unknown"))
                          .arg(c.ingredients)
                          .arg(c.dishes)
                          .arg(c.salesDays)
@@ -249,7 +244,7 @@ bool BackupTab::checkFile(const QString &path)
 bool BackupTab::restore(const QString &password)
 {
     if (m_checkedFile.isEmpty()) {
-        ui::setMessage(m_restoreMessage, tr("Check the backup first."));
+        ui::setMessage(m_restoreMessage, T("backuptab.check_backup_first"));
         return false;
     }
     try {
@@ -258,14 +253,13 @@ bool BackupTab::restore(const QString &password)
         case AccountService::Result::Ok:
             break;
         case AccountService::Result::Wrong:
-            ui::setMessage(m_restoreMessage, tr("That password is wrong."));
+            ui::setMessage(m_restoreMessage, T("backuptab.that_password_is_wrong"));
             return false;
         case AccountService::Result::MustWait:
-            ui::setMessage(m_restoreMessage, tr("Too many wrong passwords. Try again in %1.").arg(ui::formatWait(wait)));
+            ui::setMessage(m_restoreMessage, T("backuptab.too_many_wrong_passwords_try").arg(ui::formatWait(wait)));
             return false;
         }
-        if (!ui::confirm(this, tr("Replace all the data on this PC with the backup %1?\n\nThe data as it is now is kept "
-                                  "in the backup folder. Restaurant Manager will start again.")
+        if (!ui::confirm(this, T("backuptab.replace_all_data_on_this")
                                    .arg(QFileInfo(m_checkedFile).fileName())))
             return false;
         ui::BusyCursor busy;
@@ -275,7 +269,7 @@ bool BackupTab::restore(const QString &password)
         return false;
     }
     m_password->clear();
-    ui::setMessage(m_restoreMessage, tr("The backup will be restored when Restaurant Manager starts again."), false);
+    ui::setMessage(m_restoreMessage, T("backuptab.backup_will_be_restored_when"), false);
     emit restoreStaged();
     return true;
 }
@@ -287,13 +281,12 @@ void BackupTab::restoreClicked()
 
 void BackupTab::loadDemo()
 {
-    if (!ui::confirm(this, tr("Fill this database with two months of demo data? Only do this in a data folder used for "
-                              "trying the app.")))
+    if (!ui::confirm(this, T("backuptab.fill_this_database_with_two")))
         return;
     try {
         ui::BusyCursor busy;
         DemoData::load(m_services);
-        ui::setMessage(m_demoMessage, tr("Demo data loaded. Have a look at the Home and Reports pages."), false);
+        ui::setMessage(m_demoMessage, T("backuptab.demo_data_loaded_have_look"), false);
     } catch (const Error &e) {
         ui::setMessage(m_demoMessage, e.message());
     }
@@ -316,25 +309,25 @@ AuditTab::AuditTab(Services &services, QWidget *parent)
     m_to->setObjectName(QStringLiteral("to"));
     m_action = new QComboBox;
     m_action->setObjectName(QStringLiteral("action"));
-    m_action->addItem(tr("Everything"), QString());
+    m_action->addItem(T("backuptab.everything"), QString());
     for (const QString &code : AuditLog::actions())
         m_action->addItem(AuditLog::actionName(code), code);
     m_search = new QLineEdit;
     m_search->setObjectName(QStringLiteral("search"));
-    m_search->setPlaceholderText(tr("Search the details"));
+    m_search->setPlaceholderText(T("backuptab.search_details"));
     m_search->setClearButtonEnabled(true);
-    filters->addWidget(ui::plainLabel(tr("From:")));
+    filters->addWidget(ui::plainLabel(T("backuptab.from")));
     filters->addWidget(m_from);
-    filters->addWidget(ui::plainLabel(tr("To:")));
+    filters->addWidget(ui::plainLabel(T("backuptab.to")));
     filters->addWidget(m_to);
-    filters->addWidget(ui::plainLabel(tr("What:")));
+    filters->addWidget(ui::plainLabel(T("backuptab.what")));
     filters->addWidget(m_action);
     filters->addWidget(m_search, 1);
     layout->addLayout(filters);
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("auditTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("When") << tr("What") << tr("Details"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("backuptab.when") << T("backuptab.what_2") << T("backuptab.details"));
     m_table->setModel(m_model);
     m_table->setWordWrap(true);
     layout->addWidget(m_table, 1);
@@ -365,9 +358,9 @@ void AuditTab::refresh()
                                                         << ui::cell(e.details));
         }
         m_summary->setText(entries.size() >= filter.limit
-                               ? tr("The newest %1 entries are shown. Narrow the dates or the search to see others.")
+                               ? T("backuptab.newest_entries_are_shown_narrow")
                                      .arg(filter.limit)
-                               : tr("%n entr(ies).", nullptr, entries.size()));
+                               : T("backuptab.entries", entries.size()));
     } catch (const Error &e) {
         m_summary->setText(e.message());
     }

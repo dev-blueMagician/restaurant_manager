@@ -1,4 +1,5 @@
 #include "currenciestab.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -29,27 +30,27 @@ CurrencyDialog::CurrencyDialog(Services &services, const QString &code, QWidget 
     , m_code(code)
 {
     ui::prepareDialog(this);
-    setWindowTitle(code.isEmpty() ? tr("Add currency") : tr("Edit %1").arg(code));
+    setWindowTitle(code.isEmpty() ? T("currenciestab.add_currency") : T("currenciestab.edit").arg(code));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     QFormLayout *form = new QFormLayout;
     m_codeEdit = new QLineEdit;
     m_codeEdit->setObjectName(QStringLiteral("code"));
     m_codeEdit->setMaxLength(3);
-    form->addRow(tr("&Code:"), m_codeEdit);
+    form->addRow(T("currenciestab.code"), m_codeEdit);
     m_name = new QLineEdit;
     m_name->setObjectName(QStringLiteral("name"));
     m_name->setMaxLength(60);
-    form->addRow(tr("&Name:"), m_name);
+    form->addRow(T("currenciestab.name"), m_name);
     m_symbol = new QLineEdit;
     m_symbol->setObjectName(QStringLiteral("symbol"));
     m_symbol->setMaxLength(8);
-    form->addRow(tr("&Symbol:"), m_symbol);
+    form->addRow(T("currenciestab.symbol"), m_symbol);
     m_decimals = new QSpinBox;
     m_decimals->setObjectName(QStringLiteral("decimals"));
     m_decimals->setRange(0, 3);
     m_decimals->setValue(2);
-    form->addRow(tr("&Decimal places:"), m_decimals);
+    form->addRow(T("currenciestab.decimal_places"), m_decimals);
     layout->addLayout(form);
 
     if (!code.isEmpty()) {
@@ -63,10 +64,8 @@ CurrencyDialog::CurrencyDialog(Services &services, const QString &code, QWidget 
         m_codeEdit->setReadOnly(!(isHome && canChange));
         m_decimals->setEnabled(canChange);
         if (!canChange) {
-            QLabel *note = ui::plainLabel(isHome ? tr("The code and decimal places of the home currency are fixed once "
-                                                      "money or exchange rates have been recorded.")
-                                                 : tr("The decimal places are fixed once money has been recorded in "
-                                                      "this currency."));
+            QLabel *note = ui::hintLabel(isHome ? T("currenciestab.code_and_decimal_places_of")
+                                                 : T("currenciestab.decimal_places_are_fixed_once"));
             note->setWordWrap(true);
             layout->addWidget(note);
         }
@@ -104,26 +103,24 @@ CurrenciesTab::CurrenciesTab(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("currenciesTab"));
     QVBoxLayout *layout = new QVBoxLayout(this);
 
-    QLabel *intro = ui::plainLabel(tr("Each amount is recorded in one currency together with its value in the home "
-                                      "currency. Rates are entered by hand and kept by date; changing a rate never "
-                                      "changes amounts already recorded."));
+    QLabel *intro = ui::plainLabel(T("currenciestab.each_amount_is_recorded_in"));
     intro->setWordWrap(true);
     layout->addWidget(intro);
 
     m_currencies = ui::tableView();
     m_currencies->setObjectName(QStringLiteral("currenciesTable"));
     m_currencyModel = new QStandardItemModel(this);
-    m_currencyModel->setHorizontalHeaderLabels(QStringList() << tr("Code") << tr("Name") << tr("Symbol")
-                                                             << tr("Decimals") << tr("Status") << tr("Latest rate"));
+    m_currencyModel->setHorizontalHeaderLabels(QStringList() << T("currenciestab.code_2") << T("currenciestab.name_2") << T("currenciestab.symbol_2")
+                                                             << T("currenciestab.decimals") << T("currenciestab.status") << T("currenciestab.latest_rate"));
     m_currencies->setModel(m_currencyModel);
     layout->addWidget(m_currencies, 2);
 
     QHBoxLayout *currencyButtons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&Add currency..."));
+    QPushButton *add = new QPushButton(T("currenciestab.add_currency_2"));
     add->setObjectName(QStringLiteral("addCurrency"));
-    QPushButton *edit = new QPushButton(tr("&Edit..."));
+    QPushButton *edit = new QPushButton(T("currenciestab.edit_2"));
     edit->setObjectName(QStringLiteral("editCurrency"));
-    m_toggle = new QPushButton(tr("&Deactivate"));
+    m_toggle = new QPushButton(T("currenciestab.deactivate"));
     m_toggle->setObjectName(QStringLiteral("toggleCurrency"));
     currencyButtons->addWidget(add);
     currencyButtons->addWidget(edit);
@@ -131,14 +128,14 @@ CurrenciesTab::CurrenciesTab(Services &services, QWidget *parent)
     currencyButtons->addStretch(1);
     layout->addLayout(currencyButtons);
 
-    QGroupBox *ratesBox = new QGroupBox(tr("Exchange rates"));
+    QGroupBox *ratesBox = new QGroupBox(T("currenciestab.exchange_rates"));
     QVBoxLayout *ratesLayout = new QVBoxLayout(ratesBox);
     m_ratesTitle = ui::plainLabel();
     ratesLayout->addWidget(m_ratesTitle);
     m_rates = ui::tableView();
     m_rates->setObjectName(QStringLiteral("ratesTable"));
     m_rateModel = new QStandardItemModel(this);
-    m_rateModel->setHorizontalHeaderLabels(QStringList() << tr("Date") << tr("Rate"));
+    m_rateModel->setHorizontalHeaderLabels(QStringList() << T("currenciestab.date") << T("currenciestab.rate"));
     m_rates->setModel(m_rateModel);
     ratesLayout->addWidget(m_rates);
     QHBoxLayout *rateForm = new QHBoxLayout;
@@ -146,14 +143,14 @@ CurrenciesTab::CurrenciesTab(Services &services, QWidget *parent)
     m_rateDate->setObjectName(QStringLiteral("rateDate"));
     m_rate = new QLineEdit;
     m_rate->setObjectName(QStringLiteral("rate"));
-    m_rate->setPlaceholderText(tr("for example 32.45"));
-    m_saveRate = new QPushButton(tr("&Save rate"));
+    m_rate->setPlaceholderText(T("currenciestab.for_example_32_45"));
+    m_saveRate = new QPushButton(T("currenciestab.save_rate"));
     m_saveRate->setObjectName(QStringLiteral("saveRate"));
-    m_deleteRate = new QPushButton(tr("De&lete rate"));
+    m_deleteRate = new QPushButton(T("currenciestab.delete_rate"));
     m_deleteRate->setObjectName(QStringLiteral("deleteRate"));
-    QLabel *dateLabel = new QLabel(tr("Da&te:"));
+    QLabel *dateLabel = new QLabel(T("currenciestab.date_2"));
     dateLabel->setBuddy(m_rateDate);
-    QLabel *rateLabel = new QLabel(tr("&Rate:"));
+    QLabel *rateLabel = new QLabel(T("currenciestab.rate_2"));
     rateLabel->setBuddy(m_rate);
     rateForm->addWidget(dateLabel);
     rateForm->addWidget(m_rateDate);
@@ -193,14 +190,14 @@ void CurrenciesTab::refresh()
     m_currencyModel->removeRows(0, m_currencyModel->rowCount());
     try {
         for (const CurrencyInfo &info : m_services.currencies().list(true)) {
-            QString status = info.home ? tr("Home currency") : (info.active ? tr("Active") : tr("Inactive"));
+            QString status = info.home ? T("currenciestab.home_currency") : (info.active ? T("currenciestab.active") : T("currenciestab.inactive"));
             QString latest;
             if (info.hasRate)
-                latest = tr("%1 on %2")
+                latest = T("currenciestab.on")
                              .arg(m_services.currencies().describeRate(info.currency.code, info.latestRate.rate),
                                   toDateText(info.latestRate.date));
             else if (!info.home)
-                latest = tr("No rate yet");
+                latest = T("currenciestab.no_rate_yet");
             m_currencyModel->appendRow(QList<QStandardItem *>()
                                        << ui::cell(info.currency.code) << ui::cell(info.currency.name)
                                        << ui::cell(info.currency.symbol)
@@ -232,10 +229,9 @@ void CurrenciesTab::showRates()
         if (code.isEmpty())
             m_ratesTitle->setText(QString());
         else if (!foreign)
-            m_ratesTitle->setText(tr("%1 is the home currency, so it has no exchange rate.").arg(code));
+            m_ratesTitle->setText(T("currenciestab.is_home_currency_so_it").arg(code));
         else
-            m_ratesTitle->setText(tr("How many %1 one %2 is worth, by date. The latest rate on or before an entry's "
-                                     "date is used for it.")
+            m_ratesTitle->setText(T("currenciestab.how_many_one_is_worth")
                                       .arg(home, code));
         if (foreign) {
             for (const ExchangeRate &rate : m_services.currencies().rates(code)) {
@@ -251,7 +247,7 @@ void CurrenciesTab::showRates()
             if (info.currency.code == code)
                 active = info.active;
         }
-        m_toggle->setText(active ? tr("&Deactivate") : tr("Ac&tivate"));
+        m_toggle->setText(active ? T("currenciestab.deactivate") : T("currenciestab.activate"));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -295,8 +291,8 @@ void CurrenciesTab::toggleActive()
                 active = info.active;
         }
         m_services.currencies().setActive(code, !active);
-        ui::setMessage(m_message, active ? tr("%1 deactivated. It is kept for amounts already recorded.").arg(code)
-                                         : tr("%1 activated.").arg(code),
+        ui::setMessage(m_message, active ? T("currenciestab.deactivated_it_is_kept_for").arg(code)
+                                         : T("currenciestab.activated").arg(code),
                        false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -309,7 +305,7 @@ void CurrenciesTab::saveRate()
     const QString code = selectedCode();
     qint64 rate = 0;
     if (!parseRate(m_rate->text(), &rate)) {
-        ui::setMessage(m_message, tr("Enter the rate as a number above zero, with up to 10 decimals, such as 32.45."));
+        ui::setMessage(m_message, T("currenciestab.enter_rate_as_number_above"));
         return;
     }
     try {
@@ -319,7 +315,7 @@ void CurrenciesTab::saveRate()
         return;
     }
     m_rate->clear();
-    ui::setMessage(m_message, tr("Rate saved."), false);
+    ui::setMessage(m_message, T("currenciestab.rate_saved"), false);
     refresh();
 }
 
@@ -327,10 +323,10 @@ void CurrenciesTab::deleteRate()
 {
     const qint64 id = ui::selectedId(m_rates);
     if (id == 0) {
-        ui::setMessage(m_message, tr("Choose the rate to delete."));
+        ui::setMessage(m_message, T("currenciestab.choose_rate_to_delete"));
         return;
     }
-    if (!ui::confirm(this, tr("Delete this rate? Amounts already recorded keep the rate they were entered with.")))
+    if (!ui::confirm(this, T("currenciestab.delete_this_rate_amounts_already")))
         return;
     try {
         m_services.currencies().deleteRate(id);
@@ -338,7 +334,7 @@ void CurrenciesTab::deleteRate()
         ui::setMessage(m_message, e.message());
         return;
     }
-    ui::setMessage(m_message, tr("Rate deleted."), false);
+    ui::setMessage(m_message, T("currenciestab.rate_deleted"), false);
     refresh();
 }
 

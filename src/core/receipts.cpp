@@ -1,4 +1,5 @@
 #include "receipts.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -122,15 +123,15 @@ ReceiptCalc ReceiptService::calculate(const ReceiptInput &in) const
 {
     const Supplier supplier = m_suppliers.get(in.supplierId);
     if (!supplier.active)
-        throw Error(tr("%1 has been deactivated.").arg(supplier.name));
+        throw Error(T("receipts.has_been_deactivated").arg(supplier.name));
     if (in.lines.isEmpty())
-        throw Error(tr("Add at least one line to the delivery."));
+        throw Error(T("receipts.add_at_least_one_line"));
     if (!in.date.isValid())
-        throw Error(tr("Enter the date the delivery arrived."));
+        throw Error(T("receipts.enter_date_delivery_arrived"));
     if (!in.invoiceDate.isValid())
-        throw Error(tr("Enter the invoice date."));
+        throw Error(T("receipts.enter_invoice_date"));
     if (in.discount < 0 || in.charges < 0)
-        throw Error(tr("The discount and charges can't be below zero."));
+        throw Error(T("receipts.discount_and_charges_can_t"));
 
     const Currency home = m_currencies.home();
     const Currency currency = m_currencies.find(in.currency);
@@ -138,19 +139,19 @@ ReceiptCalc ReceiptService::calculate(const ReceiptInput &in) const
     for (const CurrencyInfo &info : m_currencies.list(false))
         currencyActive = currencyActive || info.currency.code == currency.code;
     if (!currency.isValid() || !currencyActive)
-        throw Error(tr("Choose an active currency for the delivery."));
+        throw Error(T("receipts.choose_active_currency_for_delivery"));
     const bool isHome = currency.code == home.code;
     const qint64 rate = isHome ? kRateOne : in.rate;
     if (rate <= 0)
-        throw Error(tr("Enter the exchange rate for %1: how many %2 one %1 is worth.").arg(currency.code, home.code));
+        throw Error(T("receipts.enter_exchange_rate_for_how").arg(currency.code, home.code));
 
     PurchaseOrder order;
     if (in.orderId != 0) {
         order = m_orders.get(in.orderId);
         if (order.supplierId != supplier.id)
-            throw Error(tr("%1 is an order to another supplier.").arg(order.number()));
+            throw Error(T("receipts.is_order_to_another_supplier").arg(order.number()));
         if (!order.isOpen())
-            throw Error(tr("%1 is %2, so nothing can be delivered against it.")
+            throw Error(T("receipts.is_so_nothing_can_be")
                             .arg(order.number(), OrderService::statusText(order.status).toLower()));
     }
 
@@ -160,26 +161,26 @@ ReceiptCalc ReceiptService::calculate(const ReceiptInput &in) const
     for (const ReceiptLineInput &line : in.lines) {
         const SupplierItem item = m_suppliers.item(line.itemId);
         if (item.supplierId != supplier.id)
-            throw Error(tr("%1 isn't in the catalogue of %2.").arg(item.description(), supplier.name));
+            throw Error(T("receipts.isn_t_in_catalogue_of").arg(item.description(), supplier.name));
         if (!item.active)
-            throw Error(tr("%1 has been deactivated in the catalogue.").arg(item.description()));
+            throw Error(T("receipts.has_been_deactivated_in_catalogue").arg(item.description()));
         if (!m_ingredients.get(item.ingredientId).active)
-            throw Error(tr("%1 has been deactivated.").arg(item.ingredientName));
+            throw Error(T("receipts.has_been_deactivated").arg(item.ingredientName));
         if (line.packs <= 0)
-            throw Error(tr("Enter how many packs of %1 arrived.").arg(item.description()));
+            throw Error(T("receipts.enter_how_many_packs_of").arg(item.description()));
         if (line.price < 0)
-            throw Error(tr("A price can't be below zero."));
+            throw Error(T("receipts.price_can_t_be_below"));
         if (line.orderLineId != 0) {
             bool onOrder = false;
             for (const OrderLine &orderLine : order.lines)
                 onOrder = onOrder || (orderLine.id == line.orderLineId && orderLine.itemId == line.itemId);
             if (!onOrder)
-                throw Error(tr("%1 isn't on the order this delivery is against.").arg(item.description()));
+                throw Error(T("receipts.isn_t_on_order_this").arg(item.description()));
         }
         ReceiptLineCalc lc;
         lc.quantity = mulDiv(line.packs, item.packSize, powerOf10(kQuantityScale));
         if (lc.quantity <= 0)
-            throw Error(tr("The quantity of %1 is too small.").arg(item.description()));
+            throw Error(T("receipts.quantity_of_is_too_small").arg(item.description()));
         lc.amount = mulDiv(line.packs, line.price, powerOf10(kQuantityScale));
         calc.subtotal = checkedAdd(calc.subtotal, lc.amount);
         amounts << lc.amount;
@@ -187,7 +188,7 @@ ReceiptCalc ReceiptService::calculate(const ReceiptInput &in) const
         calc.lines << lc;
     }
     if (in.discount > calc.subtotal)
-        throw Error(tr("The discount can't be more than the lines add up to."));
+        throw Error(T("receipts.discount_can_t_be_more"));
 
     // FR-P4: the discount and charges are spread over the lines by value, so they become part of the cost.
     const QList<qint64> discounts = allocate(in.discount, amounts);
@@ -320,7 +321,7 @@ qint64 ReceiptService::post(const ReceiptInput &in, bool saveRate)
         m.kind = MovementKind::Receipt;
         m.quantity = lc.quantity;
         m.value = lc.costHome;
-        m.note = tr("%1 from %2").arg(number(id), supplier.name);
+        m.note = T("receipts.from").arg(number(id), supplier.name);
         m.receiptLineId = lineId;
         m_stock.insertMovement(m);
 
@@ -358,19 +359,19 @@ bool ReceiptService::canReverse(qint64 id, QString *why) const
 {
     const Receipt r = get(id);
     if (r.reversed) {
-        *why = tr("%1 has already been reversed.").arg(r.number());
+        *why = T("receipts.has_already_been_reversed").arg(r.number());
         return false;
     }
     const QDate closed = m_stock.closedThrough();
     if (closed.isValid() && r.date <= closed) {
-        *why = tr("Stock is closed up to %1 by a posted stock count, so %2 can't be reversed.")
+        *why = T("receipts.stock_is_closed_up_to")
                    .arg(toDateText(closed), r.number());
         return false;
     }
     QMap<qint64, qint64> byIngredient;
     for (const ReceiptLine &line : r.lines) {
         if (line.returned > 0) {
-            *why = tr("Returns have been made against %1. Reverse them first.").arg(r.number());
+            *why = T("receipts.returns_have_been_made_against").arg(r.number());
             return false;
         }
         byIngredient[line.ingredientId] += line.quantity;
@@ -378,14 +379,13 @@ bool ReceiptService::canReverse(qint64 id, QString *why) const
     for (auto it = byIngredient.constBegin(); it != byIngredient.constEnd(); ++it) {
         const Ingredient ingredient = m_ingredients.get(it.key());
         if (ingredient.onHand < it.value()) {
-            *why = tr("Some of the %1 from %2 has already been used. Enter the corrected delivery first, then reverse "
-                      "this one.")
+            *why = T("receipts.some_of_from_has_already")
                        .arg(ingredient.name, r.number());
             return false;
         }
     }
     if (m_payments.allocatedTo(id) != 0) {
-        *why = tr("A payment has been allocated to %1, so it can't be reversed. Void the payment first.").arg(r.number());
+        *why = T("receipts.payment_has_been_allocated_to").arg(r.number());
         return false;
     }
     return true;
@@ -394,7 +394,7 @@ bool ReceiptService::canReverse(qint64 id, QString *why) const
 void ReceiptService::reverse(qint64 id, const QString &reason)
 {
     if (reason.trimmed().isEmpty())
-        throw Error(tr("Give the reason for the reversal."));
+        throw Error(T("receipts.give_reason_for_reversal"));
     QString why;
     if (!canReverse(id, &why))
         throw Error(why);
@@ -410,14 +410,14 @@ void ReceiptService::reverse(qint64 id, const QString &reason)
         movement.bind(QStringLiteral(":line"), line.id);
         movement.exec();
         if (!movement.next())
-            throw Error(tr("The stock movement of %1 is missing.").arg(r.number()));
+            throw Error(T("receipts.stock_movement_of_is_missing").arg(r.number()));
         NewMovement m;
         m.ingredientId = line.ingredientId;
         m.date = r.date;
         m.kind = MovementKind::Receipt;
         m.quantity = -movement.int64(1);
         m.value = -movement.int64(2);
-        m.note = tr("Reversal of %1").arg(r.number());
+        m.note = T("receipts.reversal_of").arg(r.number());
         m.receiptLineId = line.id;
         m.reversesId = movement.int64(0);
         m_stock.insertMovement(m);
@@ -469,7 +469,7 @@ Receipt ReceiptService::get(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That delivery no longer exists."));
+        throw Error(T("receipts.that_delivery_no_longer_exists"));
     Receipt r = readReceipt(q);
 
     Query lines(m_db, QStringLiteral("SELECT l.id, l.item_id, coalesce(l.order_line_id, 0), l.ingredient_id, i.name, "
@@ -543,13 +543,13 @@ ReceiptLine ReceiptService::line(qint64 lineId, Receipt *receipt) const
     const QVariant receiptId =
         scalar(m_db, QStringLiteral("SELECT receipt_id FROM receipt_lines WHERE id = %1").arg(lineId));
     if (!receiptId.isValid())
-        throw Error(tr("That delivery line no longer exists."));
+        throw Error(T("receipts.that_delivery_line_no_longer"));
     *receipt = get(receiptId.toLongLong());
     for (const ReceiptLine &line : receipt->lines) {
         if (line.id == lineId)
             return line;
     }
-    throw Error(tr("That delivery line no longer exists."));
+    throw Error(T("receipts.that_delivery_line_no_longer"));
 }
 
 // --- Returns ---
@@ -568,29 +568,29 @@ qint64 ReceiptService::postReturn(const ReturnInput &in)
     Receipt r;
     const ReceiptLine l = line(in.receiptLineId, &r);
     if (r.reversed)
-        throw Error(tr("%1 has been reversed.").arg(r.number()));
+        throw Error(T("receipts.has_been_reversed").arg(r.number()));
     if (in.quantity <= 0)
-        throw Error(tr("Enter the quantity returned."));
+        throw Error(T("receipts.enter_quantity_returned"));
     const qint64 returnable = l.quantity - l.returned;
     if (in.quantity > returnable)
-        throw Error(tr("Only %1 of the %2 from %3 can still be returned.")
+        throw Error(T("receipts.only_of_from_can_still")
                         .arg(formatQuantity(qMax<qint64>(0, returnable), l.unit), l.ingredientName, r.number()));
     const Ingredient ingredient = m_ingredients.get(l.ingredientId);
     if (in.quantity > ingredient.onHand)
-        throw Error(tr("Only %1 of %2 is in stock, so %3 can't be returned.")
+        throw Error(T("receipts.only_of_is_in_stock")
                         .arg(formatQuantity(qMax<qint64>(0, ingredient.onHand), ingredient.unit()), ingredient.name,
                              formatQuantity(in.quantity, ingredient.unit())));
     if (!in.date.isValid())
-        throw Error(tr("Enter the date of the return."));
+        throw Error(T("receipts.enter_date_of_return"));
     if (in.date < r.date)
-        throw Error(tr("A return can't be dated before its delivery, %1.").arg(toDateText(r.date)));
+        throw Error(T("receipts.return_can_t_be_dated").arg(toDateText(r.date)));
     m_stock.checkDateOpen(in.date);
     const QString reason = in.reason.simplified().left(500);
     if (reason.isEmpty())
-        throw Error(tr("Give the reason for the return."));
+        throw Error(T("receipts.give_reason_for_return"));
     const qint64 credit = in.credit < 0 ? defaultCredit(l.id, in.quantity) : in.credit;
     if (credit > l.net - l.credited)
-        throw Error(tr("The credit can't be more than was paid for this line."));
+        throw Error(T("receipts.credit_can_t_be_more"));
     const Currency currency = m_currencies.find(r.currency);
     const qint64 creditHome = toHome(credit, currency, r.rate, m_currencies.home());
 
@@ -614,7 +614,7 @@ qint64 ReceiptService::postReturn(const ReturnInput &in)
     m.kind = MovementKind::Return;
     m.quantity = -in.quantity;
     m.value = -StockService::valueOut(ingredient, in.quantity);
-    m.note = tr("Return to %1 from %2").arg(r.supplierName, r.number());
+    m.note = T("receipts.return_to_from").arg(r.supplierName, r.number());
     m.returnId = id;
     m_stock.insertMovement(m);
 
@@ -637,7 +637,7 @@ SupplierReturn ReceiptService::getReturn(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That return no longer exists."));
+        throw Error(T("receipts.that_return_no_longer_exists"));
     return readReturn(q);
 }
 
@@ -661,10 +661,10 @@ void ReceiptService::reverseReturn(qint64 id)
 {
     const SupplierReturn x = getReturn(id);
     if (x.reversed)
-        throw Error(tr("%1 has already been reversed.").arg(x.number()));
+        throw Error(T("receipts.has_already_been_reversed").arg(x.number()));
     const QDate closed = m_stock.closedThrough();
     if (closed.isValid() && x.date <= closed)
-        throw Error(tr("Stock is closed up to %1 by a posted stock count, so %2 can't be reversed.")
+        throw Error(T("receipts.stock_is_closed_up_to")
                         .arg(toDateText(closed), x.number()));
 
     Transaction transaction(m_db);
@@ -673,14 +673,14 @@ void ReceiptService::reverseReturn(qint64 id)
     movement.bind(QStringLiteral(":id"), id);
     movement.exec();
     if (!movement.next())
-        throw Error(tr("The stock movement of %1 is missing.").arg(x.number()));
+        throw Error(T("receipts.stock_movement_of_is_missing").arg(x.number()));
     NewMovement m;
     m.ingredientId = x.ingredientId;
     m.date = x.date;
     m.kind = MovementKind::Return;
     m.quantity = -movement.int64(1);
     m.value = -movement.int64(2);
-    m.note = tr("Reversal of %1").arg(x.number());
+    m.note = T("receipts.reversal_of").arg(x.number());
     m.returnId = id;
     m.reversesId = movement.int64(0);
     m_stock.insertMovement(m);

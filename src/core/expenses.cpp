@@ -1,4 +1,5 @@
 #include "expenses.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -67,27 +68,27 @@ ExpenseService::ExpenseService(Database &db, AuditLog &audit, CurrencyService &c
 qint64 ExpenseService::record(const ExpenseInput &in, bool saveRate)
 {
     if (!in.date.isValid())
-        throw Error(tr("Enter the date of the expense."));
+        throw Error(T("expenses.enter_date_of_expense"));
     if (in.date > localToday(m_clock))
-        throw Error(tr("An expense can't be dated in the future."));
+        throw Error(T("expenses.expense_can_t_be_dated"));
     if (in.categoryId == 0)
-        throw Error(tr("Choose the category of the expense."));
+        throw Error(T("expenses.choose_category_of_expense"));
     m_lists.checkUsable(in.categoryId, ListKind::ExpenseCategory);
     const QString description = in.description.trimmed();
     if (description.isEmpty())
-        throw Error(tr("Describe the expense, such as \"Electricity for October\"."));
+        throw Error(T("expenses.describe_expense_such_as_electricity"));
     if (description.size() > 200)
-        throw Error(tr("The description can have at most 200 characters."));
+        throw Error(T("expenses.description_can_have_at_most"));
     const Currency home = m_currencies.home();
     const Currency currency = m_currencies.find(in.currency);
     if (!currency.isValid())
-        throw Error(tr("Choose the currency of the expense."));
+        throw Error(T("expenses.choose_currency_of_expense"));
     if (in.amount <= 0)
-        throw Error(tr("Enter the amount."));
+        throw Error(T("expenses.enter_amount"));
     const bool isHome = currency.code == home.code;
     const qint64 rate = isHome ? kRateOne : in.rate;
     if (rate <= 0)
-        throw Error(tr("Enter the exchange rate: how many %1 one %2 is worth.").arg(home.code, currency.code));
+        throw Error(T("expenses.enter_exchange_rate_how_many").arg(home.code, currency.code));
     QString supplierName;
     if (in.supplierId != 0)
         supplierName = m_suppliers.get(in.supplierId).name;
@@ -126,10 +127,10 @@ qint64 ExpenseService::record(const ExpenseInput &in, bool saveRate)
 void ExpenseService::voidExpense(qint64 id, const QString &reason)
 {
     if (reason.trimmed().isEmpty())
-        throw Error(tr("Give the reason for voiding the expense."));
+        throw Error(T("expenses.give_reason_for_voiding_expense"));
     const Expense e = get(id);
     if (e.voided)
-        throw Error(tr("%1 has already been voided.").arg(e.number()));
+        throw Error(T("expenses.has_already_been_voided").arg(e.number()));
     Transaction transaction(m_db);
     Query update(m_db, QStringLiteral("UPDATE expenses SET status = 'voided', voided_at = :now, void_reason = :reason "
                                       "WHERE id = :id"));
@@ -148,7 +149,7 @@ Expense ExpenseService::get(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That expense no longer exists."));
+        throw Error(T("expenses.that_expense_no_longer_exists"));
     return readExpense(q);
 }
 

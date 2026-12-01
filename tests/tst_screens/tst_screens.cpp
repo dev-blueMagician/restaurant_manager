@@ -15,6 +15,7 @@
 #include "homepage.h"
 #include "reports.h"
 #include "reportspage.h"
+#include "theme.h"
 #include "tierstab.h"
 #include "firstrundialog.h"
 #include "lists.h"
@@ -227,6 +228,9 @@ private slots:
     void backupTab();
     void demoDataButton();
     void auditTab();
+
+    // Step 8
+    void themeFonts();
 
 private:
     void createAccount();
@@ -1526,7 +1530,7 @@ void TestScreens::prepDialog()
     QCOMPARE(cellText(table, 0, 1), QStringLiteral("2 L"));
     QCOMPARE(cellText(table, 0, 2), QStringLiteral("NT$ 40"));
     QCOMPARE(cellText(table, 0, 3), QStringLiteral("NT$ 20 per L"));
-    QCOMPARE(cellText(table, 0, 4), QStringLiteral("1 recipe(s)"));
+    QCOMPARE(cellText(table, 0, 4), QStringLiteral("1 recipe"));
     table->selectRow(0);
     find<QPushButton>(&tab, "deletePrep")->click();
     QCOMPARE(rowCount(table), 1); // it is used, so it stays
@@ -2337,7 +2341,41 @@ void TestScreens::auditTab()
     QCOMPARE(rowCount(table), 1);
     find<QLineEdit>(&tab, "search")->setText(QStringLiteral("nothing like this"));
     QCOMPARE(rowCount(table), 0);
-    QCOMPARE(find<QLabel>(&tab, "summary")->text(), QStringLiteral("0 entr(ies)."));
+    QCOMPARE(find<QLabel>(&tab, "summary")->text(), QStringLiteral("0 entries."));
+}
+
+// --- Step 8 ---
+
+void TestScreens::themeFonts()
+{
+    // The built-in theme: two styles and three sizes (FR-T2).
+    QCOMPARE(ui::themeFont(ui::FontStyle::Text, ui::FontSize::Normal).pointSizeF(), 10.0);
+    QCOMPARE(ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Large).pointSizeF(), 14.0);
+    QCOMPARE(ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Normal).weight(), int(QFont::Bold));
+    QCOMPARE(ui::themeFont(ui::FontStyle::Text, ui::FontSize::Small).weight(), int(QFont::Normal));
+    QCOMPARE(ui::headingLabel(QStringLiteral("x"))->font().pointSizeF(), 14.0);
+    QCOMPARE(ui::hintLabel(QStringLiteral("x"))->font().pointSizeF(), 9.0);
+
+    // One change in a theme.json beside the program changes every screen element that uses it.
+    QTemporaryDir dir;
+    QFile file(dir.filePath(QStringLiteral("theme.json")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("{ \"fonts\": { \"heading\": { \"family\": \"Arial\", \"weight\": \"demibold\" } }, "
+               "\"sizes\": { \"large\": 18 } }");
+    file.close();
+    QVERIFY(ui::loadTheme(dir.path()).isEmpty());
+    const QFont heading = ui::headingLabel(QStringLiteral("x"))->font();
+    QCOMPARE(heading.pointSizeF(), 18.0);
+    QCOMPARE(heading.family(), QStringLiteral("Arial"));
+    QCOMPARE(heading.weight(), int(QFont::DemiBold));
+    QCOMPARE(ui::themeFont(ui::FontStyle::Text, ui::FontSize::Normal).pointSizeF(), 10.0); // the rest stays
+
+    // Back to the built-in values, for the other tests.
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write("{ \"fonts\": { \"heading\": { \"family\": \"Segoe UI\", \"weight\": \"bold\" } }, \"sizes\": { \"large\": 14 } }");
+    file.close();
+    ui::loadTheme(dir.path());
+    QCOMPARE(ui::headingLabel(QStringLiteral("x"))->font().pointSizeF(), 14.0);
 }
 
 int main(int argc, char *argv[])

@@ -1,4 +1,5 @@
 #include "ordersui.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -67,17 +68,17 @@ OrderDialog::OrderDialog(Services &services, qint64 orderId, QWidget *parent)
     PurchaseOrder order;
     if (orderId != 0)
         order = services.orders().get(orderId);
-    setWindowTitle(orderId == 0 ? tr("New purchase order") : tr("Purchase order %1").arg(order.number()));
+    setWindowTitle(orderId == 0 ? T("ordersui.new_purchase_order") : T("ordersui.purchase_order").arg(order.number()));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     QFormLayout *form = new QFormLayout;
     m_supplier = new QComboBox;
     m_supplier->setObjectName(QStringLiteral("supplier"));
-    form->addRow(tr("&Supplier:"), m_supplier);
+    form->addRow(T("ordersui.supplier"), m_supplier);
     m_orderDate = ui::dateEdit(order.orderDate.isValid() ? order.orderDate : today);
     m_orderDate->setObjectName(QStringLiteral("orderDate"));
-    form->addRow(tr("&Order date:"), m_orderDate);
-    m_hasExpected = new QCheckBox(tr("&Deliver by:"));
+    form->addRow(T("ordersui.order_date"), m_orderDate);
+    m_hasExpected = new QCheckBox(T("ordersui.deliver_by"));
     m_hasExpected->setObjectName(QStringLiteral("hasExpected"));
     m_expectedDate = ui::dateEdit(order.expectedDate.isValid() ? order.expectedDate : today.addDays(2));
     m_expectedDate->setObjectName(QStringLiteral("expectedDate"));
@@ -85,13 +86,13 @@ OrderDialog::OrderDialog(Services &services, qint64 orderId, QWidget *parent)
     form->addRow(m_hasExpected, m_expectedDate);
     m_currency = new QComboBox;
     m_currency->setObjectName(QStringLiteral("currency"));
-    form->addRow(tr("C&urrency:"), m_currency);
+    form->addRow(T("ordersui.currency"), m_currency);
     layout->addLayout(form);
 
     m_lines = new QTableWidget(0, ColCount);
     m_lines->setObjectName(QStringLiteral("linesTable"));
-    m_lines->setHorizontalHeaderLabels(QStringList() << tr("Item") << tr("Packs") << tr("Price per pack")
-                                                     << tr("Amount"));
+    m_lines->setHorizontalHeaderLabels(QStringList() << T("ordersui.item") << T("ordersui.packs") << T("ordersui.price_per_pack")
+                                                     << T("ordersui.amount"));
     m_lines->verticalHeader()->setVisible(false);
     m_lines->horizontalHeader()->setStretchLastSection(true);
     m_lines->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -104,15 +105,15 @@ OrderDialog::OrderDialog(Services &services, qint64 orderId, QWidget *parent)
     m_newItem->setObjectName(QStringLiteral("newItem"));
     m_newPacks = new QLineEdit;
     m_newPacks->setObjectName(QStringLiteral("newPacks"));
-    m_newPacks->setPlaceholderText(tr("Packs"));
+    m_newPacks->setPlaceholderText(T("ordersui.packs"));
     m_newPrice = new QLineEdit;
     m_newPrice->setObjectName(QStringLiteral("newPrice"));
-    m_newPrice->setPlaceholderText(tr("Price per pack"));
-    QPushButton *add = new QPushButton(tr("Add &line"));
+    m_newPrice->setPlaceholderText(T("ordersui.price_per_pack"));
+    QPushButton *add = new QPushButton(T("ordersui.add_line"));
     add->setObjectName(QStringLiteral("addLine"));
-    QPushButton *remove = new QPushButton(tr("Re&move line"));
+    QPushButton *remove = new QPushButton(T("ordersui.remove_line"));
     remove->setObjectName(QStringLiteral("removeLine"));
-    QLabel *itemLabel = new QLabel(tr("I&tem:"));
+    QLabel *itemLabel = new QLabel(T("ordersui.item_2"));
     itemLabel->setBuddy(m_newItem);
     addRow->addWidget(itemLabel);
     addRow->addWidget(m_newItem, 3);
@@ -126,7 +127,7 @@ OrderDialog::OrderDialog(Services &services, qint64 orderId, QWidget *parent)
     m_note = new QLineEdit(order.note);
     m_note->setObjectName(QStringLiteral("note"));
     m_note->setMaxLength(1000);
-    bottom->addRow(tr("N&ote to the supplier:"), m_note);
+    bottom->addRow(T("ordersui.note_to_supplier"), m_note);
     layout->addLayout(bottom);
     m_total = ui::plainLabel();
     m_total->setObjectName(QStringLiteral("total"));
@@ -245,17 +246,17 @@ void OrderDialog::addLineClicked()
 {
     const qint64 itemId = m_newItem->currentData().toLongLong();
     if (itemId == 0) {
-        ui::setMessage(m_message, tr("This supplier has no catalogue items. Add them on the Suppliers page."));
+        ui::setMessage(m_message, T("ordersui.this_supplier_has_no_catalogue"));
         return;
     }
     for (int row = 0; row < m_lines->rowCount(); ++row) {
         if (m_lines->item(row, ColItem)->data(Qt::UserRole).toLongLong() == itemId) {
-            ui::setMessage(m_message, tr("That item is already on the order. Change its packs instead."));
+            ui::setMessage(m_message, T("ordersui.that_item_is_already_on"));
             return;
         }
     }
     if (m_newPacks->text().trimmed().isEmpty()) {
-        ui::setMessage(m_message, tr("Enter how many packs to order."));
+        ui::setMessage(m_message, T("ordersui.enter_how_many_packs_to"));
         m_newPacks->setFocus();
         return;
     }
@@ -295,8 +296,8 @@ void OrderDialog::updateTotal()
         }
     }
     m_loading = false;
-    m_total->setText(complete ? tr("Total %1").arg(formatMoney(total, currency, MoneyLabel::Code))
-                              : tr("Some lines need a number of packs and a price."));
+    m_total->setText(complete ? T("ordersui.total").arg(formatMoney(total, currency, MoneyLabel::Code))
+                              : T("ordersui.some_lines_need_number_of"));
 }
 
 void OrderDialog::save()
@@ -317,12 +318,12 @@ void OrderDialog::save()
             line.itemId = m_lines->item(row, ColItem)->data(Qt::UserRole).toLongLong();
             const QString name = m_lines->item(row, ColItem)->text();
             if (!parseScaled(m_lines->item(row, ColPacks)->text(), kQuantityScale, &line.packs) || line.packs <= 0) {
-                ui::setMessage(m_message, tr("Enter how many packs of %1 to order.").arg(name));
+                ui::setMessage(m_message, T("ordersui.enter_how_many_packs_of").arg(name));
                 return;
             }
             const QString priceText = m_lines->item(row, ColPrice)->text();
             if (!priceText.trimmed().isEmpty() && !parseMoney(priceText, currency, &line.price)) {
-                ui::setMessage(m_message, tr("The price of %1 isn't an amount in %2.").arg(name, currency.code));
+                ui::setMessage(m_message, T("ordersui.price_of_isn_t_amount").arg(name, currency.code));
                 return;
             }
             order.lines << line;
@@ -349,7 +350,7 @@ OrdersTab::OrdersTab(Services &services, QWidget *parent)
     QHBoxLayout *filters = new QHBoxLayout;
     m_supplier = new QComboBox;
     m_supplier->setObjectName(QStringLiteral("supplierFilter"));
-    m_showClosed = new QCheckBox(tr("Show &received and cancelled"));
+    m_showClosed = new QCheckBox(T("ordersui.show_received_and_cancelled"));
     m_showClosed->setObjectName(QStringLiteral("showClosed"));
     filters->addWidget(m_supplier, 2);
     filters->addWidget(m_showClosed);
@@ -359,27 +360,27 @@ OrdersTab::OrdersTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("ordersTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Number") << tr("Supplier") << tr("Ordered")
-                                                     << tr("Deliver by") << tr("Status") << tr("Total"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("ordersui.number") << T("ordersui.supplier_2") << T("ordersui.ordered")
+                                                     << T("ordersui.deliver_by_2") << T("ordersui.status") << T("ordersui.total_2"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
 
     QHBoxLayout *buttons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New order..."));
+    QPushButton *add = new QPushButton(T("ordersui.new_order"));
     add->setObjectName(QStringLiteral("newOrder"));
-    m_edit = new QPushButton(tr("&Edit..."));
+    m_edit = new QPushButton(T("ordersui.edit"));
     m_edit->setObjectName(QStringLiteral("editOrder"));
-    m_send = new QPushButton(tr("Mark as &sent"));
+    m_send = new QPushButton(T("ordersui.mark_as_sent"));
     m_send->setObjectName(QStringLiteral("markSent"));
-    m_receive = new QPushButton(tr("Rece&ive..."));
+    m_receive = new QPushButton(T("ordersui.receive"));
     m_receive->setObjectName(QStringLiteral("receive"));
-    m_cancel = new QPushButton(tr("&Cancel order..."));
+    m_cancel = new QPushButton(T("ordersui.cancel_order"));
     m_cancel->setObjectName(QStringLiteral("cancelOrder"));
-    m_delete = new QPushButton(tr("&Delete draft"));
+    m_delete = new QPushButton(T("ordersui.delete_draft"));
     m_delete->setObjectName(QStringLiteral("deleteOrder"));
-    m_pdf = new QPushButton(tr("Save &PDF..."));
+    m_pdf = new QPushButton(T("ordersui.save_pdf"));
     m_pdf->setObjectName(QStringLiteral("savePdf"));
-    m_print = new QPushButton(tr("P&rint..."));
+    m_print = new QPushButton(T("ordersui.print"));
     m_print->setObjectName(QStringLiteral("print"));
     for (QPushButton *b : { add, m_edit, m_send, m_receive, m_cancel, m_delete, m_pdf, m_print })
         buttons->addWidget(b);
@@ -409,7 +410,7 @@ void OrdersTab::refresh()
     m_model->removeRows(0, m_model->rowCount());
     try {
         ui::fillSuppliers(m_supplier, m_services.suppliers(), m_supplier->currentData().toLongLong(),
-                          tr("All suppliers"));
+                          T("ordersui.all_suppliers"));
         for (const PurchaseOrder &o : m_services.orders().list(m_supplier->currentData().toLongLong())) {
             const bool closed = o.status == OrderStatus::Received || o.status == OrderStatus::Cancelled;
             if (closed && !m_showClosed->isChecked())
@@ -467,7 +468,7 @@ void OrdersTab::editOrder()
         return;
     try {
         if (m_services.orders().get(id).status != OrderStatus::Draft) {
-            ui::setMessage(m_message, tr("Only a draft can be changed."));
+            ui::setMessage(m_message, T("ordersui.only_draft_can_be_changed"));
             return;
         }
     } catch (const Error &e) {
@@ -486,7 +487,7 @@ void OrdersTab::markSent()
         return;
     try {
         m_services.orders().markSent(id);
-        ui::setMessage(m_message, tr("%1 marked as sent. Its lines can no longer change.").arg(OrderService::number(id)),
+        ui::setMessage(m_message, T("ordersui.marked_as_sent_its_lines").arg(OrderService::number(id)),
                        false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -501,7 +502,7 @@ void OrdersTab::receive()
         return;
     ReceiptDialog dialog(m_services, id, this);
     if (dialog.exec() == QDialog::Accepted)
-        ui::setMessage(m_message, tr("%1 posted.").arg(ReceiptService::number(dialog.receiptId())), false);
+        ui::setMessage(m_message, T("ordersui.posted").arg(ReceiptService::number(dialog.receiptId())), false);
     refresh();
 }
 
@@ -510,7 +511,7 @@ void OrdersTab::cancelOrder()
     const qint64 id = ui::selectedId(m_table);
     if (id == 0)
         return;
-    if (!ui::confirm(this, tr("Cancel %1? Anything not yet delivered won't be expected any more.")
+    if (!ui::confirm(this, T("ordersui.cancel_anything_not_yet_delivered")
                                .arg(OrderService::number(id))))
         return;
     try {
@@ -526,7 +527,7 @@ void OrdersTab::deleteDraft()
     const qint64 id = ui::selectedId(m_table);
     if (id == 0)
         return;
-    if (!ui::confirm(this, tr("Delete the draft %1?").arg(OrderService::number(id))))
+    if (!ui::confirm(this, T("ordersui.delete_draft_2").arg(OrderService::number(id))))
         return;
     try {
         m_services.orders().removeDraft(id);
@@ -552,7 +553,7 @@ bool OrdersTab::exportPdf(qint64 orderId, const QString &path, QString *error) c
     }
     QFileInfo written(path);
     if (!written.exists() || written.size() == 0) {
-        *error = tr("The file couldn't be written.");
+        *error = T("ordersui.file_couldn_t_be_written");
         return false;
     }
     return true;
@@ -564,15 +565,15 @@ void OrdersTab::savePdf()
     if (id == 0)
         return;
     const QString path = QFileDialog::getSaveFileName(
-        this, tr("Save purchase order"), QDir::home().filePath(OrderService::number(id) + QStringLiteral(".pdf")),
-        tr("PDF files (*.pdf)"));
+        this, T("ordersui.save_purchase_order"), QDir::home().filePath(OrderService::number(id) + QStringLiteral(".pdf")),
+        T("ordersui.pdf_files_pdf"));
     if (path.isEmpty())
         return;
     QString error;
     if (exportPdf(id, path, &error))
-        ui::setMessage(m_message, tr("Saved %1.").arg(QDir::toNativeSeparators(path)), false);
+        ui::setMessage(m_message, T("ordersui.saved").arg(QDir::toNativeSeparators(path)), false);
     else
-        ui::setMessage(m_message, tr("The PDF can't be saved: %1").arg(error));
+        ui::setMessage(m_message, T("ordersui.pdf_can_t_be_saved").arg(error));
 }
 
 void OrdersTab::print()

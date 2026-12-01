@@ -1,4 +1,5 @@
 #include "recipeeditor.h"
+#include "texts.h"
 
 #include "decimal.h"
 #include "error.h"
@@ -51,8 +52,8 @@ RecipeEditor::RecipeEditor(Services &services, qint64 ownPrepId, QWidget *parent
     layout->setContentsMargins(0, 0, 0, 0);
     m_table = new QTableWidget(0, ColCount);
     m_table->setObjectName(QStringLiteral("recipeTable"));
-    m_table->setHorizontalHeaderLabels(QStringList() << tr("Ingredient or prep recipe") << tr("Quantity") << tr("Unit")
-                                                     << tr("Yield %") << tr("Stock used"));
+    m_table->setHorizontalHeaderLabels(QStringList() << T("recipeeditor.ingredient_or_prep_recipe") << T("recipeeditor.quantity") << T("recipeeditor.unit")
+                                                     << T("recipeeditor.yield") << T("recipeeditor.stock_used"));
     m_table->verticalHeader()->setVisible(false);
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -65,19 +66,19 @@ RecipeEditor::RecipeEditor(Services &services, qint64 ownPrepId, QWidget *parent
     m_component->setObjectName(QStringLiteral("component"));
     m_quantity = new QLineEdit;
     m_quantity->setObjectName(QStringLiteral("quantity"));
-    m_quantity->setPlaceholderText(tr("Quantity"));
+    m_quantity->setPlaceholderText(T("recipeeditor.quantity"));
     m_unit = ui::plainLabel();
     m_yield = new QLineEdit(QStringLiteral("100"));
     m_yield->setObjectName(QStringLiteral("yield"));
     m_yield->setMaximumWidth(60);
-    QPushButton *add = new QPushButton(tr("&Add"));
+    QPushButton *add = new QPushButton(T("recipeeditor.add"));
     add->setObjectName(QStringLiteral("addComponent"));
-    QPushButton *remove = new QPushButton(tr("Re&move"));
+    QPushButton *remove = new QPushButton(T("recipeeditor.remove"));
     remove->setObjectName(QStringLiteral("removeComponent"));
     addRow->addWidget(m_component, 3);
     addRow->addWidget(m_quantity, 1);
     addRow->addWidget(m_unit);
-    addRow->addWidget(ui::plainLabel(tr("yield %")));
+    addRow->addWidget(ui::plainLabel(T("recipeeditor.yield_2")));
     addRow->addWidget(m_yield);
     addRow->addWidget(add);
     addRow->addWidget(remove);
@@ -106,7 +107,7 @@ void RecipeEditor::fillComponents()
             m_component->addItem(i.name, componentKey(ComponentKind::Ingredient, i.id));
         for (const PrepRecipe &p : m_services.menu().preps()) {
             if (p.id != m_ownPrepId)
-                m_component->addItem(tr("%1 (prep recipe)").arg(p.name), componentKey(ComponentKind::Prep, p.id));
+                m_component->addItem(T("recipeeditor.prep_recipe").arg(p.name), componentKey(ComponentKind::Prep, p.id));
         }
     } catch (const Error &) {
     }
@@ -148,7 +149,7 @@ void RecipeEditor::addLine(ComponentKind kind, qint64 componentId, const QString
     m_loading = true;
     const int row = m_table->rowCount();
     m_table->insertRow(row);
-    QTableWidgetItem *name = readOnly(kind == ComponentKind::Prep ? tr("%1 (prep recipe)").arg(line.componentName)
+    QTableWidgetItem *name = readOnly(kind == ComponentKind::Prep ? T("recipeeditor.prep_recipe").arg(line.componentName)
                                                                   : line.componentName);
     name->setData(RoleKind, int(kind));
     name->setData(RoleId, componentId);
@@ -209,12 +210,12 @@ bool RecipeEditor::lines(QList<RecipeLine> *out, QString *error) const
             line.unit = baseUnit(base);
         if (!parseQuantity(m_table->item(row, ColQuantity)->text(), base, line.unit, &line.quantity)
             || line.quantity <= 0) {
-            *error = tr("Enter a quantity of %1, such as 0.25 (in %2) or 250 g.").arg(name->text(), line.unit.symbol);
+            *error = T("recipeeditor.enter_quantity_of_such_as").arg(name->text(), line.unit.symbol);
             return false;
         }
         qint64 yield = 0;
         if (!parseScaled(m_table->item(row, ColYield)->text(), 2, &yield) || yield <= 0 || yield > 10000) {
-            *error = tr("The yield of %1 must be above 0 and at most 100.").arg(name->text());
+            *error = T("recipeeditor.yield_of_must_be_above").arg(name->text());
             return false;
         }
         line.yield = int(yield);

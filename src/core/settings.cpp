@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "db/database.h"
@@ -69,7 +70,7 @@ int Settings::priceAlertBasisPoints() const
 void Settings::setPriceAlertBasisPoints(int basisPoints)
 {
     if (basisPoints < kMinPriceAlertBasisPoints || basisPoints > kMaxPriceAlertBasisPoints)
-        throw Error(tr("The price alert must be from 0.01% to 100%."));
+        throw Error(T("settings.price_alert_must_be_from"));
     const int old = priceAlertBasisPoints();
     if (old == basisPoints)
         return;
@@ -92,7 +93,7 @@ int Settings::targetFoodCostBasisPoints() const
 void Settings::setTargetFoodCostBasisPoints(int basisPoints)
 {
     if (basisPoints < 1 || basisPoints > 10000)
-        throw Error(tr("The target food cost must be from 0.01% to 100%."));
+        throw Error(T("settings.target_food_cost_must_be"));
     const int old = targetFoodCostBasisPoints();
     if (old == basisPoints)
         return;
@@ -107,9 +108,9 @@ QString Settings::checkRestaurantName(const QString &name)
 {
     const QString trimmed = name.trimmed();
     if (trimmed.isEmpty())
-        throw Error(tr("Enter the restaurant's name."));
+        throw Error(T("settings.enter_restaurant_s_name"));
     if (trimmed.size() > 100)
-        throw Error(tr("The restaurant's name can have at most 100 characters."));
+        throw Error(T("settings.restaurant_s_name_can_have"));
     return trimmed;
 }
 
@@ -118,7 +119,7 @@ void Settings::setRestaurantDetails(const QString &name, const QString &address)
     const QString cleanName = checkRestaurantName(name);
     const QString cleanAddress = address.trimmed();
     if (cleanAddress.size() > 500)
-        throw Error(tr("The address can have at most 500 characters."));
+        throw Error(T("settings.address_can_have_at_most"));
     if (cleanName == restaurantName() && cleanAddress == restaurantAddress())
         return;
 
@@ -132,7 +133,7 @@ void Settings::setRestaurantDetails(const QString &name, const QString &address)
 void Settings::setIdleLockMinutes(int minutes)
 {
     if (minutes < kMinIdleLockMinutes || minutes > kMaxIdleLockMinutes)
-        throw Error(tr("The idle lock time must be from %1 to %2 minutes.")
+        throw Error(T("settings.idle_lock_time_must_be")
                         .arg(kMinIdleLockMinutes)
                         .arg(kMaxIdleLockMinutes));
     const int old = idleLockMinutes();

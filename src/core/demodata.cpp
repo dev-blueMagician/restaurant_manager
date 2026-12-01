@@ -1,4 +1,5 @@
 #include "demodata.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -170,7 +171,7 @@ bool DemoData::canLoad(Services &s)
 void DemoData::load(Services &s)
 {
     if (!canLoad(s))
-        throw Error(tr("Demo data can only be loaded into a new database that has nothing in it yet."));
+        throw Error(T("demodata.demo_data_can_only_be"));
     const QDate today = localToday(s.clock());
     const QDate start = today.addDays(-59);
     const Currency home = s.currencies().home();
@@ -325,7 +326,7 @@ void DemoData::load(Services &s)
         const int item = itemOfIngredient.value(n);
         const qint64 quantity = qMax<qint64>(dailyUse.value(id) * 4, packSizes.at(item));
         s.stock().addOpeningStock(id, start, quantity, mulDiv(quantity, prices.at(item), packSizes.at(item)),
-                                  tr("Demo opening stock"));
+                                  T("demodata.demo_opening_stock"));
     }
 
     const qint64 spoiled = listId(s, ListKind::WasteReason, "Spoiled");
@@ -445,7 +446,7 @@ void DemoData::load(Services &s)
             }
             if (dayIndex % 14 == 6) {
                 sales.otherRevenue = homeMoney(1500);
-                sales.otherNote = tr("Catering order");
+                sales.otherNote = T("demodata.catering_order");
             }
             s.sales().save(sales);
         }
@@ -469,7 +470,7 @@ void DemoData::load(Services &s)
 
         // A count of everything a month ago, which finds some meat and prawns missing.
         if (day == countDay) {
-            const qint64 countId = s.counts().create(day, CountScope::All, 0, tr("Monthly count"));
+            const qint64 countId = s.counts().create(day, CountScope::All, 0, T("demodata.monthly_count"));
             for (const CountLine &line : s.counts().lines(countId)) {
                 qint64 counted = line.expected;
                 if (line.ingredientId == ingredientIds.at(Pork) || line.ingredientId == ingredientIds.at(Prawns))
@@ -488,7 +489,7 @@ void DemoData::load(Services &s)
             ret.receiptLineId = r.lines.first().id;
             ret.date = r.date;
             ret.quantity = toQuantity(s.ingredients().get(ingredientIds.at(Prawns)), "0.5");
-            ret.reason = tr("Thawed on arrival");
+            ret.reason = T("demodata.thawed_on_arrival");
             if (s.ingredients().get(ingredientIds.at(Prawns)).onHand >= ret.quantity)
                 s.receipts().postReturn(ret);
         }
@@ -544,15 +545,15 @@ void DemoData::load(Services &s)
     };
     for (QDate month(start.year(), start.month(), 1); month <= today; month = month.addMonths(1)) {
         const QString name = month.toString(QStringLiteral("MMMM yyyy"));
-        expense(month, rent, tr("Rent for %1").arg(name), 35000, PaymentMethod::BankTransfer);
-        expense(month.addDays(4), wages, tr("Wages, first half of %1").arg(name), 45000, PaymentMethod::BankTransfer);
-        expense(month.addDays(9), utilities, tr("Electricity and water"), 4200, PaymentMethod::BankTransfer);
-        expense(month.addDays(19), wages, tr("Wages, second half of %1").arg(name), 45000, PaymentMethod::BankTransfer);
+        expense(month, rent, T("demodata.rent_for").arg(name), 35000, PaymentMethod::BankTransfer);
+        expense(month.addDays(4), wages, T("demodata.wages_first_half_of").arg(name), 45000, PaymentMethod::BankTransfer);
+        expense(month.addDays(9), utilities, T("demodata.electricity_and_water"), 4200, PaymentMethod::BankTransfer);
+        expense(month.addDays(19), wages, T("demodata.wages_second_half_of").arg(name), 45000, PaymentMethod::BankTransfer);
     }
-    expense(start.addDays(12), marketing, tr("Flyers"), 3000, PaymentMethod::Cash);
+    expense(start.addDays(12), marketing, T("demodata.flyers"), 3000, PaymentMethod::Cash);
 
     // Work in progress: today's count, started but not posted.
-    s.counts().create(today, CountScope::All, 0, tr("Started, not finished"));
+    s.counts().create(today, CountScope::All, 0, T("demodata.started_not_finished"));
 
     s.audit().record(audit::DemoDataLoaded, QStringLiteral("Demo data loaded: two months up to %1.").arg(toDateText(today)));
     transaction.commit();

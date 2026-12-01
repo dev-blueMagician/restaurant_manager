@@ -1,4 +1,5 @@
 #include "ingredientstab.h"
+#include "texts.h"
 
 #include "currencies.h"
 #include "error.h"
@@ -38,7 +39,7 @@ void fillListCombo(QComboBox *combo, ListService &lists, ListKind kind, qint64 c
         if (item.active)
             combo->addItem(item.name, item.id);
         else if (item.id == current)
-            combo->addItem(QCoreApplication::translate("Ingredients", "%1 (inactive)").arg(item.name), item.id);
+            combo->addItem(T("ingredientstab.inactive").arg(item.name), item.id);
     }
     ui::selectData(combo, current);
 }
@@ -47,11 +48,11 @@ QString baseUnitText(BaseUnit base)
 {
     switch (base) {
     case BaseUnit::Gram:
-        return QCoreApplication::translate("Ingredients", "Weight (grams)");
+        return T("ingredientstab.weight_grams");
     case BaseUnit::Millilitre:
-        return QCoreApplication::translate("Ingredients", "Volume (millilitres)");
+        return T("ingredientstab.volume_millilitres");
     case BaseUnit::Piece:
-        return QCoreApplication::translate("Ingredients", "Pieces");
+        return T("ingredientstab.pieces");
     }
     return QString();
 }
@@ -64,7 +65,7 @@ IngredientDialog::IngredientDialog(Services &services, qint64 id, QWidget *paren
     , m_id(id)
 {
     ui::prepareDialog(this);
-    setWindowTitle(id == 0 ? tr("New ingredient") : tr("Edit ingredient"));
+    setWindowTitle(id == 0 ? T("ingredientstab.new_ingredient") : T("ingredientstab.edit_ingredient"));
 
     Ingredient ingredient;
     bool hasHistory = false;
@@ -78,20 +79,20 @@ IngredientDialog::IngredientDialog(Services &services, qint64 id, QWidget *paren
     m_name = new QLineEdit(ingredient.name);
     m_name->setObjectName(QStringLiteral("name"));
     m_name->setMaxLength(100);
-    form->addRow(tr("&Name:"), m_name);
+    form->addRow(T("ingredientstab.name"), m_name);
 
     m_category = new QComboBox;
     m_category->setObjectName(QStringLiteral("category"));
-    fillListCombo(m_category, services.lists(), ListKind::IngredientCategory, ingredient.categoryId, tr("(none)"));
-    form->addRow(tr("&Category:"), m_category);
+    fillListCombo(m_category, services.lists(), ListKind::IngredientCategory, ingredient.categoryId, T("ingredientstab.none"));
+    form->addRow(T("ingredientstab.category"), m_category);
     m_location = new QComboBox;
     m_location->setObjectName(QStringLiteral("location"));
-    fillListCombo(m_location, services.lists(), ListKind::Location, ingredient.locationId, tr("(none)"));
-    form->addRow(tr("Storage &location:"), m_location);
+    fillListCombo(m_location, services.lists(), ListKind::Location, ingredient.locationId, T("ingredientstab.none"));
+    form->addRow(T("ingredientstab.storage_location"), m_location);
     m_supplier = new QComboBox;
     m_supplier->setObjectName(QStringLiteral("supplier"));
-    ui::fillSuppliers(m_supplier, services.suppliers(), ingredient.supplierId, tr("(none)"));
-    form->addRow(tr("Preferred s&upplier:"), m_supplier);
+    ui::fillSuppliers(m_supplier, services.suppliers(), ingredient.supplierId, T("ingredientstab.none"));
+    form->addRow(T("ingredientstab.preferred_supplier"), m_supplier);
 
     m_baseUnit = new QComboBox;
     m_baseUnit->setObjectName(QStringLiteral("baseUnit"));
@@ -99,11 +100,11 @@ IngredientDialog::IngredientDialog(Services &services, qint64 id, QWidget *paren
         m_baseUnit->addItem(baseUnitText(base), int(base));
     ui::selectData(m_baseUnit, int(ingredient.baseUnit));
     m_baseUnit->setEnabled(!hasHistory);
-    form->addRow(tr("&Measured by:"), m_baseUnit);
+    form->addRow(T("ingredientstab.measured_by"), m_baseUnit);
     m_displayUnit = new QComboBox;
     m_displayUnit->setObjectName(QStringLiteral("displayUnit"));
     fillUnits(ingredient.baseUnit, ingredient.displayUnit);
-    form->addRow(tr("&Shown in:"), m_displayUnit);
+    form->addRow(T("ingredientstab.shown_in"), m_displayUnit);
     m_unit = currentUnit();
 
     m_reorderLevel = new QLineEdit;
@@ -112,14 +113,14 @@ IngredientDialog::IngredientDialog(Services &services, qint64 id, QWidget *paren
     QHBoxLayout *levelRow = new QHBoxLayout;
     levelRow->addWidget(m_reorderLevel, 1);
     levelRow->addWidget(m_levelUnit);
-    form->addRow(tr("&Reorder level:"), levelRow);
+    form->addRow(T("ingredientstab.reorder_level"), levelRow);
     m_reorderQuantity = new QLineEdit;
     m_reorderQuantity->setObjectName(QStringLiteral("reorderQuantity"));
     m_quantityUnit = ui::plainLabel();
     QHBoxLayout *quantityRow = new QHBoxLayout;
     quantityRow->addWidget(m_reorderQuantity, 1);
     quantityRow->addWidget(m_quantityUnit);
-    form->addRow(tr("Reorder &quantity:"), quantityRow);
+    form->addRow(T("ingredientstab.reorder_quantity"), quantityRow);
     if (ingredient.reorderLevel > 0)
         m_reorderLevel->setText(formatQuantity(ingredient.reorderLevel, m_unit, false));
     if (ingredient.reorderQuantity > 0)
@@ -131,17 +132,15 @@ IngredientDialog::IngredientDialog(Services &services, qint64 id, QWidget *paren
     m_notes->setObjectName(QStringLiteral("notes"));
     m_notes->setTabChangesFocus(true);
     m_notes->setFixedHeight(m_notes->fontMetrics().lineSpacing() * 3 + 12);
-    form->addRow(tr("N&otes:"), m_notes);
-    m_active = new QCheckBox(tr("&Active"));
+    form->addRow(T("ingredientstab.notes"), m_notes);
+    m_active = new QCheckBox(T("ingredientstab.active"));
     m_active->setObjectName(QStringLiteral("active"));
     m_active->setChecked(ingredient.active);
     form->addRow(QString(), m_active);
     layout->addLayout(form);
 
-    QLabel *help = ui::plainLabel(hasHistory ? tr("This ingredient has stock history, so how it is measured can't "
-                                                  "change. The unit it is shown in can.")
-                                             : tr("Leave the reorder level empty if this ingredient shouldn't appear "
-                                                  "on the low-stock list."));
+    QLabel *help = ui::hintLabel(hasHistory ? T("ingredientstab.this_ingredient_has_stock_history")
+                                             : T("ingredientstab.leave_reorder_level_empty_if"));
     help->setWordWrap(true);
     layout->addWidget(help);
     m_message = ui::messageLabel();
@@ -236,15 +235,15 @@ void IngredientDialog::save()
         QString name;
     };
     const Field fields[] = {
-        { m_reorderLevel, &i.reorderLevel, tr("reorder level") },
-        { m_reorderQuantity, &i.reorderQuantity, tr("reorder quantity") },
+        { m_reorderLevel, &i.reorderLevel, T("ingredientstab.reorder_level_2") },
+        { m_reorderQuantity, &i.reorderQuantity, T("ingredientstab.reorder_quantity_2") },
     };
     for (const Field &field : fields) {
         *field.target = 0;
         if (field.edit->text().trimmed().isEmpty())
             continue;
         if (!parseQuantity(field.edit->text(), unit.base, unit, field.target)) {
-            ui::setMessage(m_message, tr("The %1 isn't a quantity in %2, such as 2.5.").arg(field.name, unit.symbol));
+            ui::setMessage(m_message, T("ingredientstab.isn_t_quantity_in_such").arg(field.name, unit.symbol));
             field.edit->setFocus();
             return;
         }
@@ -272,15 +271,15 @@ IngredientsTab::IngredientsTab(Services &services, QWidget *parent)
     QHBoxLayout *filters = new QHBoxLayout;
     m_search = new QLineEdit;
     m_search->setObjectName(QStringLiteral("search"));
-    m_search->setPlaceholderText(tr("Search by name"));
+    m_search->setPlaceholderText(T("ingredientstab.search_by_name"));
     m_search->setClearButtonEnabled(true);
     m_category = new QComboBox;
     m_category->setObjectName(QStringLiteral("categoryFilter"));
     m_location = new QComboBox;
     m_location->setObjectName(QStringLiteral("locationFilter"));
-    m_showInactive = new QCheckBox(tr("Show &inactive"));
+    m_showInactive = new QCheckBox(T("ingredientstab.show_inactive"));
     m_showInactive->setObjectName(QStringLiteral("showInactive"));
-    QLabel *searchLabel = new QLabel(tr("&Find:"));
+    QLabel *searchLabel = new QLabel(T("ingredientstab.find"));
     searchLabel->setBuddy(m_search);
     filters->addWidget(searchLabel);
     filters->addWidget(m_search, 2);
@@ -292,9 +291,9 @@ IngredientsTab::IngredientsTab(Services &services, QWidget *parent)
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("ingredientsTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Name") << tr("Category") << tr("Location") << tr("On hand")
-                                                     << tr("Stock value") << tr("Average cost") << tr("Reorder level")
-                                                     << tr("Status"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("ingredientstab.name_2") << T("ingredientstab.category_2") << T("ingredientstab.location") << T("ingredientstab.on_hand")
+                                                     << T("ingredientstab.stock_value") << T("ingredientstab.average_cost") << T("ingredientstab.reorder_level_3")
+                                                     << T("ingredientstab.status"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
 
@@ -303,13 +302,13 @@ IngredientsTab::IngredientsTab(Services &services, QWidget *parent)
     layout->addWidget(m_summary);
 
     QHBoxLayout *buttons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New ingredient..."));
+    QPushButton *add = new QPushButton(T("ingredientstab.new_ingredient_2"));
     add->setObjectName(QStringLiteral("newIngredient"));
-    m_edit = new QPushButton(tr("&Edit..."));
+    m_edit = new QPushButton(T("ingredientstab.edit"));
     m_edit->setObjectName(QStringLiteral("editIngredient"));
-    m_toggle = new QPushButton(tr("&Deactivate"));
+    m_toggle = new QPushButton(T("ingredientstab.deactivate"));
     m_toggle->setObjectName(QStringLiteral("toggleIngredient"));
-    m_delete = new QPushButton(tr("De&lete"));
+    m_delete = new QPushButton(T("ingredientstab.delete"));
     m_delete->setObjectName(QStringLiteral("deleteIngredient"));
     buttons->addWidget(add);
     buttons->addWidget(m_edit);
@@ -340,8 +339,8 @@ void IngredientsTab::fillFilters()
 {
     const qint64 category = m_category->count() ? m_category->currentData().toLongLong() : 0;
     const qint64 location = m_location->count() ? m_location->currentData().toLongLong() : 0;
-    fillListCombo(m_category, m_services.lists(), ListKind::IngredientCategory, category, tr("All categories"));
-    fillListCombo(m_location, m_services.lists(), ListKind::Location, location, tr("All locations"));
+    fillListCombo(m_category, m_services.lists(), ListKind::IngredientCategory, category, T("ingredientstab.all_categories"));
+    fillListCombo(m_location, m_services.lists(), ListKind::Location, location, T("ingredientstab.all_locations"));
 }
 
 void IngredientsTab::refresh()
@@ -362,24 +361,24 @@ void IngredientsTab::refresh()
             const Unit unit = i.unit();
             QString status;
             if (!i.active)
-                status = tr("Inactive");
+                status = T("ingredientstab.inactive_2");
             else if (i.onHand < 0)
-                status = tr("Below zero");
+                status = T("ingredientstab.below_zero");
             else if (i.isLow())
-                status = tr("Low");
+                status = T("ingredientstab.low");
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(i.name, false, i.id) << ui::cell(i.categoryName) << ui::cell(i.locationName)
                                << ui::cell(formatQuantity(i.onHand, unit), true)
                                << ui::cell(ui::money(home, i.stockValue), true)
-                               << ui::cell(i.hasCost() ? tr("%1 per %2").arg(ui::money(home, i.averageCostPerUnit()),
+                               << ui::cell(i.hasCost() ? T("ingredientstab.per").arg(ui::money(home, i.averageCostPerUnit()),
                                                                               unit.symbol)
-                                                       : tr("no cost yet"),
+                                                       : T("ingredientstab.no_cost_yet"),
                                            true)
                                << ui::cell(i.reorderLevel > 0 ? formatQuantity(i.reorderLevel, unit) : QString(), true)
                                << ui::cell(status));
             total += i.stockValue;
         }
-        m_summary->setText(tr("%1 ingredients shown, stock value %2.").arg(list.size()).arg(ui::money(home, total)));
+        m_summary->setText(T("ingredientstab.ingredients_shown_stock_value").arg(list.size()).arg(ui::money(home, total)));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -398,7 +397,7 @@ void IngredientsTab::updateButtons()
         return;
     try {
         const Ingredient i = m_services.ingredients().get(id);
-        m_toggle->setText(i.active ? tr("&Deactivate") : tr("Ac&tivate"));
+        m_toggle->setText(i.active ? T("ingredientstab.deactivate") : T("ingredientstab.activate"));
         m_delete->setEnabled(!m_services.ingredients().hasHistory(id));
     } catch (const Error &) {
     }
@@ -435,8 +434,8 @@ void IngredientsTab::toggleActive()
         const Ingredient i = m_services.ingredients().get(id);
         m_services.ingredients().setActive(id, !i.active);
         ui::setMessage(m_message,
-                       i.active ? tr("%1 deactivated. Its history is kept, and it can be activated again.").arg(i.name)
-                                : tr("%1 activated.").arg(i.name),
+                       i.active ? T("ingredientstab.deactivated_its_history_is_kept").arg(i.name)
+                                : T("ingredientstab.activated").arg(i.name),
                        false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -451,10 +450,10 @@ void IngredientsTab::deleteIngredient()
         return;
     try {
         const Ingredient i = m_services.ingredients().get(id);
-        if (!ui::confirm(this, tr("Delete %1? It has never been used, so nothing else changes.").arg(i.name)))
+        if (!ui::confirm(this, T("ingredientstab.delete_it_has_never_been").arg(i.name)))
             return;
         m_services.ingredients().remove(id);
-        ui::setMessage(m_message, tr("%1 deleted.").arg(i.name), false);
+        ui::setMessage(m_message, T("ingredientstab.deleted").arg(i.name), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

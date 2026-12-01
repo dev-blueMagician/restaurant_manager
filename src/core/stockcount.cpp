@@ -1,4 +1,5 @@
 #include "stockcount.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -65,11 +66,11 @@ QString StockCountService::scopeText(CountScope scope)
 {
     switch (scope) {
     case CountScope::All:
-        return tr("All ingredients");
+        return T("stockcount.all_ingredients");
     case CountScope::Category:
-        return tr("One category");
+        return T("stockcount.one_category");
     case CountScope::Location:
-        return tr("One storage location");
+        return T("stockcount.one_storage_location");
     }
     return QString();
 }
@@ -81,8 +82,8 @@ qint64 StockCountService::create(const QDate &date, CountScope scope, qint64 sco
         scopeId = 0;
     } else {
         if (scopeId == 0)
-            throw Error(scope == CountScope::Category ? tr("Choose the category to count.")
-                                                      : tr("Choose the storage location to count."));
+            throw Error(scope == CountScope::Category ? T("stockcount.choose_category_to_count")
+                                                      : T("stockcount.choose_storage_location_to_count"));
         m_lists.checkUsable(scopeId, scope == CountScope::Category ? ListKind::IngredientCategory : ListKind::Location);
     }
 
@@ -93,7 +94,7 @@ qint64 StockCountService::create(const QDate &date, CountScope scope, qint64 sco
         filter.locationId = scopeId;
     const QList<Ingredient> ingredients = m_ingredients.list(filter);
     if (ingredients.isEmpty())
-        throw Error(tr("There are no active ingredients to count there."));
+        throw Error(T("stockcount.there_are_no_active_ingredients"));
 
     Transaction transaction(m_db);
     Query insert(m_db, QStringLiteral("INSERT INTO stock_counts (count_date, scope, scope_id, note, created_at) "
@@ -134,7 +135,7 @@ StockCount StockCountService::get(qint64 id) const
     query.bind(QStringLiteral(":id"), id);
     query.exec();
     if (!query.next())
-        throw Error(tr("That stock count no longer exists."));
+        throw Error(T("stockcount.that_stock_count_no_longer"));
     return readCount(query);
 }
 
@@ -142,7 +143,7 @@ StockCount StockCountService::requireDraft(qint64 countId) const
 {
     const StockCount count = get(countId);
     if (count.posted)
-        throw Error(tr("This stock count has been posted, so it can't be changed."));
+        throw Error(T("stockcount.this_stock_count_has_been"));
     return count;
 }
 
@@ -186,7 +187,7 @@ void StockCountService::setCounted(qint64 countId, qint64 ingredientId, bool isC
 {
     requireDraft(countId);
     if (isCounted && quantity < 0)
-        throw Error(tr("A counted quantity can't be below zero."));
+        throw Error(T("stockcount.counted_quantity_can_t_be"));
     Query query(m_db, QStringLiteral("UPDATE stock_count_lines SET counted = :counted "
                                      "WHERE count_id = :count AND ingredient_id = :ingredient"));
     query.bind(QStringLiteral(":counted"), isCounted ? QVariant(quantity) : nullInteger());
@@ -194,7 +195,7 @@ void StockCountService::setCounted(qint64 countId, qint64 ingredientId, bool isC
     query.bind(QStringLiteral(":ingredient"), ingredientId);
     query.exec();
     if (query.rowsAffected() == 0)
-        throw Error(tr("That ingredient isn't on this stock count."));
+        throw Error(T("stockcount.that_ingredient_isn_t_on"));
 }
 
 int StockCountService::post(qint64 countId)
@@ -203,7 +204,7 @@ int StockCountService::post(qint64 countId)
     m_stock.checkDateOpen(count.date, true);
     const QDate closed = m_stock.closedThrough();
     if (closed.isValid() && count.date < closed)
-        throw Error(tr("A stock count for a later date has already been posted."));
+        throw Error(T("stockcount.stock_count_for_later_date"));
 
     Transaction transaction(m_db);
     int adjustments = 0;

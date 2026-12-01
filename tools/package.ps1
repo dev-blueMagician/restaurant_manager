@@ -49,6 +49,13 @@ Copy-Item "$MinGW\licenses\mingw-w64\COPYING.MinGW-w64-runtime.txt" (Join-Path $
 Copy-Item (Join-Path $root "3rdparty\monocypher\LICENCE.md") (Join-Path $licences "Monocypher.txt")
 Copy-Item (Join-Path $root "docs\README-release.txt") (Join-Path $folder "README.txt")
 
+# The texts and fonts (FR-T1, FR-T2). They are also built into the program; these copies can be edited to change
+# wording or fonts without rebuilding.
+$texts = Join-Path $folder "texts"
+New-Item -ItemType Directory -Force $texts | Out-Null
+Copy-Item (Join-Path $root "resources\texts\en.json") $texts
+Copy-Item (Join-Path $root "resources\theme.json") $folder
+
 # Nothing that belongs to the vendor or to a restaurant.
 foreach ($pattern in @("RMKeygen*", "*.key", "*.rmvk", "issued_keys.csv", "restaurant.db*", "*.log")) {
     if (Get-ChildItem -Path $folder -Recurse -Filter $pattern) { throw "$pattern must not be in the release." }

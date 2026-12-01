@@ -1,4 +1,5 @@
 #include "resetpassworddialog.h"
+#include "texts.h"
 
 #include "account.h"
 #include "error.h"
@@ -27,14 +28,11 @@ ResetPasswordDialog::ResetPasswordDialog(Services &services, const QString &mach
     , m_publicKey(publicKey)
 {
     ui::prepareDialog(this);
-    setWindowTitle(tr("Forgotten password"));
+    setWindowTitle(T("resetpassworddialog.forgotten_password"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->addWidget(ui::headingLabel(tr("Reset the password")));
-    QLabel *steps = ui::plainLabel(tr("1. Send the request code below to your vendor. They will check who you are "
-                                      "before they reply.\n"
-                                      "2. Paste the reset code they send back.\n"
-                                      "3. Choose a new password."));
+    layout->addWidget(ui::headingLabel(T("resetpassworddialog.reset_password")));
+    QLabel *steps = ui::plainLabel(T("resetpassworddialog.1_send_request_code_below"));
     steps->setWordWrap(true);
     layout->addWidget(steps);
 
@@ -43,31 +41,30 @@ ResetPasswordDialog::ResetPasswordDialog(Services &services, const QString &mach
     m_request->setObjectName(QStringLiteral("requestCode"));
     m_request->setReadOnly(true);
     m_request->setFont(ui::codeFont());
-    QPushButton *copyButton = new QPushButton(tr("&Copy"));
-    QPushButton *newButton = new QPushButton(tr("&New request"));
+    QPushButton *copyButton = new QPushButton(T("resetpassworddialog.copy"));
+    QPushButton *newButton = new QPushButton(T("resetpassworddialog.new_request"));
     QHBoxLayout *requestRow = new QHBoxLayout;
     requestRow->addWidget(m_request, 1);
     requestRow->addWidget(copyButton);
     requestRow->addWidget(newButton);
-    form->addRow(tr("Request code:"), requestRow);
+    form->addRow(T("resetpassworddialog.request_code"), requestRow);
 
     m_code = new QPlainTextEdit;
     m_code->setObjectName(QStringLiteral("resetCode"));
     m_code->setFont(ui::codeFont());
     m_code->setTabChangesFocus(true);
     m_code->setFixedHeight(m_code->fontMetrics().lineSpacing() * 4 + 12);
-    form->addRow(tr("&Reset code:"), m_code);
+    form->addRow(T("resetpassworddialog.reset_code"), m_code);
 
     m_password = ui::passwordEdit();
     m_password->setObjectName(QStringLiteral("password"));
-    form->addRow(tr("New &password:"), m_password);
+    form->addRow(T("resetpassworddialog.new_password"), m_password);
     m_again = ui::passwordEdit();
     m_again->setObjectName(QStringLiteral("passwordAgain"));
-    form->addRow(tr("Password &again:"), m_again);
+    form->addRow(T("resetpassworddialog.password_again"), m_again);
     layout->addLayout(form);
 
-    QLabel *note = ui::plainLabel(tr("A reset code works only on this PC and only once. Making a new request stops "
-                                     "the code for the old one from working."));
+    QLabel *note = ui::hintLabel(T("resetpassworddialog.reset_code_works_only_on"));
     note->setWordWrap(true);
     layout->addWidget(note);
 
@@ -75,7 +72,7 @@ ResetPasswordDialog::ResetPasswordDialog(Services &services, const QString &mach
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    QPushButton *resetButton = buttons->addButton(tr("&Set new password"), QDialogButtonBox::AcceptRole);
+    QPushButton *resetButton = buttons->addButton(T("resetpassworddialog.set_new_password"), QDialogButtonBox::AcceptRole);
     resetButton->setObjectName(QStringLiteral("reset"));
     resetButton->setDefault(true);
     buttons->addButton(QDialogButtonBox::Cancel);
@@ -87,8 +84,7 @@ ResetPasswordDialog::ResetPasswordDialog(Services &services, const QString &mach
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     if (publicKey.isEmpty())
-        ui::setMessage(m_message, tr("This copy of Restaurant Manager was built without the vendor's public key, so "
-                                     "reset codes can't be checked."));
+        ui::setMessage(m_message, T("resetpassworddialog.this_copy_of_restaurant_manager"));
 
     try {
         QString request = services.account().pendingResetRequest(machineCode);
@@ -116,12 +112,12 @@ void ResetPasswordDialog::copyRequest()
 
 void ResetPasswordDialog::newRequest()
 {
-    if (!ui::confirm(this, tr("Make a new request? A reset code for the current request will stop working.")))
+    if (!ui::confirm(this, T("resetpassworddialog.make_new_request_reset_code")))
         return;
     try {
         showRequest(m_services.account().newResetRequest(m_machineCode));
         m_code->clear();
-        ui::setMessage(m_message, tr("New request made. Send the new code to your vendor."), false);
+        ui::setMessage(m_message, T("resetpassworddialog.new_request_made_send_new"), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

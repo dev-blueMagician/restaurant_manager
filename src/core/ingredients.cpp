@@ -1,4 +1,5 @@
 #include "ingredients.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -108,7 +109,7 @@ Ingredient IngredientService::get(qint64 id) const
     query.bind(QStringLiteral(":id"), id);
     query.exec();
     if (!query.next())
-        throw Error(tr("That ingredient no longer exists."));
+        throw Error(T("ingredients.that_ingredient_no_longer_exists"));
     return readIngredient(query);
 }
 
@@ -117,25 +118,25 @@ void IngredientService::check(Ingredient *i) const
     i->name = i->name.simplified();
     i->notes = i->notes.trimmed();
     if (i->name.isEmpty())
-        throw Error(tr("Enter the ingredient's name."));
+        throw Error(T("ingredients.enter_ingredient_s_name"));
     if (i->name.size() > 100)
-        throw Error(tr("An ingredient's name can have at most 100 characters."));
+        throw Error(T("ingredients.ingredient_s_name_can_have"));
     if (i->notes.size() > 2000)
-        throw Error(tr("The notes can have at most 2000 characters."));
+        throw Error(T("ingredients.notes_can_have_at_most"));
 
     Query same(m_db, QStringLiteral("SELECT id, name FROM ingredients"));
     same.exec();
     while (same.next()) {
         if (same.int64(0) != i->id && same.text(1).compare(i->name, Qt::CaseInsensitive) == 0)
-            throw Error(tr("There is already an ingredient called \"%1\".").arg(same.text(1)));
+            throw Error(T("ingredients.there_is_already_ingredient_called").arg(same.text(1)));
     }
 
     Unit unit;
     if (!findUnit(i->baseUnit, i->displayUnit, &unit))
-        throw Error(tr("%1 isn't a unit for this ingredient.").arg(i->displayUnit));
+        throw Error(T("ingredients.isn_t_unit_for_this").arg(i->displayUnit));
     i->displayUnit = unit.symbol;
     if (i->reorderLevel < 0 || i->reorderQuantity < 0)
-        throw Error(tr("Reorder amounts can't be below zero."));
+        throw Error(T("ingredients.reorder_amounts_can_t_be"));
 
     // A category or location that has been deactivated may stay on an ingredient that already had it.
     qint64 oldCategory = 0, oldLocation = 0, oldSupplier = 0;
@@ -154,9 +155,9 @@ void IngredientService::check(Ingredient *i) const
         supplier.bind(QStringLiteral(":id"), i->supplierId);
         supplier.exec();
         if (!supplier.next())
-            throw Error(tr("That supplier no longer exists."));
+            throw Error(T("ingredients.that_supplier_no_longer_exists"));
         if (supplier.int64(1) == 0)
-            throw Error(tr("%1 has been deactivated.").arg(supplier.text(0)));
+            throw Error(T("ingredients.has_been_deactivated").arg(supplier.text(0)));
     }
 }
 
@@ -196,8 +197,7 @@ void IngredientService::update(const Ingredient &ingredient)
     Ingredient i = ingredient;
     check(&i);
     if (i.baseUnit != old.baseUnit && hasHistory(i.id))
-        throw Error(tr("%1 has stock history, so its base unit can't be changed. You can still change the unit it is "
-                       "shown in.")
+        throw Error(T("ingredients.has_stock_history_so_its")
                         .arg(old.name));
 
     Transaction transaction(m_db);
@@ -258,7 +258,7 @@ void IngredientService::remove(qint64 id)
 {
     const Ingredient i = get(id);
     if (hasHistory(id))
-        throw Error(tr("%1 has been used, so it can only be deactivated.").arg(i.name));
+        throw Error(T("ingredients.has_been_used_so_it").arg(i.name));
     Transaction transaction(m_db);
     Query query(m_db, QStringLiteral("DELETE FROM ingredients WHERE id = :id"));
     query.bind(QStringLiteral(":id"), id);

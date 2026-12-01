@@ -1,4 +1,5 @@
 #include "licence/issuelog.h"
+#include "texts.h"
 
 #include "csv.h"
 #include "error.h"
@@ -16,7 +17,7 @@ void appendIssueLog(const QString &path, const QDateTime &when, const QString &k
     QFile file(path);
     const bool isNew = !file.exists() || file.size() == 0;
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append))
-        throw Error(QCoreApplication::translate("IssueLog", "The log %1 can't be written: %2")
+        throw Error(T("issuelog.log_can_t_be_written")
                         .arg(QDir::toNativeSeparators(path), file.errorString()));
 
     QByteArray out;
@@ -30,7 +31,7 @@ void appendIssueLog(const QString &path, const QDateTime &when, const QString &k
                                  << csvField(machineCode) << csvField(note.simplified()))
                .toUtf8();
     if (file.write(out) != out.size() || !file.flush())
-        throw Error(QCoreApplication::translate("IssueLog", "The log %1 can't be written: %2")
+        throw Error(T("issuelog.log_can_t_be_written")
                         .arg(QDir::toNativeSeparators(path), file.errorString()));
 }
 

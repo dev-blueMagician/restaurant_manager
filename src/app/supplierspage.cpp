@@ -1,4 +1,5 @@
 #include "supplierspage.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -57,7 +58,7 @@ SupplierDialog::SupplierDialog(Services &services, qint64 id, QWidget *parent)
     , m_id(id)
 {
     ui::prepareDialog(this);
-    setWindowTitle(id == 0 ? tr("New supplier") : tr("Edit supplier"));
+    setWindowTitle(id == 0 ? T("supplierspage.new_supplier") : T("supplierspage.edit_supplier"));
     Supplier s;
     if (id != 0)
         s = services.suppliers().get(id);
@@ -69,43 +70,43 @@ SupplierDialog::SupplierDialog(Services &services, qint64 id, QWidget *parent)
     m_name = new QLineEdit(s.name);
     m_name->setObjectName(QStringLiteral("name"));
     m_name->setMaxLength(100);
-    form->addRow(tr("&Name:"), m_name);
+    form->addRow(T("supplierspage.name"), m_name);
     m_contact = new QLineEdit(s.contact);
     m_contact->setObjectName(QStringLiteral("contact"));
-    form->addRow(tr("&Contact person:"), m_contact);
+    form->addRow(T("supplierspage.contact_person"), m_contact);
     m_phone = new QLineEdit(s.phone);
     m_phone->setObjectName(QStringLiteral("phone"));
-    form->addRow(tr("&Phone:"), m_phone);
+    form->addRow(T("supplierspage.phone"), m_phone);
     m_email = new QLineEdit(s.email);
     m_email->setObjectName(QStringLiteral("email"));
-    form->addRow(tr("&Email:"), m_email);
+    form->addRow(T("supplierspage.email"), m_email);
     m_address = textBox(s.address, 3);
     m_address->setObjectName(QStringLiteral("address"));
-    form->addRow(tr("&Address:"), m_address);
+    form->addRow(T("supplierspage.address"), m_address);
     m_taxNumber = new QLineEdit(s.taxNumber);
     m_taxNumber->setObjectName(QStringLiteral("taxNumber"));
-    form->addRow(tr("&Tax or registration number:"), m_taxNumber);
+    form->addRow(T("supplierspage.tax_or_registration_number"), m_taxNumber);
     m_currency = new QComboBox;
     m_currency->setObjectName(QStringLiteral("currency"));
     ui::fillCurrencies(m_currency, services.currencies(), s.currency);
-    form->addRow(tr("C&urrency of invoices:"), m_currency);
+    form->addRow(T("supplierspage.currency_of_invoices"), m_currency);
     m_terms = new QSpinBox;
     m_terms->setObjectName(QStringLiteral("terms"));
     m_terms->setRange(0, 365);
-    m_terms->setSuffix(tr(" days"));
+    m_terms->setSuffix(T("supplierspage.days"));
     m_terms->setValue(s.paymentTerms);
-    form->addRow(tr("Payment te&rms:"), m_terms);
+    form->addRow(T("supplierspage.payment_terms"), m_terms);
     m_rating = new QComboBox;
     m_rating->setObjectName(QStringLiteral("rating"));
-    m_rating->addItem(tr("No rating"), 0);
+    m_rating->addItem(T("supplierspage.no_rating"), 0);
     for (int stars = 1; stars <= 5; ++stars)
-        m_rating->addItem(tr("%1 of 5").arg(stars), stars);
+        m_rating->addItem(T("supplierspage.of_5").arg(stars), stars);
     ui::selectData(m_rating, s.rating);
-    form->addRow(tr("&Quality rating:"), m_rating);
+    form->addRow(T("supplierspage.quality_rating"), m_rating);
     m_notes = textBox(s.notes, 3);
     m_notes->setObjectName(QStringLiteral("notes"));
-    form->addRow(tr("N&otes:"), m_notes);
-    m_active = new QCheckBox(tr("Acti&ve"));
+    form->addRow(T("supplierspage.notes"), m_notes);
+    m_active = new QCheckBox(T("supplierspage.active"));
     m_active->setObjectName(QStringLiteral("active"));
     m_active->setChecked(s.active);
     form->addRow(QString(), m_active);
@@ -155,7 +156,7 @@ SupplierItemDialog::SupplierItemDialog(Services &services, qint64 supplierId, qi
 {
     ui::prepareDialog(this);
     const Supplier supplier = services.suppliers().get(supplierId);
-    setWindowTitle(itemId == 0 ? tr("New item from %1").arg(supplier.name) : tr("Edit item from %1").arg(supplier.name));
+    setWindowTitle(itemId == 0 ? T("supplierspage.new_item_from").arg(supplier.name) : T("supplierspage.edit_item_from").arg(supplier.name));
     SupplierItem item;
     if (itemId != 0)
         item = services.suppliers().item(itemId);
@@ -165,26 +166,26 @@ SupplierItemDialog::SupplierItemDialog(Services &services, qint64 supplierId, qi
     m_ingredient = new QComboBox;
     m_ingredient->setObjectName(QStringLiteral("ingredient"));
     ui::fillIngredients(m_ingredient, services.ingredients(), item.ingredientId);
-    form->addRow(tr("&Ingredient:"), m_ingredient);
+    form->addRow(T("supplierspage.ingredient"), m_ingredient);
     m_code = new QLineEdit(item.code);
     m_code->setObjectName(QStringLiteral("code"));
-    form->addRow(tr("Supplier's &code:"), m_code);
+    form->addRow(T("supplierspage.supplier_s_code"), m_code);
     m_name = new QLineEdit(item.name);
     m_name->setObjectName(QStringLiteral("name"));
-    m_name->setPlaceholderText(tr("The supplier's name for it, if different"));
-    form->addRow(tr("Supplier's &name:"), m_name);
+    m_name->setPlaceholderText(T("supplierspage.supplier_s_name_for_it"));
+    form->addRow(T("supplierspage.supplier_s_name"), m_name);
     m_pack = new QLineEdit(item.pack);
     m_pack->setObjectName(QStringLiteral("pack"));
-    m_pack->setPlaceholderText(tr("For example: Case 6 x 1 L"));
-    form->addRow(tr("&Pack:"), m_pack);
+    m_pack->setPlaceholderText(T("supplierspage.for_example_case_6_x"));
+    form->addRow(T("supplierspage.pack"), m_pack);
     m_packSize = new QLineEdit;
     m_packSize->setObjectName(QStringLiteral("packSize"));
     m_packUnit = ui::plainLabel();
     QHBoxLayout *sizeRow = new QHBoxLayout;
     sizeRow->addWidget(m_packSize, 1);
     sizeRow->addWidget(m_packUnit);
-    form->addRow(tr("One pack &holds:"), sizeRow);
-    m_hasPrice = new QCheckBox(tr("&Quoted price per pack:"));
+    form->addRow(T("supplierspage.one_pack_holds"), sizeRow);
+    m_hasPrice = new QCheckBox(T("supplierspage.quoted_price_per_pack"));
     m_hasPrice->setObjectName(QStringLiteral("hasPrice"));
     m_price = new QLineEdit;
     m_price->setObjectName(QStringLiteral("price"));
@@ -195,13 +196,12 @@ SupplierItemDialog::SupplierItemDialog(Services &services, qint64 supplierId, qi
     priceRow->addWidget(m_price, 1);
     priceRow->addWidget(m_currency);
     form->addRow(m_hasPrice, priceRow);
-    m_active = new QCheckBox(tr("Acti&ve"));
+    m_active = new QCheckBox(T("supplierspage.active"));
     m_active->setObjectName(QStringLiteral("active"));
     m_active->setChecked(item.active);
     form->addRow(QString(), m_active);
     layout->addLayout(form);
-    QLabel *help = ui::plainLabel(tr("Deliveries keep the last price up to date. A quoted price is used until the first "
-                                     "delivery."));
+    QLabel *help = ui::hintLabel(T("supplierspage.deliveries_keep_last_price_up"));
     help->setWordWrap(true);
     layout->addWidget(help);
     m_message = ui::messageLabel();
@@ -245,14 +245,13 @@ void SupplierItemDialog::save()
         item.supplierId = m_supplierId;
         item.ingredientId = m_ingredient->currentData().toLongLong();
         if (item.ingredientId == 0) {
-            ui::setMessage(m_message, tr("Choose the ingredient. Add it on the Ingredients & stock page first if it "
-                                         "isn't there."));
+            ui::setMessage(m_message, T("supplierspage.choose_ingredient_add_it_on"));
             return;
         }
         const Ingredient ingredient = m_services.ingredients().get(item.ingredientId);
         if (!parseQuantity(m_packSize->text(), ingredient.baseUnit, ingredient.unit(), &item.packSize)
             || item.packSize <= 0) {
-            ui::setMessage(m_message, tr("Enter how much one pack holds, such as 6 (in %1) or 500 g.")
+            ui::setMessage(m_message, T("supplierspage.enter_how_much_one_pack")
                                           .arg(ingredient.unit().symbol));
             return;
         }
@@ -264,7 +263,7 @@ void SupplierItemDialog::save()
         if (item.hasPrice) {
             item.lastCurrency = m_currency->currentData().toString();
             if (!parseMoney(m_price->text(), m_services.currencies().find(item.lastCurrency), &item.lastPrice)) {
-                ui::setMessage(m_message, tr("Enter the quoted price as an amount in %1.").arg(item.lastCurrency));
+                ui::setMessage(m_message, T("supplierspage.enter_quoted_price_as_amount").arg(item.lastCurrency));
                 return;
             }
         }
@@ -288,26 +287,26 @@ SuppliersTab::SuppliersTab(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("suppliersTab"));
     QVBoxLayout *layout = new QVBoxLayout(this);
 
-    m_showInactive = new QCheckBox(tr("Show &inactive"));
+    m_showInactive = new QCheckBox(T("supplierspage.show_inactive"));
     m_showInactive->setObjectName(QStringLiteral("showInactive"));
     layout->addWidget(m_showInactive);
     m_suppliers = ui::tableView();
     m_suppliers->setObjectName(QStringLiteral("suppliersTable"));
     m_supplierModel = new QStandardItemModel(this);
-    m_supplierModel->setHorizontalHeaderLabels(QStringList() << tr("Name") << tr("Contact") << tr("Phone")
-                                                             << tr("Currency") << tr("Terms") << tr("Rating")
-                                                             << tr("Tier") << tr("Status"));
+    m_supplierModel->setHorizontalHeaderLabels(QStringList() << T("supplierspage.name_2") << T("supplierspage.contact") << T("supplierspage.phone_2")
+                                                             << T("supplierspage.currency") << T("supplierspage.terms") << T("supplierspage.rating")
+                                                             << T("supplierspage.tier") << T("supplierspage.status"));
     m_suppliers->setModel(m_supplierModel);
     layout->addWidget(m_suppliers, 2);
 
     QHBoxLayout *supplierButtons = new QHBoxLayout;
-    QPushButton *add = new QPushButton(tr("&New supplier..."));
+    QPushButton *add = new QPushButton(T("supplierspage.new_supplier_2"));
     add->setObjectName(QStringLiteral("newSupplier"));
-    QPushButton *edit = new QPushButton(tr("&Edit..."));
+    QPushButton *edit = new QPushButton(T("supplierspage.edit"));
     edit->setObjectName(QStringLiteral("editSupplier"));
-    m_toggleSupplier = new QPushButton(tr("&Deactivate"));
+    m_toggleSupplier = new QPushButton(T("supplierspage.deactivate"));
     m_toggleSupplier->setObjectName(QStringLiteral("toggleSupplier"));
-    QPushButton *remove = new QPushButton(tr("De&lete"));
+    QPushButton *remove = new QPushButton(T("supplierspage.delete"));
     remove->setObjectName(QStringLiteral("deleteSupplier"));
     supplierButtons->addWidget(add);
     supplierButtons->addWidget(edit);
@@ -316,26 +315,26 @@ SuppliersTab::SuppliersTab(Services &services, QWidget *parent)
     supplierButtons->addStretch(1);
     layout->addLayout(supplierButtons);
 
-    QGroupBox *catalogue = new QGroupBox(tr("Catalogue"));
+    QGroupBox *catalogue = new QGroupBox(T("supplierspage.catalogue"));
     QVBoxLayout *catalogueLayout = new QVBoxLayout(catalogue);
     m_catalogueTitle = ui::plainLabel();
     catalogueLayout->addWidget(m_catalogueTitle);
     m_items = ui::tableView();
     m_items->setObjectName(QStringLiteral("itemsTable"));
     m_itemModel = new QStandardItemModel(this);
-    m_itemModel->setHorizontalHeaderLabels(QStringList() << tr("Item") << tr("Ingredient") << tr("Pack holds")
-                                                         << tr("Last price") << tr("Per unit") << tr("Since")
-                                                         << tr("Status"));
+    m_itemModel->setHorizontalHeaderLabels(QStringList() << T("supplierspage.item") << T("supplierspage.ingredient_2") << T("supplierspage.pack_holds")
+                                                         << T("supplierspage.last_price") << T("supplierspage.per_unit") << T("supplierspage.since")
+                                                         << T("supplierspage.status"));
     m_items->setModel(m_itemModel);
     catalogueLayout->addWidget(m_items);
     QHBoxLayout *itemButtons = new QHBoxLayout;
-    QPushButton *addItem = new QPushButton(tr("&Add item..."));
+    QPushButton *addItem = new QPushButton(T("supplierspage.add_item"));
     addItem->setObjectName(QStringLiteral("addItem"));
-    QPushButton *editItem = new QPushButton(tr("Edit i&tem..."));
+    QPushButton *editItem = new QPushButton(T("supplierspage.edit_item"));
     editItem->setObjectName(QStringLiteral("editItem"));
-    m_toggleItem = new QPushButton(tr("Deacti&vate item"));
+    m_toggleItem = new QPushButton(T("supplierspage.deactivate_item"));
     m_toggleItem->setObjectName(QStringLiteral("toggleItem"));
-    QPushButton *removeItem = new QPushButton(tr("Delete ite&m"));
+    QPushButton *removeItem = new QPushButton(T("supplierspage.delete_item"));
     removeItem->setObjectName(QStringLiteral("deleteItem"));
     itemButtons->addWidget(addItem);
     itemButtons->addWidget(editItem);
@@ -372,10 +371,10 @@ void SuppliersTab::refresh()
         for (const Supplier &s : m_services.suppliers().list(m_showInactive->isChecked())) {
             m_supplierModel->appendRow(QList<QStandardItem *>()
                                        << ui::cell(s.name, false, s.id) << ui::cell(s.contact) << ui::cell(s.phone)
-                                       << ui::cell(s.currency) << ui::cell(tr("%1 days").arg(s.paymentTerms), true)
-                                       << ui::cell(s.rating > 0 ? tr("%1 of 5").arg(s.rating) : QString())
+                                       << ui::cell(s.currency) << ui::cell(T("supplierspage.days_2").arg(s.paymentTerms), true)
+                                       << ui::cell(s.rating > 0 ? T("supplierspage.of_5").arg(s.rating) : QString())
                                        << ui::cell(tiers.value(s.id))
-                                       << ui::cell(s.active ? QString() : tr("Inactive")));
+                                       << ui::cell(s.active ? QString() : T("supplierspage.inactive")));
         }
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -392,13 +391,13 @@ void SuppliersTab::showCatalogue()
     m_itemModel->removeRows(0, m_itemModel->rowCount());
     const qint64 supplierId = ui::selectedId(m_suppliers);
     if (supplierId == 0) {
-        m_catalogueTitle->setText(tr("Choose a supplier to see what it sells."));
+        m_catalogueTitle->setText(T("supplierspage.choose_supplier_to_see_what"));
         return;
     }
     try {
         const Supplier supplier = m_services.suppliers().get(supplierId);
-        m_toggleSupplier->setText(supplier.active ? tr("&Deactivate") : tr("Ac&tivate"));
-        m_catalogueTitle->setText(tr("What %1 sells:").arg(supplier.name));
+        m_toggleSupplier->setText(supplier.active ? T("supplierspage.deactivate") : T("supplierspage.activate"));
+        m_catalogueTitle->setText(T("supplierspage.what_sells").arg(supplier.name));
         const Currency home = m_services.currencies().home();
         for (const SupplierItem &item : m_services.suppliers().items(supplierId, true)) {
             const Currency currency = m_services.currencies().find(item.lastCurrency);
@@ -408,11 +407,11 @@ void SuppliersTab::showCatalogue()
                 << ui::cell(formatQuantity(item.packSize, item.unit), true)
                 << ui::cell(item.hasPrice ? ui::moneyPair(currency, item.lastPrice, home, item.lastPriceHome) : QString(),
                             true)
-                << ui::cell(item.hasPrice ? tr("%1 per %2").arg(ui::money(home, item.homePricePerUnit()), item.unit.symbol)
+                << ui::cell(item.hasPrice ? T("supplierspage.per").arg(ui::money(home, item.homePricePerUnit()), item.unit.symbol)
                                           : QString(),
                             true)
                 << ui::cell(item.hasPrice ? toDateText(item.lastPriceDate) : QString())
-                << ui::cell(item.active ? QString() : tr("Inactive")));
+                << ui::cell(item.active ? QString() : T("supplierspage.inactive")));
         }
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -448,8 +447,8 @@ void SuppliersTab::toggleSupplier()
     try {
         const Supplier s = m_services.suppliers().get(id);
         m_services.suppliers().setActive(id, !s.active);
-        ui::setMessage(m_message, s.active ? tr("%1 deactivated. Its history is kept.").arg(s.name)
-                                           : tr("%1 activated.").arg(s.name),
+        ui::setMessage(m_message, s.active ? T("supplierspage.deactivated_its_history_is_kept").arg(s.name)
+                                           : T("supplierspage.activated").arg(s.name),
                        false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -465,13 +464,13 @@ void SuppliersTab::deleteSupplier()
     try {
         const Supplier s = m_services.suppliers().get(id);
         if (m_services.suppliers().isUsed(id)) {
-            ui::setMessage(m_message, tr("%1 has been used, so it can only be deactivated.").arg(s.name));
+            ui::setMessage(m_message, T("supplierspage.has_been_used_so_it").arg(s.name));
             return;
         }
-        if (!ui::confirm(this, tr("Delete %1?").arg(s.name)))
+        if (!ui::confirm(this, T("supplierspage.delete_2").arg(s.name)))
             return;
         m_services.suppliers().remove(id);
-        ui::setMessage(m_message, tr("%1 deleted.").arg(s.name), false);
+        ui::setMessage(m_message, T("supplierspage.deleted").arg(s.name), false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -523,10 +522,10 @@ void SuppliersTab::deleteItem()
     try {
         const SupplierItem item = m_services.suppliers().item(itemId);
         if (m_services.suppliers().isItemUsed(itemId)) {
-            ui::setMessage(m_message, tr("This item has been ordered or delivered, so it can only be deactivated."));
+            ui::setMessage(m_message, T("supplierspage.this_item_has_been_ordered"));
             return;
         }
-        if (!ui::confirm(this, tr("Delete %1 from the catalogue?").arg(item.description())))
+        if (!ui::confirm(this, T("supplierspage.delete_from_catalogue").arg(item.description())))
             return;
         m_services.suppliers().removeItem(itemId);
     } catch (const Error &e) {
@@ -546,14 +545,14 @@ PriceComparisonTab::PriceComparisonTab(Services &services, QWidget *parent)
     QFormLayout *form = new QFormLayout;
     m_ingredient = new QComboBox;
     m_ingredient->setObjectName(QStringLiteral("ingredient"));
-    form->addRow(tr("&Ingredient:"), m_ingredient);
+    form->addRow(T("supplierspage.ingredient"), m_ingredient);
     layout->addLayout(form);
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("comparisonTable"));
     m_model = new QStandardItemModel(this);
-    m_model->setHorizontalHeaderLabels(QStringList() << tr("Supplier") << tr("Item") << tr("Pack holds")
-                                                     << tr("Last price") << tr("Per unit, home currency")
-                                                     << tr("Since"));
+    m_model->setHorizontalHeaderLabels(QStringList() << T("supplierspage.supplier") << T("supplierspage.item") << T("supplierspage.pack_holds")
+                                                     << T("supplierspage.last_price") << T("supplierspage.per_unit_home_currency")
+                                                     << T("supplierspage.since"));
     m_table->setModel(m_model);
     layout->addWidget(m_table, 1);
     m_summary = ui::plainLabel();
@@ -580,7 +579,7 @@ void PriceComparisonTab::showPrices()
     m_model->removeRows(0, m_model->rowCount());
     const qint64 id = m_ingredient->currentData().toLongLong();
     if (id == 0) {
-        m_summary->setText(tr("Add ingredients and supplier catalogues first."));
+        m_summary->setText(T("supplierspage.add_ingredients_and_supplier_catalogues"));
         return;
     }
     try {
@@ -592,12 +591,12 @@ void PriceComparisonTab::showPrices()
                                << ui::cell(item.supplierName, false, item.id) << ui::cell(item.description())
                                << ui::cell(formatQuantity(item.packSize, item.unit), true)
                                << ui::cell(ui::moneyPair(currency, item.lastPrice, home, item.lastPriceHome), true)
-                               << ui::cell(tr("%1 per %2").arg(ui::money(home, item.homePricePerUnit()), item.unit.symbol),
+                               << ui::cell(T("supplierspage.per").arg(ui::money(home, item.homePricePerUnit()), item.unit.symbol),
                                            true)
                                << ui::cell(toDateText(item.lastPriceDate)));
         }
-        m_summary->setText(items.isEmpty() ? tr("No supplier has a price for this ingredient yet.")
-                                           : tr("Cheapest first, at the exchange rate of each price's date."));
+        m_summary->setText(items.isEmpty() ? T("supplierspage.no_supplier_has_price_for")
+                                           : T("supplierspage.cheapest_first_at_exchange_rate"));
     } catch (const Error &e) {
         m_summary->setText(e.message());
     }
@@ -612,11 +611,11 @@ SuppliersPage::SuppliersPage(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("suppliersPage"));
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 12, 12, 12);
-    layout->addWidget(ui::headingLabel(tr("Suppliers")));
+    layout->addWidget(ui::headingLabel(T("supplierspage.suppliers")));
     m_tabs = new QTabWidget;
     m_tabs->setObjectName(QStringLiteral("suppliersTabs"));
-    m_tabs->addTab(new SuppliersTab(services), tr("&Suppliers and catalogues"));
-    m_tabs->addTab(new PriceComparisonTab(services), tr("&Price comparison"));
+    m_tabs->addTab(new SuppliersTab(services), T("supplierspage.suppliers_and_catalogues"));
+    m_tabs->addTab(new PriceComparisonTab(services), T("supplierspage.price_comparison"));
     layout->addWidget(m_tabs, 1);
     connect(m_tabs, &QTabWidget::currentChanged, this, &SuppliersPage::refreshCurrent);
 }

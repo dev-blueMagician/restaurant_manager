@@ -1,4 +1,5 @@
 #include "sales.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -147,7 +148,7 @@ void SalesService::writeConsumption(qint64 lineId, const QDate &date, qint64 dis
         m.quantity = -it.value();
         // FR-I7: sales may take stock below zero; that is flagged, never blocked.
         m.value = -StockService::valueOut(ingredient, it.value());
-        m.note = tr("%1 x %2").arg(portions).arg(dish.name);
+        m.note = T("sales.x").arg(portions).arg(dish.name);
         m.salesLineId = lineId;
         m_stock.insertMovement(m);
     }
@@ -169,7 +170,7 @@ void SalesService::reverseConsumption(qint64 lineId)
         m.kind = MovementKind::Sale;
         m.quantity = -q.int64(3);
         m.value = -q.int64(4);
-        m.note = tr("Sales changed");
+        m.note = T("sales.sales_changed");
         m.salesLineId = lineId;
         reversals << m;
     }
@@ -181,15 +182,15 @@ void SalesService::save(const SalesDayInput &input)
 {
     m_stock.checkDateOpen(input.date);
     if (input.otherRevenue < 0)
-        throw Error(tr("Other revenue can't be below zero."));
+        throw Error(T("sales.other_revenue_can_t_be"));
     QSet<qint64> seen;
     for (const SalesLineInput &line : input.lines) {
         if (line.quantity < 0)
-            throw Error(tr("A quantity sold can't be below zero."));
+            throw Error(T("sales.quantity_sold_can_t_be"));
         if (line.unitPrice < 0)
-            throw Error(tr("A price can't be below zero."));
+            throw Error(T("sales.price_can_t_be_below"));
         if (seen.contains(line.dishId))
-            throw Error(tr("A dish is on the sheet twice."));
+            throw Error(T("sales.dish_is_on_sheet_twice"));
         seen.insert(line.dishId);
     }
 
@@ -251,7 +252,7 @@ void SalesService::save(const SalesDayInput &input)
             continue;
         }
         if (!had && !dish.active)
-            throw Error(tr("%1 has been deactivated.").arg(dish.name));
+            throw Error(T("sales.has_been_deactivated").arg(dish.name));
 
         const DishCosting costing = m_menu.costDish(dish);
         const qint64 lineCost = checkedMul(costing.costing.cost, in.quantity);

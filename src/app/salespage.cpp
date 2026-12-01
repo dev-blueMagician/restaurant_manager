@@ -1,4 +1,5 @@
 #include "salespage.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "currencies.h"
@@ -9,6 +10,7 @@
 #include "sales.h"
 #include "services.h"
 #include "stock.h"
+#include "theme.h"
 #include "uihelpers.h"
 
 #include <QBrush>
@@ -63,7 +65,7 @@ SalesPage::SalesPage(Services &services, QWidget *parent)
     setObjectName(QStringLiteral("salesPage"));
     QVBoxLayout *outer = new QVBoxLayout(this);
     outer->setContentsMargins(12, 12, 12, 12);
-    outer->addWidget(ui::headingLabel(tr("Daily sales")));
+    outer->addWidget(ui::headingLabel(T("salespage.daily_sales")));
 
     QHBoxLayout *body = new QHBoxLayout;
     QVBoxLayout *left = new QVBoxLayout;
@@ -74,10 +76,10 @@ SalesPage::SalesPage(Services &services, QWidget *parent)
     m_calendar->setFirstDayOfWeek(Qt::Monday);
     m_calendar->setMaximumDate(localToday(services.clock()));
     left->addWidget(m_calendar);
-    QLabel *legend = ui::plainLabel(tr("Green: sales entered.\nOrange: no sales entered for a past day."));
+    QLabel *legend = ui::hintLabel(T("salespage.green_sales_entered_orange_no"));
     legend->setWordWrap(true);
     left->addWidget(legend);
-    QPushButton *today = new QPushButton(tr("&Today"));
+    QPushButton *today = new QPushButton(T("salespage.today"));
     today->setObjectName(QStringLiteral("today"));
     left->addWidget(today);
     left->addStretch(1);
@@ -93,8 +95,8 @@ SalesPage::SalesPage(Services &services, QWidget *parent)
     right->addWidget(m_status);
     m_table = new QTableWidget(0, ColCount);
     m_table->setObjectName(QStringLiteral("salesTable"));
-    m_table->setHorizontalHeaderLabels(QStringList() << tr("Dish") << tr("Price") << tr("Quantity sold")
-                                                     << tr("Revenue") << tr("Notes"));
+    m_table->setHorizontalHeaderLabels(QStringList() << T("salespage.dish") << T("salespage.price") << T("salespage.quantity_sold")
+                                                     << T("salespage.revenue") << T("salespage.notes"));
     m_table->verticalHeader()->setVisible(false);
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -108,27 +110,25 @@ SalesPage::SalesPage(Services &services, QWidget *parent)
     m_otherNote = new QLineEdit;
     m_otherNote->setObjectName(QStringLiteral("otherNote"));
     m_otherNote->setMaxLength(500);
-    m_otherNote->setPlaceholderText(tr("What it was, such as a room hire or a catering order"));
+    m_otherNote->setPlaceholderText(T("salespage.what_it_was_such_as"));
     QHBoxLayout *otherRow = new QHBoxLayout;
     otherRow->addWidget(m_otherAmount);
     otherRow->addWidget(m_otherNote, 1);
-    other->addRow(tr("&Other revenue:"), otherRow);
+    other->addRow(T("salespage.other_revenue"), otherRow);
     right->addLayout(other);
 
     m_totals = ui::plainLabel();
     m_totals->setObjectName(QStringLiteral("totals"));
-    QFont bold = m_totals->font();
-    bold.setBold(true);
-    m_totals->setFont(bold);
+    m_totals->setFont(ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Normal));
     right->addWidget(m_totals);
     m_message = ui::messageLabel();
     m_message->setObjectName(QStringLiteral("message"));
     right->addWidget(m_message);
 
     QHBoxLayout *buttons = new QHBoxLayout;
-    m_save = new QPushButton(tr("&Save day"));
+    m_save = new QPushButton(T("salespage.save_day"));
     m_save->setObjectName(QStringLiteral("saveSales"));
-    m_revert = new QPushButton(tr("&Undo changes"));
+    m_revert = new QPushButton(T("salespage.undo_changes"));
     m_revert->setObjectName(QStringLiteral("revert"));
     buttons->addStretch(1);
     buttons->addWidget(m_revert);
@@ -174,7 +174,7 @@ bool SalesPage::goToDate(const QDate &date)
         return true;
     }
     if (m_dirty
-        && !ui::confirm(this, tr("The sales for %1 have changes that aren't saved. Leave them without saving?")
+        && !ui::confirm(this, T("salespage.sales_for_have_changes_that")
                                   .arg(toDateText(m_date)))) {
         m_calendar->blockSignals(true);
         m_calendar->setSelectedDate(m_date);
@@ -230,7 +230,7 @@ void SalesPage::load(const QDate &date)
     m_table->setRowCount(0);
     ui::setMessage(m_message, QString());
     m_entryWarning = false;
-    m_header->setText(tr("Sales for %1").arg(QLocale(QLocale::English).toString(date, QStringLiteral("dddd d MMMM yyyy"))));
+    m_header->setText(T("salespage.sales_for").arg(QLocale(QLocale::English).toString(date, QStringLiteral("dddd d MMMM yyyy"))));
     try {
         const Currency home = m_services.currencies().home();
         const SalesDay day = m_services.sales().sheet(date);
@@ -243,8 +243,7 @@ void SalesPage::load(const QDate &date)
             if (!categories.contains(line.categoryName))
                 categories << line.categoryName;
         }
-        QFont bold = m_table->font();
-        bold.setBold(true);
+        const QFont bold = ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Normal);
         for (const QString &category : categories) {
             const int headerRow = m_table->rowCount();
             m_table->insertRow(headerRow);
@@ -275,9 +274,9 @@ void SalesPage::load(const QDate &date)
                 m_table->setItem(row, ColRevenue, readOnly(QString(), true));
                 QStringList notes;
                 if (!line.hasRecipe)
-                    notes << tr("No recipe: uses no stock");
+                    notes << T("salespage.no_recipe_uses_no_stock");
                 else if (line.id != 0 && !line.costComplete)
-                    notes << tr("Some ingredients have no cost");
+                    notes << T("salespage.some_ingredients_have_no_cost");
                 m_table->setItem(row, ColNotes, readOnly(notes.join(QStringLiteral("; "))));
             }
         }
@@ -288,19 +287,18 @@ void SalesPage::load(const QDate &date)
 
         QString status;
         if (m_closed)
-            status = tr("A stock count posted for %1 closes this day, so its sales can't be changed.")
+            status = T("salespage.stock_count_posted_for_closes")
                          .arg(toDateText(closed));
         else if (day.saved)
-            status = tr("Saved. Changing a quantity puts back the stock it used and takes it out again with the "
-                        "current recipe.");
+            status = T("salespage.saved_changing_quantity_puts_back");
         else
-            status = tr("Not entered yet. Type the quantity sold of each dish; leave it empty for none.");
+            status = T("salespage.not_entered_yet_type_quantity");
         if (day.saved && day.dishRevenue() > 0)
             status += QLatin1Char(' ')
-                + tr("Food cost from recipes: %1 (%2 of dish sales).")
+                + T("salespage.food_cost_from_recipes_of")
                       .arg(ui::money(home, day.cost()), percent(mulDiv(day.cost(), 10000, day.dishRevenue())));
         if (day.lines.isEmpty())
-            status = tr("There are no active dishes. Add them on the Recipes & menu page.");
+            status = T("salespage.there_are_no_active_dishes");
         m_status->setText(status);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -371,13 +369,12 @@ void SalesPage::updateTotals()
         const bool otherOk = m_otherAmount->text().trimmed().isEmpty() || parseMoney(m_otherAmount->text(), home, &other);
         if (!otherOk)
             ++invalid;
-        m_totals->setText(tr("Portions: %1 | Dishes: %2 | Other: %3 | Total: %4")
+        m_totals->setText(T("salespage.portions_dishes_other_total")
                               .arg(portions)
                               .arg(ui::money(home, revenue), ui::money(home, other),
                                    ui::money(home, checkedAdd(revenue, other))));
         if (invalid > 0) {
-            ui::setMessage(m_message, tr("Check the highlighted entries: a quantity is a whole number of portions, and a "
-                                         "price is an amount such as 120."));
+            ui::setMessage(m_message, T("salespage.check_highlighted_entries_quantity_is"));
             m_entryWarning = true;
         } else if (m_entryWarning) {
             ui::setMessage(m_message, QString());
@@ -404,14 +401,14 @@ bool SalesPage::save()
             SalesLineInput line;
             line.dishId = name->data(RoleDish).toLongLong();
             if (!parseMoney(m_table->item(row, ColPrice)->text(), home, &line.unitPrice) || line.unitPrice < 0) {
-                ui::setMessage(m_message, tr("Enter the price of %1 as an amount, such as 120.").arg(name->text()));
+                ui::setMessage(m_message, T("salespage.enter_price_of_as_amount").arg(name->text()));
                 m_entryWarning = true;
                 m_table->setCurrentCell(row, ColPrice);
                 return false;
             }
             const QString quantity = m_table->item(row, ColQuantity)->text().trimmed();
             if (!quantity.isEmpty() && (!parseScaled(quantity, 0, &line.quantity) || line.quantity < 0)) {
-                ui::setMessage(m_message, tr("Enter the quantity of %1 as a whole number of portions.").arg(name->text()));
+                ui::setMessage(m_message, T("salespage.enter_quantity_of_as_whole").arg(name->text()));
                 m_entryWarning = true;
                 m_table->setCurrentCell(row, ColQuantity);
                 return false;
@@ -419,7 +416,7 @@ bool SalesPage::save()
             input.lines << line;
         }
         if (!m_otherAmount->text().trimmed().isEmpty() && !parseMoney(m_otherAmount->text(), home, &input.otherRevenue)) {
-            ui::setMessage(m_message, tr("Enter the other revenue as an amount, such as 500."));
+            ui::setMessage(m_message, T("salespage.enter_other_revenue_as_amount"));
             m_entryWarning = true;
             return false;
         }
@@ -448,9 +445,9 @@ bool SalesPage::save()
         load(m_date);
         markCalendar();
         if (belowZero.isEmpty())
-            ui::setMessage(m_message, tr("Saved. The stock the recipes use has been taken out."), false);
+            ui::setMessage(m_message, T("salespage.saved_stock_recipes_use_has"), false);
         else
-            ui::setMessage(m_message, tr("Saved. Stock is now below zero for: %1. A delivery or a count may be missing.")
+            ui::setMessage(m_message, T("salespage.saved_stock_is_now_below")
                                           .arg(belowZero.join(QStringLiteral(", "))));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());

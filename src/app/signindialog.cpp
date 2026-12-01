@@ -1,4 +1,5 @@
 #include "signindialog.h"
+#include "texts.h"
 
 #include "account.h"
 #include "error.h"
@@ -24,7 +25,7 @@ SignInDialog::SignInDialog(Services &services, const QString &machineCode, const
     , m_showingWait(false)
 {
     ui::prepareDialog(this);
-    setWindowTitle(tr("Sign in"));
+    setWindowTitle(T("signindialog.sign_in"));
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     QString restaurant;
@@ -32,28 +33,28 @@ SignInDialog::SignInDialog(Services &services, const QString &machineCode, const
         restaurant = services.settings().restaurantName();
     } catch (const Error &) {
     }
-    layout->addWidget(ui::headingLabel(restaurant.isEmpty() ? tr("Restaurant Manager") : restaurant));
+    layout->addWidget(ui::headingLabel(restaurant.isEmpty() ? T("signindialog.restaurant_manager") : restaurant));
 
     QFormLayout *form = new QFormLayout;
     m_username = new QLineEdit;
     m_username->setObjectName(QStringLiteral("username"));
     m_username->setMaxLength(64);
-    form->addRow(tr("&Username:"), m_username);
+    form->addRow(T("signindialog.username"), m_username);
     m_password = ui::passwordEdit();
     m_password->setObjectName(QStringLiteral("password"));
-    form->addRow(tr("&Password:"), m_password);
+    form->addRow(T("signindialog.password"), m_password);
     layout->addLayout(form);
 
     m_message = ui::messageLabel();
     layout->addWidget(m_message);
 
     QDialogButtonBox *buttons = new QDialogButtonBox;
-    m_signIn = buttons->addButton(tr("&Sign in"), QDialogButtonBox::AcceptRole);
+    m_signIn = buttons->addButton(T("signindialog.sign_in_2"), QDialogButtonBox::AcceptRole);
     m_signIn->setObjectName(QStringLiteral("signIn"));
     m_signIn->setDefault(true);
-    QPushButton *forgot = buttons->addButton(tr("&Forgot password..."), QDialogButtonBox::ActionRole);
+    QPushButton *forgot = buttons->addButton(T("signindialog.forgot_password"), QDialogButtonBox::ActionRole);
     forgot->setObjectName(QStringLiteral("forgotPassword"));
-    buttons->addButton(tr("&Quit"), QDialogButtonBox::RejectRole);
+    buttons->addButton(T("signindialog.quit"), QDialogButtonBox::RejectRole);
     layout->addWidget(buttons);
 
     connect(buttons, &QDialogButtonBox::accepted, this, &SignInDialog::signIn);
@@ -87,7 +88,7 @@ void SignInDialog::signIn()
     case AccountService::Result::Wrong:
         m_password->clear();
         m_password->setFocus();
-        ui::setMessage(m_message, tr("The username or password is wrong."));
+        ui::setMessage(m_message, T("signindialog.username_or_password_is_wrong"));
         m_showingWait = false;
         break;
     case AccountService::Result::MustWait:
@@ -106,7 +107,7 @@ void SignInDialog::updateWait()
 
     if (wait > 0) {
         m_signIn->setEnabled(false);
-        ui::setMessage(m_message, tr("Too many wrong tries in a row. You can try again in %1.")
+        ui::setMessage(m_message, T("signindialog.too_many_wrong_tries_in")
                                       .arg(ui::formatWait(wait)));
         m_showingWait = true;
         if (!m_timer.isActive())
@@ -131,7 +132,7 @@ void SignInDialog::forgotPassword()
     m_password->setFocus();
     m_showingWait = false;
     ui::setMessage(m_message,
-                   tr("Your password has been changed. Your username is %1. Sign in with the new password.")
+                   T("signindialog.your_password_has_been_changed")
                        .arg(dialog.username()),
                    false);
     updateWait();

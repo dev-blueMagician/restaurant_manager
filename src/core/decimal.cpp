@@ -1,4 +1,5 @@
 #include "decimal.h"
+#include "texts.h"
 
 #include "error.h"
 
@@ -37,7 +38,7 @@ const qint64 kPow10[19] = {
 
 Error overflowError()
 {
-    return Error(QCoreApplication::translate("Decimal", "The number is too large."));
+    return Error(T("decimal.number_is_too_large"));
 }
 
 Wide wideMul(Wide a, Wide b)
@@ -57,7 +58,7 @@ UWide magnitude(Wide value)
 qint64 roundedDivide(Wide n, Wide d)
 {
     if (d == 0)
-        throw Error(QCoreApplication::translate("Decimal", "Division by zero."));
+        throw Error(T("decimal.division_by_zero"));
 
     const bool negative = (n < 0) != (d < 0);
     const UWide un = magnitude(n);
@@ -149,7 +150,7 @@ QList<qint64> allocate(qint64 total, const QList<qint64> &weights)
 qint64 priceChangeBasisPoints(qint64 newPrice, qint64 newQuantity, qint64 oldPrice, qint64 oldQuantity)
 {
     if (oldPrice <= 0 || newQuantity <= 0 || oldQuantity <= 0)
-        throw Error(QCoreApplication::translate("Decimal", "A price change needs an old price above zero."));
+        throw Error(T("decimal.price_change_needs_old_price"));
     // (new / newQuantity - old / oldQuantity) / (old / oldQuantity) = (new * oldQuantity - old * newQuantity)
     // / (old * newQuantity), worked out in 128 bits.
     const Wide numerator = wideMul(newPrice, oldQuantity) - wideMul(oldPrice, newQuantity);

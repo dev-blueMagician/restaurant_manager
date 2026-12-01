@@ -1,4 +1,5 @@
 #include "licence/machinecode.h"
+#include "texts.h"
 
 #include "error.h"
 #include "licence/crypto.h"
@@ -77,10 +78,10 @@ QString MachineCode::current()
     const QString guid = readMachineGuid();
     quint32 serial = 0;
     if (guid.isEmpty() || !readSystemVolumeSerial(&serial))
-        throw Error(tr("Windows didn't report this PC's machine ID, so the machine code can't be worked out."));
+        throw Error(T("machinecode.windows_didn_t_report_this"));
     return fromIdentity(guid, serial);
 #else
-    throw Error(tr("The machine code can only be worked out on Windows."));
+    throw Error(T("machinecode.machine_code_can_only_be"));
 #endif
 }
 

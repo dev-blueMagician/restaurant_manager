@@ -12,6 +12,7 @@ DESTDIR = $$RM_BUILD/lib
 INCLUDEPATH += $$PWD $$RM_ROOT/src/core
 
 HEADERS += \
+    theme.h \
     uihelpers.h \
     application.h \
     activationdialog.h \
@@ -48,6 +49,7 @@ HEADERS += \
     startup.h
 
 SOURCES += \
+    theme.cpp \
     uihelpers.cpp \
     application.cpp \
     activationdialog.cpp \
@@ -82,3 +84,5 @@ SOURCES += \
     rateinput.cpp \
     financepage.cpp \
     startup.cpp
+
+RESOURCES += theme.qrc

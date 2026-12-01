@@ -1,4 +1,5 @@
 #include "payments.h"
+#include "texts.h"
 
 #include "audit.h"
 #include "clock.h"
@@ -66,17 +67,17 @@ QString paymentMethodName(PaymentMethod method)
 {
     switch (method) {
     case PaymentMethod::Cash:
-        return PaymentService::tr("Cash");
+        return T("payments.cash");
     case PaymentMethod::BankTransfer:
-        return PaymentService::tr("Bank transfer");
+        return T("payments.bank_transfer");
     case PaymentMethod::Card:
-        return PaymentService::tr("Card");
+        return T("payments.card");
     case PaymentMethod::Cheque:
-        return PaymentService::tr("Cheque");
+        return T("payments.cheque");
     case PaymentMethod::Other:
         break;
     }
-    return PaymentService::tr("Other");
+    return T("payments.other");
 }
 
 QString paymentMethodCode(PaymentMethod method)
@@ -150,7 +151,7 @@ Payable PaymentService::payable(qint64 receiptId) const
     q.bind(QStringLiteral(":id"), receiptId);
     q.exec();
     if (!q.next())
-        throw Error(tr("%1 isn't a delivery that stands.").arg(ReceiptService::number(receiptId)));
+        throw Error(T("payments.isn_t_delivery_that_stands").arg(ReceiptService::number(receiptId)));
     return readPayable(q);
 }
 
@@ -249,7 +250,7 @@ void PaymentService::insertAllocation(qint64 paymentId, qint64 receiptId, const 
     info.bind(QStringLiteral(":receipt"), receiptId);
     info.exec();
     if (!info.next())
-        throw Error(tr("The payment or the delivery no longer exists."));
+        throw Error(T("payments.payment_or_delivery_no_longer"));
     const Currency currency = m_currencies.find(info.text(0));
     Query insert(m_db, QStringLiteral("INSERT INTO payment_allocations (payment_id, receipt_id, allocation_date, amount, "
                                       "amount_home, receipt_home, created_at) VALUES (:payment, :receipt, :date, "
@@ -270,17 +271,17 @@ qint64 PaymentService::record(const PaymentInput &in, bool saveRate)
     const Currency home = m_currencies.home();
     const Currency currency = m_currencies.find(in.currency);
     if (!currency.isValid())
-        throw Error(tr("Choose the currency of the payment."));
+        throw Error(T("payments.choose_currency_of_payment"));
     if (!in.date.isValid())
-        throw Error(tr("Enter the date of the payment."));
+        throw Error(T("payments.enter_date_of_payment"));
     if (in.date > localToday(m_clock))
-        throw Error(tr("A payment can't be dated in the future."));
+        throw Error(T("payments.payment_can_t_be_dated"));
     if (in.amount <= 0)
-        throw Error(tr("Enter the amount paid."));
+        throw Error(T("payments.enter_amount_paid"));
     const bool isHome = currency.code == home.code;
     const qint64 rate = isHome ? kRateOne : in.rate;
     if (rate <= 0)
-        throw Error(tr("Enter the exchange rate: how many %1 one %2 is worth.").arg(home.code, currency.code));
+        throw Error(T("payments.enter_exchange_rate_how_many").arg(home.code, currency.code));
 
     QList<AllocationInput> allocations =
         in.autoAllocate ? suggestAllocation(in.supplierId, currency.code, in.amount) : in.allocations;
@@ -290,20 +291,20 @@ qint64 PaymentService::record(const PaymentInput &in, bool saveRate)
         if (a.amount == 0)
             continue;
         if (a.amount < 0)
-            throw Error(tr("An amount paid against a delivery can't be below zero."));
+            throw Error(T("payments.amount_paid_against_delivery_can"));
         if (seen.contains(a.receiptId))
-            throw Error(tr("%1 is listed twice.").arg(ReceiptService::number(a.receiptId)));
+            throw Error(T("payments.is_listed_twice").arg(ReceiptService::number(a.receiptId)));
         seen.insert(a.receiptId);
         const Payable p = payable(a.receiptId);
         if (p.supplierId != supplier.id || p.currency != currency.code)
-            throw Error(tr("%1 isn't from %2 in %3.").arg(p.number, supplier.name, currency.code));
+            throw Error(T("payments.isn_t_from_in").arg(p.number, supplier.name, currency.code));
         if (a.amount > p.outstanding)
-            throw Error(tr("%1 is paid more than the %2 still owed on it.")
+            throw Error(T("payments.is_paid_more_than_still")
                             .arg(p.number, formatMoney(p.outstanding, currency, MoneyLabel::Code)));
         allocated = checkedAdd(allocated, a.amount);
     }
     if (allocated > in.amount)
-        throw Error(tr("The amounts paid against deliveries add up to more than the payment."));
+        throw Error(T("payments.amounts_paid_against_deliveries_add"));
 
     Transaction transaction(m_db);
     if (saveRate && !isHome)
@@ -340,10 +341,10 @@ qint64 PaymentService::record(const PaymentInput &in, bool saveRate)
 void PaymentService::voidPayment(qint64 id, const QString &reason)
 {
     if (reason.trimmed().isEmpty())
-        throw Error(tr("Give the reason for voiding the payment."));
+        throw Error(T("payments.give_reason_for_voiding_payment"));
     const Payment p = get(id);
     if (p.voided)
-        throw Error(tr("%1 has already been voided.").arg(p.number()));
+        throw Error(T("payments.has_already_been_voided").arg(p.number()));
     Transaction transaction(m_db);
     Query update(m_db, QStringLiteral("UPDATE payments SET status = 'voided', voided_at = :now, void_reason = :reason "
                                       "WHERE id = :id"));
@@ -416,7 +417,7 @@ Payment PaymentService::get(qint64 id) const
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
-        throw Error(tr("That payment no longer exists."));
+        throw Error(T("payments.that_payment_no_longer_exists"));
     Payment p = readPayment(q);
     p.allocations = allocations(id);
     return p;
@@ -636,18 +637,18 @@ QString PaymentService::describe(const StatementLine &line) const
     QString text;
     switch (line.kind) {
     case StatementLine::Delivery:
-        text = line.reference.isEmpty() ? tr("Delivery") : tr("Delivery, invoice %1").arg(line.reference);
+        text = line.reference.isEmpty() ? T("payments.delivery") : T("payments.delivery_invoice").arg(line.reference);
         break;
     case StatementLine::Return:
-        text = tr("Return of %1 from %2").arg(line.description, line.reference);
+        text = T("payments.return_of_from").arg(line.description, line.reference);
         break;
     case StatementLine::Payment:
-        text = line.reference.isEmpty() ? tr("Payment, %1").arg(line.description.toLower())
-                                        : tr("Payment, %1 %2").arg(line.description.toLower(), line.reference);
+        text = line.reference.isEmpty() ? T("payments.payment").arg(line.description.toLower())
+                                        : T("payments.payment_2").arg(line.description.toLower(), line.reference);
         break;
     }
     if (line.excluded)
-        text += QLatin1Char(' ') + (line.kind == StatementLine::Payment ? tr("(voided)") : tr("(reversed)"));
+        text += QLatin1Char(' ') + (line.kind == StatementLine::Payment ? T("payments.voided") : T("payments.reversed"));
     return text;
 }
 
@@ -657,9 +658,9 @@ QString PaymentService::statementHtml(const Statement &s) const
     h += QStringLiteral("<html><body style=\"font-family: sans-serif; font-size: 10pt;\">");
     h += QStringLiteral("<table width=\"100%\"><tr><td valign=\"top\"><b style=\"font-size: 14pt;\">%1</b><br>%2</td>"
                         "<td valign=\"top\" align=\"right\"><b style=\"font-size: 14pt;\">%3</b><br>%4</td></tr></table>")
-             .arg(esc(m_settings.restaurantName()), esc(m_settings.restaurantAddress()), esc(tr("Supplier statement")),
-                  esc(tr("%1 to %2").arg(toDateText(s.from), toDateText(s.to))));
-    h += QStringLiteral("<p><b>%1</b> %2</p>").arg(esc(tr("Supplier:")), esc(s.supplierName));
+             .arg(esc(m_settings.restaurantName()), esc(m_settings.restaurantAddress()), esc(T("payments.supplier_statement")),
+                  esc(T("payments.to").arg(toDateText(s.from), toDateText(s.to))));
+    h += QStringLiteral("<p><b>%1</b> %2</p>").arg(esc(T("payments.supplier")), esc(s.supplierName));
     QStringList currencies = s.opening.keys();
     for (const StatementLine &line : s.lines) {
         if (!currencies.contains(line.currency))
@@ -667,17 +668,17 @@ QString PaymentService::statementHtml(const Statement &s) const
     }
     currencies.sort();
     if (currencies.isEmpty())
-        h += QStringLiteral("<p>%1</p>").arg(esc(tr("Nothing was owed or paid up to the end of the period.")));
+        h += QStringLiteral("<p>%1</p>").arg(esc(T("payments.nothing_was_owed_or_paid")));
     for (const QString &code : currencies) {
         const Currency currency = m_currencies.find(code);
         h += QStringLiteral("<h3>%1</h3>").arg(esc(code));
         h += QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"4\" border=\"1\">"
                             "<tr><th align=\"left\">%1</th><th align=\"left\">%2</th><th align=\"left\">%3</th>"
                             "<th align=\"right\">%4</th><th align=\"right\">%5</th><th align=\"right\">%6</th></tr>")
-                 .arg(esc(tr("Date")), esc(tr("Number")), esc(tr("Details")), esc(tr("Owed")), esc(tr("Paid or credited")),
-                      esc(tr("Balance")));
+                 .arg(esc(T("payments.date")), esc(T("payments.number")), esc(T("payments.details")), esc(T("payments.owed")), esc(T("payments.paid_or_credited")),
+                      esc(T("payments.balance")));
         h += QStringLiteral("<tr><td>%1</td><td></td><td>%2</td><td></td><td></td><td align=\"right\">%3</td></tr>")
-                 .arg(esc(toDateText(s.from)), esc(tr("Opening balance")),
+                 .arg(esc(toDateText(s.from)), esc(T("payments.opening_balance")),
                       esc(formatAmount(s.opening.value(code), currency)));
         for (const StatementLine &line : s.lines) {
             if (line.currency != code)
@@ -691,11 +692,11 @@ QString PaymentService::statementHtml(const Statement &s) const
         }
         h += QStringLiteral("<tr><td>%1</td><td></td><td><b>%2</b></td><td></td><td></td>"
                             "<td align=\"right\"><b>%3</b></td></tr></table>")
-                 .arg(esc(toDateText(s.to)), esc(tr("Closing balance")),
+                 .arg(esc(toDateText(s.to)), esc(T("payments.closing_balance")),
                       esc(formatMoney(s.closing.value(code), currency, MoneyLabel::Code)));
     }
     h += QStringLiteral("<p style=\"font-size: 8pt;\">%1</p>")
-             .arg(esc(tr("Reversed deliveries and returns and voided payments are shown but not counted.")));
+             .arg(esc(T("payments.reversed_deliveries_and_returns_and")));
     h += QStringLiteral("</body></html>");
     return h;
 }
@@ -703,10 +704,10 @@ QString PaymentService::statementHtml(const Statement &s) const
 QString PaymentService::statementCsv(const Statement &s) const
 {
     QString out;
-    out += csvLine(QStringList() << csvField(tr("Supplier")) << csvField(tr("Currency")) << csvField(tr("Date"))
-                                 << csvField(tr("Number")) << csvField(tr("Details")) << csvField(tr("Owed"))
-                                 << csvField(tr("Paid or credited")) << csvField(tr("Balance"))
-                                 << csvField(tr("Counted")));
+    out += csvLine(QStringList() << csvField(T("payments.supplier_2")) << csvField(T("payments.currency")) << csvField(T("payments.date"))
+                                 << csvField(T("payments.number")) << csvField(T("payments.details")) << csvField(T("payments.owed"))
+                                 << csvField(T("payments.paid_or_credited")) << csvField(T("payments.balance"))
+                                 << csvField(T("payments.counted")));
     QStringList currencies = s.opening.keys();
     for (const StatementLine &line : s.lines) {
         if (!currencies.contains(line.currency))
@@ -717,9 +718,9 @@ QString PaymentService::statementCsv(const Statement &s) const
     for (const QString &code : currencies) {
         const Currency currency = m_currencies.find(code);
         out += csvLine(QStringList() << csvField(s.supplierName) << csvField(code) << csvField(toDateText(s.from), false)
-                                     << csvField(QString()) << csvField(tr("Opening balance")) << csvField(QString())
+                                     << csvField(QString()) << csvField(T("payments.opening_balance")) << csvField(QString())
                                      << csvField(QString())
-                                     << csvField(plain(s.opening.value(code), currency), false) << csvField(tr("Yes")));
+                                     << csvField(plain(s.opening.value(code), currency), false) << csvField(T("payments.yes")));
         for (const StatementLine &line : s.lines) {
             if (line.currency != code)
                 continue;
@@ -729,12 +730,12 @@ QString PaymentService::statementCsv(const Statement &s) const
                            << csvField(line.debit != 0 ? plain(line.debit, currency) : QString(), false)
                            << csvField(line.credit != 0 ? plain(line.credit, currency) : QString(), false)
                            << csvField(plain(line.balance, currency), false)
-                           << csvField(line.excluded ? tr("No") : tr("Yes")));
+                           << csvField(line.excluded ? T("payments.no") : T("payments.yes")));
         }
         out += csvLine(QStringList() << csvField(s.supplierName) << csvField(code) << csvField(toDateText(s.to), false)
-                                     << csvField(QString()) << csvField(tr("Closing balance")) << csvField(QString())
+                                     << csvField(QString()) << csvField(T("payments.closing_balance")) << csvField(QString())
                                      << csvField(QString())
-                                     << csvField(plain(s.closing.value(code), currency), false) << csvField(tr("Yes")));
+                                     << csvField(plain(s.closing.value(code), currency), false) << csvField(T("payments.yes")));
     }
     return out;
 }

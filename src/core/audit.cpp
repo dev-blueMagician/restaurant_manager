@@ -1,4 +1,5 @@
 #include "audit.h"
+#include "texts.h"
 
 #include "clock.h"
 #include "db/database.h"
@@ -91,52 +92,52 @@ struct ActionName
 };
 
 const ActionName kActionNames[] = {
-    { audit::Activated, QT_TRANSLATE_NOOP("AuditLog", "Activated") },
-    { audit::FirstRun, QT_TRANSLATE_NOOP("AuditLog", "First run") },
-    { audit::SignedIn, QT_TRANSLATE_NOOP("AuditLog", "Signed in") },
-    { audit::SignInFailed, QT_TRANSLATE_NOOP("AuditLog", "Sign-in failed") },
-    { audit::Locked, QT_TRANSLATE_NOOP("AuditLog", "Locked") },
-    { audit::Unlocked, QT_TRANSLATE_NOOP("AuditLog", "Unlocked") },
-    { audit::PasswordChanged, QT_TRANSLATE_NOOP("AuditLog", "Password changed") },
-    { audit::UsernameChanged, QT_TRANSLATE_NOOP("AuditLog", "Username changed") },
-    { audit::ResetRequested, QT_TRANSLATE_NOOP("AuditLog", "Password reset requested") },
-    { audit::PasswordReset, QT_TRANSLATE_NOOP("AuditLog", "Password reset") },
-    { audit::SettingsChanged, QT_TRANSLATE_NOOP("AuditLog", "Settings changed") },
-    { audit::CurrencyAdded, QT_TRANSLATE_NOOP("AuditLog", "Currency added") },
-    { audit::CurrencyChanged, QT_TRANSLATE_NOOP("AuditLog", "Currency changed") },
-    { audit::RateSaved, QT_TRANSLATE_NOOP("AuditLog", "Exchange rate saved") },
-    { audit::RateDeleted, QT_TRANSLATE_NOOP("AuditLog", "Exchange rate deleted") },
-    { audit::ListChanged, QT_TRANSLATE_NOOP("AuditLog", "List changed") },
-    { audit::IngredientAdded, QT_TRANSLATE_NOOP("AuditLog", "Ingredient added") },
-    { audit::IngredientChanged, QT_TRANSLATE_NOOP("AuditLog", "Ingredient changed") },
-    { audit::IngredientDeleted, QT_TRANSLATE_NOOP("AuditLog", "Ingredient deleted") },
-    { audit::OpeningStock, QT_TRANSLATE_NOOP("AuditLog", "Opening stock") },
-    { audit::StockOut, QT_TRANSLATE_NOOP("AuditLog", "Stock taken out") },
-    { audit::MovementReversed, QT_TRANSLATE_NOOP("AuditLog", "Stock entry reversed") },
-    { audit::CountCreated, QT_TRANSLATE_NOOP("AuditLog", "Stock count started") },
-    { audit::CountDeleted, QT_TRANSLATE_NOOP("AuditLog", "Stock count deleted") },
-    { audit::CountPosted, QT_TRANSLATE_NOOP("AuditLog", "Stock count posted") },
-    { audit::SupplierAdded, QT_TRANSLATE_NOOP("AuditLog", "Supplier added") },
-    { audit::SupplierChanged, QT_TRANSLATE_NOOP("AuditLog", "Supplier changed") },
-    { audit::CatalogueChanged, QT_TRANSLATE_NOOP("AuditLog", "Catalogue changed") },
-    { audit::OrderCreated, QT_TRANSLATE_NOOP("AuditLog", "Purchase order created") },
-    { audit::OrderChanged, QT_TRANSLATE_NOOP("AuditLog", "Purchase order changed") },
-    { audit::ReceiptPosted, QT_TRANSLATE_NOOP("AuditLog", "Delivery posted") },
-    { audit::ReceiptReversed, QT_TRANSLATE_NOOP("AuditLog", "Delivery reversed") },
-    { audit::ReturnPosted, QT_TRANSLATE_NOOP("AuditLog", "Return posted") },
-    { audit::ReturnReversed, QT_TRANSLATE_NOOP("AuditLog", "Return reversed") },
-    { audit::MenuChanged, QT_TRANSLATE_NOOP("AuditLog", "Menu changed") },
-    { audit::RecipeChanged, QT_TRANSLATE_NOOP("AuditLog", "Recipe or price changed") },
-    { audit::SalesSaved, QT_TRANSLATE_NOOP("AuditLog", "Sales saved") },
-    { audit::PaymentRecorded, QT_TRANSLATE_NOOP("AuditLog", "Payment recorded") },
-    { audit::PaymentVoided, QT_TRANSLATE_NOOP("AuditLog", "Payment voided") },
-    { audit::CreditApplied, QT_TRANSLATE_NOOP("AuditLog", "Supplier credit used") },
-    { audit::ExpenseRecorded, QT_TRANSLATE_NOOP("AuditLog", "Expense recorded") },
-    { audit::ExpenseVoided, QT_TRANSLATE_NOOP("AuditLog", "Expense voided") },
-    { audit::BackupMade, QT_TRANSLATE_NOOP("AuditLog", "Backup made") },
-    { audit::RestoreStaged, QT_TRANSLATE_NOOP("AuditLog", "Restore requested") },
-    { audit::Restored, QT_TRANSLATE_NOOP("AuditLog", "Restored from a backup") },
-    { audit::DemoDataLoaded, QT_TRANSLATE_NOOP("AuditLog", "Demo data loaded") },
+    { audit::Activated, "audit.activated" },
+    { audit::FirstRun, "audit.first_run" },
+    { audit::SignedIn, "audit.signed_in" },
+    { audit::SignInFailed, "audit.sign_in_failed" },
+    { audit::Locked, "audit.locked" },
+    { audit::Unlocked, "audit.unlocked" },
+    { audit::PasswordChanged, "audit.password_changed" },
+    { audit::UsernameChanged, "audit.username_changed" },
+    { audit::ResetRequested, "audit.password_reset_requested" },
+    { audit::PasswordReset, "audit.password_reset" },
+    { audit::SettingsChanged, "audit.settings_changed" },
+    { audit::CurrencyAdded, "audit.currency_added" },
+    { audit::CurrencyChanged, "audit.currency_changed" },
+    { audit::RateSaved, "audit.exchange_rate_saved" },
+    { audit::RateDeleted, "audit.exchange_rate_deleted" },
+    { audit::ListChanged, "audit.list_changed" },
+    { audit::IngredientAdded, "audit.ingredient_added" },
+    { audit::IngredientChanged, "audit.ingredient_changed" },
+    { audit::IngredientDeleted, "audit.ingredient_deleted" },
+    { audit::OpeningStock, "audit.opening_stock" },
+    { audit::StockOut, "audit.stock_taken_out" },
+    { audit::MovementReversed, "audit.stock_entry_reversed" },
+    { audit::CountCreated, "audit.stock_count_started" },
+    { audit::CountDeleted, "audit.stock_count_deleted" },
+    { audit::CountPosted, "audit.stock_count_posted" },
+    { audit::SupplierAdded, "audit.supplier_added" },
+    { audit::SupplierChanged, "audit.supplier_changed" },
+    { audit::CatalogueChanged, "audit.catalogue_changed" },
+    { audit::OrderCreated, "audit.purchase_order_created" },
+    { audit::OrderChanged, "audit.purchase_order_changed" },
+    { audit::ReceiptPosted, "audit.delivery_posted" },
+    { audit::ReceiptReversed, "audit.delivery_reversed" },
+    { audit::ReturnPosted, "audit.return_posted" },
+    { audit::ReturnReversed, "audit.return_reversed" },
+    { audit::MenuChanged, "audit.menu_changed" },
+    { audit::RecipeChanged, "audit.recipe_or_price_changed" },
+    { audit::SalesSaved, "audit.sales_saved" },
+    { audit::PaymentRecorded, "audit.payment_recorded" },
+    { audit::PaymentVoided, "audit.payment_voided" },
+    { audit::CreditApplied, "audit.supplier_credit_used" },
+    { audit::ExpenseRecorded, "audit.expense_recorded" },
+    { audit::ExpenseVoided, "audit.expense_voided" },
+    { audit::BackupMade, "audit.backup_made" },
+    { audit::RestoreStaged, "audit.restore_requested" },
+    { audit::Restored, "audit.restored_from_backup" },
+    { audit::DemoDataLoaded, "audit.demo_data_loaded" },
 };
 
 } // namespace
@@ -153,7 +154,7 @@ QString AuditLog::actionName(const QString &code)
 {
     for (const ActionName &a : kActionNames) {
         if (code == QLatin1String(a.code))
-            return tr(a.name);
+            return T(a.name);
     }
     return code;
 }

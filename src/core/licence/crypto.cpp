@@ -1,4 +1,5 @@
 #include "licence/crypto.h"
+#include "texts.h"
 
 #include "error.h"
 
@@ -60,11 +61,11 @@ QByteArray randomBytes(int count)
     const NTSTATUS status = BCryptGenRandom(NULL, reinterpret_cast<PUCHAR>(out.data()), ULONG(count),
                                             BCRYPT_USE_SYSTEM_PREFERRED_RNG);
     if (status < 0)
-        throw Error(QCoreApplication::translate("Crypto", "Windows could not supply random numbers."));
+        throw Error(T("crypto.windows_could_not_supply_random"));
 #else
     QFile file(QStringLiteral("/dev/urandom"));
     if (!file.open(QIODevice::ReadOnly) || file.read(out.data(), count) != count)
-        throw Error(QCoreApplication::translate("Crypto", "The system could not supply random numbers."));
+        throw Error(T("crypto.system_could_not_supply_random"));
 #endif
     return out;
 }
@@ -160,7 +161,7 @@ QByteArray blake2b(const QByteArray &data, int hashSize)
 KeyPair ed25519KeyPair(const QByteArray &seed)
 {
     if (seed.size() != 32)
-        throw Error(QCoreApplication::translate("Crypto", "A key seed must be 32 bytes."));
+        throw Error(T("crypto.key_seed_must_be_32"));
     QByteArray seedCopy(seed.constData(), 32); // Monocypher wipes the seed it is given
     KeyPair pair;
     pair.secretKey = QByteArray(64, '\0');
@@ -172,7 +173,7 @@ KeyPair ed25519KeyPair(const QByteArray &seed)
 QByteArray ed25519Sign(const QByteArray &secretKey, const QByteArray &message)
 {
     if (secretKey.size() != 64)
-        throw Error(QCoreApplication::translate("Crypto", "A secret key must be 64 bytes."));
+        throw Error(T("crypto.secret_key_must_be_64"));
     QByteArray signature(64, '\0');
     crypto_ed25519_sign(bytes(signature), bytes(secretKey), bytes(message), size_t(message.size()));
     return signature;
@@ -189,12 +190,12 @@ QByteArray argon2id(const QByteArray &password, const QByteArray &salt, quint32 
                     int hashSize, const QByteArray &key, const QByteArray &ad, quint32 lanes)
 {
     if (lanes < 1 || kib < 8 * lanes || passes < 1 || hashSize < 4 || salt.size() < 8)
-        throw Error(QCoreApplication::translate("Crypto", "The password hashing settings are not valid."));
+        throw Error(T("crypto.password_hashing_settings_are_not"));
 
     const size_t workSize = size_t(kib) * 1024;
     std::unique_ptr<uint8_t[]> work(new (std::nothrow) uint8_t[workSize]);
     if (!work)
-        throw Error(QCoreApplication::translate("Crypto", "There isn't enough memory to check the password."));
+        throw Error(T("crypto.there_isn_t_enough_memory"));
 
     crypto_argon2_config config;
     config.algorithm = CRYPTO_ARGON2_ID;

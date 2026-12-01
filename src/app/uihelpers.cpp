@@ -1,6 +1,7 @@
 #include "uihelpers.h"
 
 #include "money.h"
+#include "theme.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -109,10 +110,29 @@ QLabel *plainLabel(const QString &text, QWidget *parent)
 QLabel *headingLabel(const QString &text, QWidget *parent)
 {
     QLabel *label = plainLabel(text, parent);
-    QFont font = label->font();
-    font.setBold(true);
-    font.setPointSizeF(font.pointSizeF() * 1.4);
-    label->setFont(font);
+    label->setFont(themeFont(FontStyle::Heading, FontSize::Large));
+    return label;
+}
+
+QLabel *titleLabel(const QString &text, QWidget *parent)
+{
+    QLabel *label = plainLabel(text, parent);
+    label->setFont(themeFont(FontStyle::Heading, FontSize::Normal));
+    return label;
+}
+
+QLabel *figureLabel(const QString &text, QWidget *parent)
+{
+    QLabel *label = plainLabel(text, parent);
+    label->setFont(themeFont(FontStyle::Heading, FontSize::Large));
+    return label;
+}
+
+QLabel *hintLabel(const QString &text, QWidget *parent)
+{
+    QLabel *label = plainLabel(text, parent);
+    label->setFont(themeFont(FontStyle::Text, FontSize::Small));
+    label->setWordWrap(true);
     return label;
 }
 
@@ -181,8 +201,9 @@ QLineEdit *passwordEdit(QWidget *parent)
 
 QFont codeFont()
 {
+    // Codes and keys need a font whose characters all have the same width; the size follows the theme.
     QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    font.setPointSizeF(QApplication::font().pointSizeF() * 1.1);
+    font.setPointSizeF(themeFont(FontStyle::Text, FontSize::Normal).pointSizeF());
     return font;
 }
 

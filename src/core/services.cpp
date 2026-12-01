@@ -1,4 +1,5 @@
 #include "services.h"
+#include "texts.h"
 
 #include "db/migrations.h"
 #include "error.h"
@@ -38,7 +39,7 @@ Services::Services(const QString &dataDir, const Clock &clock)
 QString Services::prepareDatabasePath(const QString &dataDir)
 {
     if (!QDir().mkpath(dataDir))
-        throw Error(QCoreApplication::translate("Services", "The data folder %1 can't be created.")
+        throw Error(T("services.data_folder_can_t_be")
                         .arg(QDir::toNativeSeparators(dataDir)));
     return QDir(dataDir).filePath(QStringLiteral("restaurant.db"));
 }

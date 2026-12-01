@@ -2,6 +2,7 @@
 
 #include "db/database.h"
 #include "error.h"
+#include "texts.h"
 
 #include <QCoreApplication>
 #include <QList>
@@ -1147,14 +1148,12 @@ void migrate(Database &db, int targetVersion)
     if (current == 0) {
         // A new file must be empty. Anything else belongs to some other program.
         if (scalar(db, QStringLiteral("SELECT count(*) FROM sqlite_master")).toInt() != 0)
-            throw Error(QCoreApplication::translate("Database", "This file is not a Restaurant Manager database."));
+            throw Error(T("database.not_restaurant_manager_file"));
     } else {
         if (scalar(db, QStringLiteral("PRAGMA application_id")).toInt() != kApplicationId)
-            throw Error(QCoreApplication::translate("Database", "This file is not a Restaurant Manager database."));
+            throw Error(T("database.not_restaurant_manager_file"));
         if (current > migrations.size())
-            throw Error(QCoreApplication::translate(
-                "Database", "This data was saved by a newer version of Restaurant Manager. Install that version "
-                            "to open it."));
+            throw Error(T("database.saved_by_newer_version"));
     }
 
     for (int version = current + 1; version <= target; ++version) {

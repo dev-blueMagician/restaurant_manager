@@ -16,6 +16,8 @@ past decisions, and none of its code is reused.
 - All seven build steps of section 14 are done (2026-11-16): the code builds with no warnings and all 317 tests
   pass. `tools\package.ps1` makes `dist\RestaurantManager-1.0.0.zip`; the packaged program was smoke-started on
   its own DLLs.
+- **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01. Done so far:
+  step 8, texts and fonts.
 - `PaymentService` is built before `ReceiptService`, which uses it: posting a delivery uses the supplier's
   credit, a return on a paid delivery frees credit, and a paid delivery can't be reversed.
 - Reports are `Report` values (sections of formatted rows plus a chart) built by `ReportService::run()`; the
@@ -78,6 +80,12 @@ for Windows, and bring the repository with its `.git` folder or as a `git bundle
 - C++11, Qt Widgets (no QML), and no Qt Charts, because it is GPL. Draw charts with QPainter.
 - Crypto comes only from Monocypher, vendored in `3rdparty/monocypher`.
 - Money, quantities and rates are integers, never floating point (see NFR-3).
+- No display text in the code (FR-T1).
+  - Add each text to `resources/texts/en.json` under the file's section, and show it with `T("section.key")`, or
+    `T("section.key", n)` for a text with `one` and `other` forms, from `texts.h`.
+  - `tst_texts` fails on a key the file lacks, on a text no code uses, and on any `tr(`.
+- No font settings in the code (FR-T2). Use `ui::headingLabel`, `titleLabel`, `figureLabel` and `hintLabel`, or
+  `ui::themeFont(style, size)` from `theme.h`.
 - The real vendor private key and its keygen log are never committed. The only exception is the mock
   development pair in `RMKeygen/`. Tests use their own test key pair.
 - Build in the order of section 14. Each step ends with its tests passing, then a commit.
