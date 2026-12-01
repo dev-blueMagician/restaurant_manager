@@ -407,7 +407,7 @@ void SuppliersTab::showCatalogue()
                 << ui::cell(formatQuantity(item.packSize, item.unit), true)
                 << ui::cell(item.hasPrice ? ui::moneyPair(currency, item.lastPrice, home, item.lastPriceHome) : QString(),
                             true)
-                << ui::cell(item.hasPrice ? T("supplierspage.per").arg(ui::money(home, item.homePricePerUnit()), item.unit.symbol)
+                << ui::cell(item.hasPrice ? T("supplierspage.per").arg(m_services.currencies().both(item.homePricePerUnit()), item.unit.symbol)
                                           : QString(),
                             true)
                 << ui::cell(item.hasPrice ? toDateText(item.lastPriceDate) : QString())
@@ -591,7 +591,7 @@ void PriceComparisonTab::showPrices()
                                << ui::cell(item.supplierName, false, item.id) << ui::cell(item.description())
                                << ui::cell(formatQuantity(item.packSize, item.unit), true)
                                << ui::cell(ui::moneyPair(currency, item.lastPrice, home, item.lastPriceHome), true)
-                               << ui::cell(T("supplierspage.per").arg(ui::money(home, item.homePricePerUnit()), item.unit.symbol),
+                               << ui::cell(T("supplierspage.per").arg(m_services.currencies().both(item.homePricePerUnit()), item.unit.symbol),
                                            true)
                                << ui::cell(toDateText(item.lastPriceDate)));
         }

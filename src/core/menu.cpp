@@ -288,8 +288,8 @@ void MenuService::checkLines(QList<RecipeLine> *lines, qint64 ownPrepId) const
 Dish MenuService::readDish(qint64 id) const
 {
     Query q(m_db, QStringLiteral("SELECT d.id, d.name, coalesce(d.category_id, 0), coalesce(c.name, ''), d.price, "
-                                 "d.notes, d.active FROM dishes d LEFT JOIN menu_categories c ON c.id = d.category_id "
-                                 "WHERE d.id = :id"));
+                                 "d.notes, d.active, d.price_b FROM dishes d "
+                                 "LEFT JOIN menu_categories c ON c.id = d.category_id WHERE d.id = :id"));
     q.bind(QStringLiteral(":id"), id);
     q.exec();
     if (!q.next())
@@ -302,6 +302,7 @@ Dish MenuService::readDish(qint64 id) const
     d.price = q.int64(4);
     d.notes = q.text(5);
     d.active = q.int64(6) != 0;
+    d.priceB = q.int64(7);
     d.lines = readLines("dish_id", d.id);
     return d;
 }
@@ -337,7 +338,7 @@ qint64 MenuService::createDish(const Dish &dish)
 {
     Dish d = dish;
     d.name = checkName("dishes", d.name, 0, 100);
-    if (d.price < 0)
+    if (d.price < 0 || d.priceB < 0)
         throw Error(T("menu.price_can_t_be_below"));
     if (d.categoryId != 0) {
         bool ok = false;
@@ -348,8 +349,9 @@ qint64 MenuService::createDish(const Dish &dish)
     }
     checkLines(&d.lines, 0);
     Transaction transaction(m_db);
-    Query q(m_db, QStringLiteral("INSERT INTO dishes (name, category_id, price, notes, active, created_at) VALUES "
-                                 "(:name, :category, :price, :notes, :active, :now)"));
+    Query q(m_db, QStringLiteral("INSERT INTO dishes (name, category_id, price, price_b, notes, active, created_at) "
+                                 "VALUES (:name, :category, :price, :price_b, :notes, :active, :now)"));
+    q.bind(QStringLiteral(":price_b"), d.priceB);
     q.bind(QStringLiteral(":name"), d.name);
     q.bind(QStringLiteral(":category"), idOrNull(d.categoryId));
     q.bind(QStringLiteral(":price"), d.price);
@@ -373,7 +375,7 @@ void MenuService::updateDish(const Dish &dish)
     const Dish old = readDish(dish.id);
     Dish d = dish;
     d.name = checkName("dishes", d.name, d.id, 100);
-    if (d.price < 0)
+    if (d.price < 0 || d.priceB < 0)
         throw Error(T("menu.price_can_t_be_below"));
     if (d.categoryId != 0 && d.categoryId != old.categoryId) {
         bool ok = false;
@@ -385,7 +387,8 @@ void MenuService::updateDish(const Dish &dish)
     checkLines(&d.lines, 0);
     Transaction transaction(m_db);
     Query q(m_db, QStringLiteral("UPDATE dishes SET name = :name, category_id = :category, price = :price, "
-                                 "notes = :notes, active = :active WHERE id = :id"));
+                                 "price_b = :price_b, notes = :notes, active = :active WHERE id = :id"));
+    q.bind(QStringLiteral(":price_b"), d.priceB);
     q.bind(QStringLiteral(":name"), d.name);
     q.bind(QStringLiteral(":category"), idOrNull(d.categoryId));
     q.bind(QStringLiteral(":price"), d.price);
@@ -401,6 +404,13 @@ void MenuService::updateDish(const Dish &dish)
                            .arg(d.name, formatMoney(old.price, home, MoneyLabel::Code),
                                 formatMoney(d.price, home, MoneyLabel::Code)),
                        QStringLiteral("dish"), d.id);
+    const Currency second = m_currencies.second();
+    if (old.priceB != d.priceB && second.isValid())
+        m_audit.record(audit::MenuChanged,
+                       QStringLiteral("Price of %1 in %2 changed from %3 to %4.")
+                           .arg(d.name, second.code, formatMoney(old.priceB, second, MoneyLabel::Code),
+                                formatMoney(d.priceB, second, MoneyLabel::Code)),
+                       QStringLiteral("dish"), d.id);
     bool recipeChanged = old.lines.size() != d.lines.size();
     for (int i = 0; !recipeChanged && i < d.lines.size(); ++i) {
         const RecipeLine &a = old.lines.at(i), &b = d.lines.at(i);
@@ -409,7 +419,7 @@ void MenuService::updateDish(const Dish &dish)
     if (recipeChanged)
         m_audit.record(audit::RecipeChanged, QStringLiteral("Recipe of %1 changed: %2 lines.").arg(d.name).arg(d.lines.size()),
                        QStringLiteral("dish"), d.id);
-    if (!recipeChanged && old.price == d.price)
+    if (!recipeChanged && old.price == d.price && old.priceB == d.priceB)
         m_audit.record(audit::MenuChanged, QStringLiteral("Dish %1 changed.").arg(d.name), QStringLiteral("dish"), d.id);
     transaction.commit();
 }

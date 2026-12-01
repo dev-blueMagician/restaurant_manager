@@ -296,7 +296,7 @@ void SalesPage::load(const QDate &date)
         if (day.saved && day.dishRevenue() > 0)
             status += QLatin1Char(' ')
                 + T("salespage.food_cost_from_recipes_of")
-                      .arg(ui::money(home, day.cost()), percent(mulDiv(day.cost(), 10000, day.dishRevenue())));
+                      .arg(m_services.currencies().both(day.cost()), percent(mulDiv(day.cost(), 10000, day.dishRevenue())));
         if (day.lines.isEmpty())
             status = T("salespage.there_are_no_active_dishes");
         m_status->setText(status);
@@ -360,7 +360,7 @@ void SalesPage::updateTotals()
                 revenue = checkedAdd(revenue, lineRevenue);
                 portions += quantity;
                 if (quantity > 0)
-                    revenueText = ui::money(home, lineRevenue);
+                    revenueText = m_services.currencies().both(lineRevenue);
             } else {
                 ++invalid;
             }
@@ -371,8 +371,8 @@ void SalesPage::updateTotals()
             ++invalid;
         m_totals->setText(T("salespage.portions_dishes_other_total")
                               .arg(portions)
-                              .arg(ui::money(home, revenue), ui::money(home, other),
-                                   ui::money(home, checkedAdd(revenue, other))));
+                              .arg(m_services.currencies().both(revenue), m_services.currencies().both(other),
+                                   m_services.currencies().both(checkedAdd(revenue, other))));
         if (invalid > 0) {
             ui::setMessage(m_message, T("salespage.check_highlighted_entries_quantity_is"));
             m_entryWarning = true;

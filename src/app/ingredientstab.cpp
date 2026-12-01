@@ -369,8 +369,8 @@ void IngredientsTab::refresh()
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(i.name, false, i.id) << ui::cell(i.categoryName) << ui::cell(i.locationName)
                                << ui::cell(formatQuantity(i.onHand, unit), true)
-                               << ui::cell(ui::money(home, i.stockValue), true)
-                               << ui::cell(i.hasCost() ? T("ingredientstab.per").arg(ui::money(home, i.averageCostPerUnit()),
+                               << ui::cell(m_services.currencies().both(i.stockValue), true)
+                               << ui::cell(i.hasCost() ? T("ingredientstab.per").arg(m_services.currencies().both(i.averageCostPerUnit()),
                                                                               unit.symbol)
                                                        : T("ingredientstab.no_cost_yet"),
                                            true)
@@ -378,7 +378,7 @@ void IngredientsTab::refresh()
                                << ui::cell(status));
             total += i.stockValue;
         }
-        m_summary->setText(T("ingredientstab.ingredients_shown_stock_value").arg(list.size()).arg(ui::money(home, total)));
+        m_summary->setText(T("ingredientstab.ingredients_shown_stock_value").arg(list.size()).arg(m_services.currencies().both(total)));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

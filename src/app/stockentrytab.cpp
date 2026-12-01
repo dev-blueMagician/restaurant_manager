@@ -181,10 +181,10 @@ void StockEntryTab::ingredientChanged()
         const Unit unit = i.unit();
         m_quantityUnit->setText(unit.symbol);
         m_costLabel->setText(T("stockentrytab.cost_per").arg(unit.symbol, home.symbol));
-        QString info = T("stockentrytab.on_hand_value").arg(formatQuantity(i.onHand, unit), ui::money(home, i.stockValue));
+        QString info = T("stockentrytab.on_hand_value").arg(formatQuantity(i.onHand, unit), m_services.currencies().both(i.stockValue));
         if (i.hasCost())
             info += QLatin1Char(' ')
-                + T("stockentrytab.average_cost_per").arg(ui::money(home, i.averageCostPerUnit()), unit.symbol);
+                + T("stockentrytab.average_cost_per").arg(m_services.currencies().both(i.averageCostPerUnit()), unit.symbol);
         m_stockInfo->setText(info);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -224,7 +224,7 @@ void StockEntryTab::record()
             const qint64 value = mulDiv(quantity, unitCost, powerOf10(kQuantityScale + unit.exponent));
             m_services.stock().addOpeningStock(id, m_date->date(), quantity, value, m_note->text());
             done = T("stockentrytab.recorded_opening_stock_of_value")
-                       .arg(formatQuantity(quantity, unit), i.name, ui::money(home, value));
+                       .arg(formatQuantity(quantity, unit), i.name, m_services.currencies().both(value));
         } else {
             m_services.stock().takeOut(id, m_date->date(), kind, quantity, m_reason->currentData().toLongLong(),
                                        m_note->text());
@@ -261,7 +261,7 @@ void StockEntryTab::fillRecent()
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(toDateText(m.date), false, m.id) << ui::cell(movementKindName(m.kind))
                                << ui::cell(m.ingredientName) << ui::cell(formatQuantity(m.quantity, m.unit), true)
-                               << ui::cell(ui::money(home, m.value), true) << ui::cell(m.reasonName)
+                               << ui::cell(m_services.currencies().both(m.value, m.date), true) << ui::cell(m.reasonName)
                                << ui::cell(m.note) << ui::cell(status));
         }
     } catch (const Error &e) {

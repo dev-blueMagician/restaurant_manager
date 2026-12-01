@@ -46,9 +46,9 @@ QGroupBox *box(const QString &title, QWidget *content, QLabel **titleLabel = nul
     return group;
 }
 
-QString comparison(const QString &previousName, qint64 current, qint64 previous, const Currency &home)
+QString comparison(const QString &previousName, qint64 current, qint64 previous, const CurrencyService &currencies)
 {
-    QString text = T("homepage.against").arg(ui::money(home, current), ui::money(home, previous), previousName);
+    QString text = T("homepage.against").arg(currencies.both(current), currencies.both(previous), previousName);
     if (previous > 0)
         text += QStringLiteral(" (%1)").arg(ui::percentText(mulDiv(current - previous, 10000, previous)));
     return text;
@@ -160,9 +160,9 @@ void HomePage::refresh()
         const Currency home = m_services.currencies().home();
         const Dashboard d = m_services.reports().dashboard();
         const QDate today = localToday(m_services.clock());
-        m_today->setText(comparison(T("homepage.yesterday"), d.today.current, d.today.previous, home));
-        m_week->setText(comparison(T("homepage.same_days_last_week"), d.week.current, d.week.previous, home));
-        m_month->setText(comparison(T("homepage.same_days_last_month"), d.month.current, d.month.previous, home));
+        m_today->setText(comparison(T("homepage.yesterday"), d.today.current, d.today.previous, m_services.currencies()));
+        m_week->setText(comparison(T("homepage.same_days_last_week"), d.week.current, d.week.previous, m_services.currencies()));
+        m_month->setText(comparison(T("homepage.same_days_last_month"), d.month.current, d.month.previous, m_services.currencies()));
         const int target = m_services.settings().targetFoodCostBasisPoints();
         if (d.monthDishRevenue > 0) {
             const qint64 foodCost = mulDiv(d.monthFoodCost, 10000, d.monthDishRevenue);
@@ -223,7 +223,13 @@ void HomePage::refresh()
                               .arg(d.draftCounts)
                               .arg(d.draftOrders)
                               .arg(d.openOrders));
-        ui::setMessage(m_message, QString());
+        // FR-M4: without today's rate, amounts can't be shown in the second currency.
+        const Currency second = m_services.currencies().second();
+        ExchangeRate rate;
+        if (second.isValid() && !m_services.currencies().rateOn(second.code, today, &rate))
+            ui::setMessage(m_message, T("homepage.enter_todays_rate").arg(second.code));
+        else
+            ui::setMessage(m_message, QString());
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

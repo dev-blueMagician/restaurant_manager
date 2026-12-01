@@ -90,13 +90,37 @@ public:
     // "1 USD = 32.45 TWD"
     QString describeRate(const QString &code, qint64 rate) const;
 
+    // --- The second currency (FR-M1, FR-M4) ---
+
+    // The second currency, such as CNY, or an invalid Currency if none is chosen.
+    Currency second() const;
+    // Chooses the second currency: an active one other than the home currency. An empty code means none. Refused
+    // once prices or other amounts have been recorded in it (canChangeSecond()).
+    void setSecond(const QString &code);
+    bool canChangeSecond() const;
+    // A home amount in the second currency at the latest rate on or before the date. Returns false if there is no
+    // second currency or no rate.
+    bool toSecond(qint64 homeMinor, const QDate &date, qint64 *secondMinor) const;
+    // "NT$ 3,900 | ¥ 870.00": a home amount in both currencies, the second at the rate of the date (today if no date
+    // is given). Just the home amount when there is no second currency; "no rate" when there is no rate.
+    QString both(qint64 homeMinor, const QDate &date = QDate()) const;
+    // Both amounts as they were recorded, such as a dish's two prices. Just the home amount with no second currency.
+    QString bothNative(qint64 homeMinor, qint64 secondMinor) const;
+
 private:
     void checkForeign(const QString &code) const;
     bool moneyRecordedIn(const QString &code) const;
+    void clearCache() const;
 
     Database &m_db;
     AuditLog &m_audit;
     const Clock &m_clock;
+    // Looked up for every amount shown, so kept until a currency, rate or the setting changes.
+    mutable bool m_secondKnown = false;
+    mutable Currency m_secondCache;
+    mutable QDate m_rateDate;
+    mutable bool m_rateFound = false;
+    mutable qint64 m_rateCache = 0;
 };
 
 } // namespace rm

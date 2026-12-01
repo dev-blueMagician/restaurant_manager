@@ -162,11 +162,13 @@ A dialog listing every hotkey (FR-X3), grouped as: everywhere, lists and boxes, 
 
 ## 6. Money
 
-- In forms and labels, amounts are shown as "USD 25.00 | ¥ 180.00": the main currency first, with its code; the
-  second currency with its symbol.
-- In tables, each amount has two columns, "Total (USD)" and "Total (RMB)".
-- An amount kept only in USD is converted for its second column at the day's rate. Without a rate, the column
-  says "no rate", and the home screen asks for today's rate.
+- Every amount is shown as "US$ 25.00 | CN¥ 180.00": the main currency first, then the second, each with its
+  symbol. Forms, labels, table cells, reports, CSV files and PDFs all use this one form, so a table keeps one
+  column per amount and lines up the same way with or without a second currency.
+- Without a second currency, only the main amount is shown, as in version 1.
+- An amount kept only in the main currency is converted for the second at the rate of its own day (a report: the
+  last day of its period). Without a rate it says "CN¥ no rate", and the home screen asks for today's rate.
+- Amounts recorded in both, such as dish prices, bills and customer payments, show both figures as recorded.
 
 ## 7. Messages
 

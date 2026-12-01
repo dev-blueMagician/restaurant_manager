@@ -301,6 +301,8 @@ private:
     MenuService &m_menu;
     ListService &m_lists;
     const Clock &m_clock;
+    // The day whose rate shows home amounts in the second currency (FR-M4): the period's last day, or today.
+    mutable QDate m_asOf;
 };
 
 } // namespace rm

@@ -1144,6 +1144,30 @@ const char *const kMigration7[] = {
     "ALTER TABLE audit_log ADD COLUMN username TEXT",
 };
 
+const char *const kMigration8[] = {
+    // FR-M2: dish prices in the second currency too, in its minor units. The second currency itself is the
+    // 'second_currency' setting.
+    "ALTER TABLE dishes ADD COLUMN price_b INTEGER NOT NULL DEFAULT 0 CHECK (typeof(price_b) = 'integer' AND price_b >= 0)",
+    "DROP TRIGGER currencies_decimals_fixed",
+    R"SQL(
+    CREATE TRIGGER currencies_decimals_fixed BEFORE UPDATE OF decimals ON currencies
+    WHEN NEW.decimals <> OLD.decimals
+     AND ((OLD.is_home = 1 AND (EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM receipts)
+                                OR EXISTS (SELECT 1 FROM dishes) OR EXISTS (SELECT 1 FROM sales_days)
+                                OR EXISTS (SELECT 1 FROM payments) OR EXISTS (SELECT 1 FROM expenses)))
+          OR EXISTS (SELECT 1 FROM receipts WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM payments WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM expenses WHERE currency = OLD.code)
+          OR (OLD.code = (SELECT value FROM settings WHERE key = 'second_currency')
+              AND EXISTS (SELECT 1 FROM dishes WHERE price_b > 0)))
+    BEGIN
+        SELECT RAISE(ABORT, 'The decimal places of a currency can''t be changed once money has been recorded in it.');
+    END
+    )SQL",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -1166,6 +1190,7 @@ QList<QStringList> allMigrations()
     migrations << statements(kMigration5);
     migrations << statements(kMigration6);
     migrations << statements(kMigration7);
+    migrations << statements(kMigration8);
     return migrations;
 }
 

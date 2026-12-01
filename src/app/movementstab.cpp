@@ -130,14 +130,14 @@ void MovementsTab::refresh()
                                << ui::cell(toDateText(m.date), false, m.id) << ui::cell(m.ingredientName)
                                << ui::cell(movementKindName(m.kind))
                                << ui::cell(formatQuantity(m.quantity, m.unit), true)
-                               << ui::cell(ui::money(home, m.value), true) << ui::cell(m.reasonName) << ui::cell(note));
+                               << ui::cell(m_services.currencies().both(m.value, m.date), true) << ui::cell(m.reasonName) << ui::cell(note));
             total += m.value;
         }
         if (rows.size() > kShownRows)
             m_summary->setText(T("movementstab.showing_newest_movements_choose_shorter")
                                    .arg(kShownRows));
         else
-            m_summary->setText(T("movementstab.movements_net_value").arg(rows.size()).arg(ui::money(home, total)));
+            m_summary->setText(T("movementstab.movements_net_value").arg(rows.size()).arg(m_services.currencies().both(total)));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

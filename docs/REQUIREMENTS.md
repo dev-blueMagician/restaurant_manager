@@ -699,7 +699,8 @@ This extends section 4.
     their own date. A report uses the rate on the last day of its period, and "now" figures use today's rate.
     The rate used is always the latest one on or before that day. With no rate, B shows "no rate".
   - Amounts in a third currency, such as a supplier's invoice, show that currency as well.
-  - Tables show A and B in two columns; forms show "USD 25.00 | ¥ 180.00".
+  - Everywhere, including table cells, reports, CSV and PDF, an amount shows as "US$ 25.00 | CN¥ 180.00": A
+    first, then B, each with its symbol. Without a second currency only A is shown.
 
 ### 15.4 Bills
 

@@ -7,6 +7,7 @@
 #include "services.h"
 #include "uihelpers.h"
 
+#include <QComboBox>
 #include <QDateEdit>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -17,6 +18,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStandardItemModel>
 #include <QTableView>
@@ -106,6 +108,24 @@ CurrenciesTab::CurrenciesTab(Services &services, QWidget *parent)
     QLabel *intro = ui::plainLabel(T("currenciestab.each_amount_is_recorded_in"));
     intro->setWordWrap(true);
     layout->addWidget(intro);
+
+    // FR-M1: the second currency, in which every amount is also shown.
+    QHBoxLayout *secondRow = new QHBoxLayout;
+    m_second = new QComboBox;
+    m_second->setObjectName(QStringLiteral("secondCurrency"));
+    QLabel *secondLabel = new QLabel(T("currenciestab.second_currency"));
+    secondLabel->setBuddy(m_second);
+    QPushButton *saveSecond = new QPushButton(T("currenciestab.save_second"));
+    saveSecond->setObjectName(QStringLiteral("saveSecond"));
+    secondRow->addWidget(secondLabel);
+    secondRow->addWidget(m_second);
+    secondRow->addWidget(saveSecond);
+    secondRow->addStretch(1);
+    layout->addLayout(secondRow);
+    m_secondInfo = ui::hintLabel(QString());
+    m_secondInfo->setObjectName(QStringLiteral("secondInfo"));
+    layout->addWidget(m_secondInfo);
+    connect(saveSecond, &QPushButton::clicked, this, &CurrenciesTab::saveSecond);
 
     m_currencies = ui::tableView();
     m_currencies->setObjectName(QStringLiteral("currenciesTable"));
@@ -204,6 +224,25 @@ void CurrenciesTab::refresh()
                                        << ui::cell(QString::number(info.currency.decimals), true) << ui::cell(status)
                                        << ui::cell(latest));
         }
+    } catch (const Error &e) {
+        ui::setMessage(m_message, e.message());
+    }
+    try {
+        const Currency home = m_services.currencies().home();
+        const Currency second = m_services.currencies().second();
+        const QSignalBlocker blocker(m_second);
+        m_second->clear();
+        m_second->addItem(T("currenciestab.no_second"), QString());
+        for (const CurrencyInfo &info : m_services.currencies().list(false)) {
+            if (info.currency.code != home.code)
+                m_second->addItem(QStringLiteral("%1 - %2").arg(info.currency.code, info.currency.name), info.currency.code);
+        }
+        ui::selectData(m_second, second.code);
+        m_second->setEnabled(m_services.currencies().canChangeSecond());
+        m_secondInfo->setText(!second.isValid() ? T("currenciestab.second_none_info")
+                                                : m_services.currencies().canChangeSecond()
+                                                    ? T("currenciestab.second_info").arg(second.code)
+                                                    : T("currenciestab.second_fixed_info").arg(second.code));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -335,6 +374,17 @@ void CurrenciesTab::deleteRate()
         return;
     }
     ui::setMessage(m_message, T("currenciestab.rate_deleted"), false);
+    refresh();
+}
+
+void CurrenciesTab::saveSecond()
+{
+    try {
+        m_services.currencies().setSecond(m_second->currentData().toString());
+        ui::setMessage(m_message, T("currenciestab.second_saved"), false);
+    } catch (const Error &e) {
+        ui::setMessage(m_message, e.message());
+    }
     refresh();
 }
 

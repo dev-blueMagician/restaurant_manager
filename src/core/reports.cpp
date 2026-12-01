@@ -388,7 +388,7 @@ ReportService::ReportService(Database &db, AuditLog &audit, Settings &settings, 
 
 QString ReportService::money(qint64 minor) const
 {
-    return formatMoney(minor, m_currencies.home());
+    return m_currencies.both(minor, m_asOf);
 }
 
 Report ReportService::run(ReportId id, const ReportOptions &o) const
@@ -396,6 +396,7 @@ Report ReportService::run(ReportId id, const ReportOptions &o) const
     const ReportInfo info = reportInfo(id);
     if (info.usesPeriod && !o.period.isValid())
         throw Error(T("reports.choose_period_whose_start_isn"));
+    m_asOf = info.usesPeriod ? o.period.to : localToday(m_clock);
     Report r;
     switch (id) {
     case ReportId::SalesSummary:

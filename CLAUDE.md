@@ -17,7 +17,11 @@ past decisions, and none of its code is reused.
   pass. `tools\package.ps1` makes `dist\RestaurantManager-1.0.0.zip`; the packaged program was smoke-started on
   its own DLLs.
 - **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01. Done so far:
-  step 8, texts and fonts; step 9, easier input; step 10, users and roles.
+  step 8, texts and fonts; step 9, easier input; step 10, users and roles; step 11, two currencies.
+- Second currency: `CurrencyService::second()` (setting `second_currency`). Show money with
+  `currencies().both(homeMinor, date)` ("NT$ 450 | CN¥ 100.00", B at the latest rate on or before the date) or
+  `bothNative(a, b)` for amounts kept in both. Without a second currency both show A only, as in version 1.
+  Dishes have `priceB`; once any is set, the second currency and its decimals are fixed (a trigger checks it).
 - Users: `AccountService` knows who is signed in (`currentUser()`, `isAdmin()`), and `AuditLog` writes their
   username with every entry. `MainWindow::canSee()` decides which pages a role gets; pages a clerk may not see
   aren't built. Managing users needs an admin, which the service checks itself. Sign out leaves `app.exec()`

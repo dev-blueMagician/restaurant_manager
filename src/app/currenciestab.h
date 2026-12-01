@@ -4,6 +4,7 @@
 #include <QDialog>
 #include <QWidget>
 
+class QComboBox;
 class QDateEdit;
 class QLabel;
 class QLineEdit;
@@ -56,6 +57,7 @@ private slots:
     void showRates();
     void saveRate();
     void deleteRate();
+    void saveSecond();
 
 private:
     QString selectedCode() const;
@@ -70,6 +72,8 @@ private:
     QDateEdit *m_rateDate;
     QLineEdit *m_rate;
     QPushButton *m_saveRate;
+    QComboBox *m_second;
+    QLabel *m_secondInfo;
     QPushButton *m_deleteRate;
     QLabel *m_message;
 };

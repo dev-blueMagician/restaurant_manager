@@ -247,6 +247,9 @@ private slots:
     void usersTab();
     void clerkWindow();
 
+    // Step 11
+    void secondCurrency();
+
 private:
     void createAccount();
     void makeTradingDay();
@@ -2664,6 +2667,55 @@ void TestScreens::clerkWindow()
     QSignalSpy signOut(&window, &MainWindow::signOutRequested);
     find<QPushButton>(&window, "signOutButton")->click();
     QCOMPARE(signOut.count(), 1);
+}
+
+// --- Step 11 ---
+
+void TestScreens::secondCurrency()
+{
+    createAccount();
+    m_services->currencies().add(Currency(QStringLiteral("CNY"), QStringLiteral("Chinese yuan"), QStringLiteral("CN¥"), 2));
+
+    // Settings > Currencies chooses the second currency (FR-M1).
+    CurrenciesTab tab(*m_services);
+    tab.show();
+    QComboBox *second = find<QComboBox>(&tab, "secondCurrency");
+    QCOMPARE(second->count(), 2); // none, and CNY; not the home currency
+    QVERIFY(second->isEnabled());
+    chooseData(second, QStringLiteral("CNY"));
+    find<QPushButton>(&tab, "saveSecond")->click();
+    QCOMPARE(m_services->currencies().second().code, QStringLiteral("CNY"));
+    QVERIFY(find<QLabel>(&tab, "secondInfo")->text().contains(QStringLiteral("CNY")));
+
+    // Without today's rate, the home screen asks for one (FR-M4).
+    {
+        HomePage home(*m_services);
+        home.show();
+        QVERIFY(find<QLabel>(&home, "message")->text().contains(QStringLiteral("no CNY rate")));
+    }
+
+    // A dish has a price in each currency (FR-M2).
+    DishDialog dish(*m_services, 0);
+    dish.show();
+    find<QLineEdit>(&dish, "name")->setText(QStringLiteral("Fried rice"));
+    chooseText(find<QComboBox>(&dish, "category"), QStringLiteral("Mains"));
+    find<QLineEdit>(&dish, "price")->setText(QStringLiteral("150"));
+    find<QPushButton>(&dish, "save")->click();
+    QVERIFY(dish.isVisible()); // no CNY price
+    QVERIFY(find<QLabel>(&dish, "message")->text().contains(QStringLiteral("CNY")));
+    find<QLineEdit>(&dish, "priceB")->setText(QStringLiteral("35.50"));
+    find<QPushButton>(&dish, "save")->click();
+    QCOMPARE(dish.result(), int(QDialog::Accepted));
+    QCOMPARE(m_services->menu().dish(dish.dishId()).priceB, 3550LL);
+
+    // Once prices are set in it, the second currency is fixed.
+    tab.refresh();
+    QVERIFY(!second->isEnabled());
+
+    m_services->currencies().saveRate(QStringLiteral("CNY"), localToday(m_clock), 45000000000LL); // 1 CNY = 4.5 TWD
+    HomePage home(*m_services);
+    home.show();
+    QVERIFY(!isShown(find<QLabel>(&home, "message")));
 }
 
 int main(int argc, char *argv[])

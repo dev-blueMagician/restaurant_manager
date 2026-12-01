@@ -106,6 +106,14 @@ DishDialog::DishDialog(Services &services, qint64 id, QWidget *parent)
     QHBoxLayout *priceRow = new QHBoxLayout;
     priceRow->addWidget(m_price, 1);
     priceRow->addWidget(ui::plainLabel(home.code));
+    m_priceB = nullptr;
+    const Currency second = services.currencies().second();
+    if (second.isValid()) {
+        m_priceB = new QLineEdit(id == 0 ? QString() : formatAmount(d.priceB, second));
+        m_priceB->setObjectName(QStringLiteral("priceB"));
+        priceRow->addWidget(m_priceB, 1);
+        priceRow->addWidget(ui::plainLabel(second.code));
+    }
     form->addRow(T("recipespage.selling_price"), priceRow);
     m_notes = notesBox(d.notes);
     form->addRow(T("recipespage.notes"), m_notes);
@@ -160,10 +168,10 @@ void DishDialog::updateCosting()
         if (!dc.hasRecipe) {
             parts << T("recipespage.no_recipe_this_dish_uses");
         } else {
-            parts << T("recipespage.cost_per_portion").arg(ui::money(home, dc.costing.cost));
+            parts << T("recipespage.cost_per_portion").arg(m_services.currencies().both(dc.costing.cost));
             if (d.price > 0) {
                 parts << T("recipespage.food_cost").arg(percent(dc.foodCost))
-                      << T("recipespage.gross_margin").arg(ui::money(home, dc.margin));
+                      << T("recipespage.gross_margin").arg(m_services.currencies().both(dc.margin));
                 if (dc.aboveTarget)
                     parts << T("recipespage.above_target_of")
                                  .arg(percent(m_services.settings().targetFoodCostBasisPoints()));
@@ -186,6 +194,11 @@ void DishDialog::save()
         d.id = m_id;
         d.name = m_name->text();
         d.categoryId = m_category->currentData().toLongLong();
+        const Currency second = m_services.currencies().second();
+        if (m_priceB && !parseMoney(m_priceB->text(), second, &d.priceB)) {
+            ui::setMessage(m_message, T("recipespage.enter_price_b").arg(second.code));
+            return;
+        }
         if (!parseMoney(m_price->text(), m_services.currencies().home(), &d.price)) {
             ui::setMessage(m_message, T("recipespage.enter_selling_price_such_as"));
             return;
@@ -324,14 +337,14 @@ void PrepDialog::updateCosting()
         const Currency home = m_services.currencies().home();
         const Costing costing = m_services.menu().cost(lines);
         QStringList parts;
-        parts << T("recipespage.cost_per_batch").arg(ui::money(home, costing.cost));
+        parts << T("recipespage.cost_per_batch").arg(m_services.currencies().both(costing.cost));
         qint64 quantity = 0;
         if (readYield(&quantity)) {
             const BaseUnit base = BaseUnit(m_baseUnit->currentData().toInt());
             Unit unit;
             if (!findUnit(base, m_displayUnit->currentData().toString(), &unit))
                 unit = baseUnit(base);
-            parts << T("recipespage.cost_per").arg(unit.symbol, ui::money(home, costPerUnit(costing.cost, quantity, unit)));
+            parts << T("recipespage.cost_per").arg(unit.symbol, m_services.currencies().both(costPerUnit(costing.cost, quantity, unit)));
         }
         if (!costing.complete)
             parts << missingText(costing);
@@ -463,10 +476,10 @@ void DishesTab::refresh()
             const bool costed = dc.hasRecipe;
             QList<QStandardItem *> row;
             row << ui::cell(d.name, false, d.id) << ui::cell(d.categoryName)
-                << ui::cell(ui::money(home, d.price), true)
-                << ui::cell(costed ? ui::money(home, dc.costing.cost) : QString(), true)
+                << ui::cell(m_services.currencies().bothNative(d.price, d.priceB), true)
+                << ui::cell(costed ? m_services.currencies().both(dc.costing.cost) : QString(), true)
                 << ui::cell(costed && d.price > 0 ? percent(dc.foodCost) : QString(), true)
-                << ui::cell(costed ? ui::money(home, dc.margin) : QString(), true)
+                << ui::cell(costed ? m_services.currencies().both(dc.margin) : QString(), true)
                 << ui::cell(notes.join(QStringLiteral("; ")));
             if (dc.aboveTarget) {
                 ++above;
@@ -627,9 +640,9 @@ void PrepsTab::refresh()
                 notes << missingText(costing);
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(p.name, false, p.id) << ui::cell(formatQuantity(p.yieldQuantity, unit), true)
-                               << ui::cell(ui::money(home, costing.cost), true)
+                               << ui::cell(m_services.currencies().both(costing.cost), true)
                                << ui::cell(T("recipespage.per")
-                                               .arg(ui::money(home, costPerUnit(costing.cost, p.yieldQuantity, unit)),
+                                               .arg(m_services.currencies().both(costPerUnit(costing.cost, p.yieldQuantity, unit)),
                                                     unit.symbol),
                                            true)
                                << ui::cell(T("recipespage.recipes", m_services.menu().prepUseCount(p.id)), true)

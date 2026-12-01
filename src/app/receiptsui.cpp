@@ -472,7 +472,7 @@ void ReceiptDialog::recalculate()
         for (int row = 0; row < m_lines->rowCount() && row < calc.lines.size(); ++row) {
             const ReceiptLineCalc &lc = calc.lines.at(row);
             m_lines->item(row, ColAmount)->setText(formatAmount(lc.amount, currency));
-            m_lines->item(row, ColCost)->setText(ui::money(home, lc.costHome));
+            m_lines->item(row, ColCost)->setText(m_services.currencies().both(lc.costHome));
             m_lines->item(row, ColChange)->setText(lc.hasPriceChange ? ui::percentText(lc.priceChange) : QString());
             for (int column = 0; column < ColCount; ++column)
                 m_lines->item(row, column)->setBackground(lc.alert ? QBrush(kAlertColour) : QBrush());
@@ -613,7 +613,7 @@ void ReceiptViewDialog::load()
                                << ui::cell(formatAmount(l.amount, currency), true)
                                << ui::cell(formatAmount(-l.discountShare, currency), true)
                                << ui::cell(formatAmount(l.chargeShare, currency), true)
-                               << ui::cell(formatAmount(l.net, currency), true) << ui::cell(ui::money(home, l.costHome), true)
+                               << ui::cell(formatAmount(l.net, currency), true) << ui::cell(m_services.currencies().both(l.costHome), true)
                                << ui::cell(l.hasPriceChange ? ui::percentText(l.priceChange) : QString(), true)
                                << ui::cell(l.returned > 0 ? formatQuantity(l.returned, l.unit) : QString(), true));
         }
@@ -755,7 +755,7 @@ void ReceiptsTab::refresh()
         }
         m_summary->setText(T("receiptsui.deliveries_in_home_currency_not")
                                .arg(list.size())
-                               .arg(ui::money(home, totalHome)));
+                               .arg(m_services.currencies().both(totalHome)));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

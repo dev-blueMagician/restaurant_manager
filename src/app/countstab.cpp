@@ -235,7 +235,7 @@ void CountDialog::updateFigures()
                 m_model->item(row, kCountedColumn)
                     ->setText(line.isCounted ? formatQuantity(line.counted, line.unit, false) : QString());
                 m_model->item(row, 4)->setText(line.isCounted ? signedQuantity(line.difference, line.unit) : QString());
-                m_model->item(row, 5)->setText(line.isCounted ? ui::money(home, line.differenceValue) : QString());
+                m_model->item(row, 5)->setText(line.isCounted ? m_services.currencies().both(line.differenceValue) : QString());
             }
             ++lines;
             if (line.isCounted) {
@@ -246,7 +246,7 @@ void CountDialog::updateFigures()
         m_summary->setText(T("countstab.of_ingredients_counted_net_difference")
                                .arg(counted)
                                .arg(lines)
-                               .arg(ui::money(home, total)));
+                               .arg(m_services.currencies().both(total)));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

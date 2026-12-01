@@ -743,11 +743,11 @@ void PaymentsTab::refresh()
             m_model->appendRow(row);
         }
         const qint64 difference = m_services.payments().exchangeDifference(m_from->date(), m_to->date());
-        QString summary = T("financepage.paid_in_period").arg(ui::money(home, totalHome));
+        QString summary = T("financepage.paid_in_period").arg(m_services.currencies().both(totalHome, m_to->date()));
         if (difference > 0)
-            summary += QLatin1Char(' ') + T("financepage.exchange_gain").arg(ui::money(home, difference));
+            summary += QLatin1Char(' ') + T("financepage.exchange_gain").arg(m_services.currencies().both(difference, m_to->date()));
         else if (difference < 0)
-            summary += QLatin1Char(' ') + T("financepage.exchange_loss").arg(ui::money(home, -difference));
+            summary += QLatin1Char(' ') + T("financepage.exchange_loss").arg(m_services.currencies().both(-difference, m_to->date()));
         m_summary->setText(summary);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -929,9 +929,9 @@ void ExpensesTab::refresh()
         }
         QStringList parts;
         for (auto it = byCategory.constBegin(); it != byCategory.constEnd(); ++it)
-            parts << T("financepage.text_2").arg(it.key(), ui::money(home, it.value()));
+            parts << T("financepage.text_2").arg(it.key(), m_services.currencies().both(it.value(), m_to->date()));
         m_summary->setText(parts.isEmpty() ? T("financepage.no_expenses_in_period")
-                                           : T("financepage.total_2").arg(ui::money(home, total), parts.join(QStringLiteral(", "))));
+                                           : T("financepage.total_2").arg(m_services.currencies().both(total, m_to->date()), parts.join(QStringLiteral(", "))));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
