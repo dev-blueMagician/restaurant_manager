@@ -1168,6 +1168,276 @@ const char *const kMigration8[] = {
     )SQL",
 };
 
+// Runs with foreign keys off, because it rebuilds sales_lines (see migrate()).
+const char *const kMigration9[] = {
+    // Rooms and tables (FR-R6). Names are unique ignoring case: rooms overall, tables within their room.
+    R"SQL(
+    CREATE TABLE rooms (
+        id         INTEGER PRIMARY KEY,
+        name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        active     INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at TEXT NOT NULL
+    )
+    )SQL",
+    "CREATE UNIQUE INDEX rooms_unique_name ON rooms (name COLLATE NOCASE)",
+    R"SQL(
+    CREATE TABLE dining_tables (
+        id         INTEGER PRIMARY KEY,
+        room_id    INTEGER NOT NULL REFERENCES rooms (id),
+        name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 32),
+        seats      INTEGER NOT NULL DEFAULT 0 CHECK (typeof(seats) = 'integer' AND seats BETWEEN 0 AND 999),
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        active     INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at TEXT NOT NULL
+    )
+    )SQL",
+    "CREATE UNIQUE INDEX dining_tables_unique_name ON dining_tables (room_id, name COLLATE NOCASE)",
+
+    // Customers (FR-K1). Two customers may share a name, but not a name and a phone number.
+    R"SQL(
+    CREATE TABLE customers (
+        id         INTEGER PRIMARY KEY,
+        name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 100),
+        phone      TEXT NOT NULL DEFAULT '' CHECK (length(phone) <= 50),
+        contact    TEXT NOT NULL DEFAULT '' CHECK (length(contact) <= 500),
+        note       TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
+        active     INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    )SQL",
+    "CREATE UNIQUE INDEX customers_unique ON customers (name COLLATE NOCASE, phone)",
+    R"SQL(
+    CREATE TRIGGER customers_kept BEFORE DELETE ON customers
+    BEGIN
+        SELECT RAISE(ABORT, 'A customer can''t be deleted. Deactivate them instead.');
+    END
+    )SQL",
+
+    // Bills (FR-B1). Money in A is in home minor units, money in B in the second currency's. paid_a and paid_b are
+    // what was paid with the bill; customer payments pay the rest (customer_allocations).
+    R"SQL(
+    CREATE TABLE bills (
+        id            INTEGER PRIMARY KEY,
+        business_date TEXT NOT NULL )SQL" RM_DATE_CHECK("business_date") R"SQL(,
+        number        INTEGER NOT NULL CHECK (typeof(number) = 'integer' AND number >= 1),
+        room_id       INTEGER REFERENCES rooms (id),
+        table_id      INTEGER REFERENCES dining_tables (id),
+        customer_id   INTEGER REFERENCES customers (id),
+        total_a       INTEGER NOT NULL CHECK (typeof(total_a) = 'integer' AND total_a >= 0),
+        total_b       INTEGER NOT NULL CHECK (typeof(total_b) = 'integer' AND total_b >= 0),
+        paid_a        INTEGER NOT NULL DEFAULT 0 CHECK (typeof(paid_a) = 'integer' AND paid_a >= 0),
+        paid_b        INTEGER NOT NULL DEFAULT 0 CHECK (typeof(paid_b) = 'integer' AND paid_b >= 0),
+        note          TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+        cancelled     INTEGER NOT NULL DEFAULT 0 CHECK (cancelled IN (0, 1)),
+        cancel_reason TEXT NOT NULL DEFAULT '',
+        created_by    TEXT NOT NULL DEFAULT '',
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL,
+        UNIQUE (business_date, number),
+        CHECK (cancelled = 0 OR length(cancel_reason) > 0)
+    )
+    )SQL",
+    "CREATE INDEX bills_by_customer ON bills (customer_id, business_date)",
+    R"SQL(
+    CREATE TABLE bill_lines (
+        id          INTEGER PRIMARY KEY,
+        bill_id     INTEGER NOT NULL REFERENCES bills (id),
+        position    INTEGER NOT NULL,
+        dish_id     INTEGER REFERENCES dishes (id),
+        description TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 200),
+        quantity    INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity >= 1),
+        price_a     INTEGER NOT NULL CHECK (typeof(price_a) = 'integer' AND price_a >= 0),
+        price_b     INTEGER NOT NULL CHECK (typeof(price_b) = 'integer' AND price_b >= 0),
+        amount_a    INTEGER NOT NULL,
+        amount_b    INTEGER NOT NULL,
+        CHECK (amount_a = quantity * price_a AND amount_b = quantity * price_b)
+    )
+    )SQL",
+    "CREATE INDEX bill_lines_by_bill ON bill_lines (bill_id)",
+    "CREATE INDEX bill_lines_by_dish ON bill_lines (dish_id)",
+    R"SQL(
+    CREATE TRIGGER bills_kept BEFORE DELETE ON bills
+    BEGIN
+        SELECT RAISE(ABORT, 'A bill is kept once saved. Cancel it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER bills_stay_cancelled BEFORE UPDATE ON bills
+    WHEN OLD.cancelled = 1
+    BEGIN
+        SELECT RAISE(ABORT, 'A cancelled bill can''t be changed.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER bills_date_fixed BEFORE UPDATE OF business_date, number ON bills
+    WHEN NEW.business_date <> OLD.business_date OR NEW.number <> OLD.number
+    BEGIN
+        SELECT RAISE(ABORT, 'A bill keeps its date and number.');
+    END
+    )SQL",
+    // FR-B2: a bill can't change once a stock count closes its date.
+    R"SQL(
+    CREATE TRIGGER bills_open_insert BEFORE INSERT ON bills
+    WHEN EXISTS (SELECT 1 FROM stock_counts WHERE status = 'posted' AND count_date >= NEW.business_date)
+    BEGIN
+        SELECT RAISE(ABORT, 'Stock is closed up to this date by a posted stock count.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER bills_open_update BEFORE UPDATE ON bills
+    WHEN EXISTS (SELECT 1 FROM stock_counts WHERE status = 'posted' AND count_date >= OLD.business_date)
+    BEGIN
+        SELECT RAISE(ABORT, 'Stock is closed up to this date by a posted stock count.');
+    END
+    )SQL",
+
+    // Customer payments (FR-K3). They are voided with a reason, never deleted or changed. What each one paid on
+    // each bill is in customer_allocations; the rest is the customer's credit.
+    R"SQL(
+    CREATE TABLE customer_payments (
+        id           INTEGER PRIMARY KEY,
+        customer_id  INTEGER NOT NULL REFERENCES customers (id),
+        payment_date TEXT NOT NULL )SQL" RM_DATE_CHECK("payment_date") R"SQL(,
+        amount_a     INTEGER NOT NULL CHECK (typeof(amount_a) = 'integer' AND amount_a >= 0),
+        amount_b     INTEGER NOT NULL CHECK (typeof(amount_b) = 'integer' AND amount_b >= 0),
+        method       TEXT NOT NULL,
+        note         TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+        voided       INTEGER NOT NULL DEFAULT 0 CHECK (voided IN (0, 1)),
+        void_reason  TEXT NOT NULL DEFAULT '',
+        voided_at    TEXT,
+        created_by   TEXT NOT NULL DEFAULT '',
+        created_at   TEXT NOT NULL,
+        CHECK (amount_a > 0 OR amount_b > 0),
+        CHECK (voided = 0 OR length(void_reason) > 0)
+    )
+    )SQL",
+    "CREATE INDEX customer_payments_by_customer ON customer_payments (customer_id, payment_date)",
+    R"SQL(
+    CREATE TRIGGER customer_payments_kept BEFORE DELETE ON customer_payments
+    BEGIN
+        SELECT RAISE(ABORT, 'A payment can''t be deleted. Void it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER customer_payments_fixed BEFORE UPDATE ON customer_payments
+    WHEN OLD.voided = 1 OR NEW.customer_id <> OLD.customer_id OR NEW.payment_date <> OLD.payment_date
+      OR NEW.amount_a <> OLD.amount_a OR NEW.amount_b <> OLD.amount_b
+    BEGIN
+        SELECT RAISE(ABORT, 'A payment can''t be changed. Void it and enter it again.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TABLE customer_allocations (
+        id         INTEGER PRIMARY KEY,
+        payment_id INTEGER NOT NULL REFERENCES customer_payments (id),
+        bill_id    INTEGER NOT NULL REFERENCES bills (id),
+        amount_a   INTEGER NOT NULL CHECK (typeof(amount_a) = 'integer' AND amount_a >= 0),
+        amount_b   INTEGER NOT NULL CHECK (typeof(amount_b) = 'integer' AND amount_b >= 0),
+        created_at TEXT NOT NULL,
+        CHECK (amount_a > 0 OR amount_b > 0)
+    )
+    )SQL",
+    "CREATE INDEX customer_allocations_by_bill ON customer_allocations (bill_id)",
+    "CREATE INDEX customer_allocations_by_payment ON customer_allocations (payment_id)",
+
+    // FR-B2, FR-B5: a sales day comes from the version 1 sheet or from its bills. Days from bills keep revenue in
+    // both currencies, and a dish's revenue is the sum of its bill lines, which may be at different prices.
+    "ALTER TABLE sales_days ADD COLUMN source TEXT NOT NULL DEFAULT 'sheet' CHECK (source IN ('sheet', 'bills'))",
+    "ALTER TABLE sales_days ADD COLUMN other_revenue_b INTEGER NOT NULL DEFAULT 0 "
+    "CHECK (typeof(other_revenue_b) = 'integer' AND other_revenue_b >= 0)",
+    R"SQL(
+    CREATE TABLE sales_lines_v9 (
+        id            INTEGER PRIMARY KEY,
+        business_date TEXT NOT NULL REFERENCES sales_days (business_date),
+        dish_id       INTEGER NOT NULL REFERENCES dishes (id),
+        dish_name     TEXT NOT NULL,
+        category_name TEXT NOT NULL DEFAULT '',
+        quantity      INTEGER NOT NULL CHECK (typeof(quantity) = 'integer' AND quantity >= 0),
+        unit_price    INTEGER NOT NULL CHECK (typeof(unit_price) = 'integer' AND unit_price >= 0),
+        revenue       INTEGER NOT NULL CHECK (typeof(revenue) = 'integer' AND revenue >= 0),
+        revenue_b     INTEGER NOT NULL DEFAULT 0 CHECK (typeof(revenue_b) = 'integer' AND revenue_b >= 0),
+        cost          INTEGER NOT NULL DEFAULT 0 CHECK (typeof(cost) = 'integer'),
+        has_recipe    INTEGER NOT NULL DEFAULT 1 CHECK (has_recipe IN (0, 1)),
+        cost_complete INTEGER NOT NULL DEFAULT 1 CHECK (cost_complete IN (0, 1)),
+        UNIQUE (business_date, dish_id)
+    )
+    )SQL",
+    "INSERT INTO sales_lines_v9 (id, business_date, dish_id, dish_name, category_name, quantity, unit_price, revenue, "
+    "revenue_b, cost, has_recipe, cost_complete) SELECT id, business_date, dish_id, dish_name, category_name, quantity, "
+    "unit_price, revenue, 0, cost, has_recipe, cost_complete FROM sales_lines",
+    "DROP TABLE sales_lines",
+    "ALTER TABLE sales_lines_v9 RENAME TO sales_lines",
+    "CREATE INDEX sales_lines_by_dish ON sales_lines (dish_id, business_date)",
+    // Days from the sheet keep the version 1 rule: revenue is quantity times price.
+    R"SQL(
+    CREATE TRIGGER sales_lines_sheet_insert BEFORE INSERT ON sales_lines
+    WHEN NEW.revenue <> NEW.quantity * NEW.unit_price
+     AND (SELECT source FROM sales_days WHERE business_date = NEW.business_date) = 'sheet'
+    BEGIN
+        SELECT RAISE(ABORT, 'Revenue must be the quantity times the price.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_lines_sheet_update BEFORE UPDATE ON sales_lines
+    WHEN NEW.revenue <> NEW.quantity * NEW.unit_price
+     AND (SELECT source FROM sales_days WHERE business_date = NEW.business_date) = 'sheet'
+    BEGIN
+        SELECT RAISE(ABORT, 'Revenue must be the quantity times the price.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_lines_open_insert BEFORE INSERT ON sales_lines
+    WHEN EXISTS (SELECT 1 FROM stock_counts WHERE status = 'posted' AND count_date >= NEW.business_date)
+    BEGIN
+        SELECT RAISE(ABORT, 'Stock is closed up to this date by a posted stock count.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_lines_open_update BEFORE UPDATE ON sales_lines
+    WHEN EXISTS (SELECT 1 FROM stock_counts WHERE status = 'posted' AND count_date >= OLD.business_date)
+    BEGIN
+        SELECT RAISE(ABORT, 'Stock is closed up to this date by a posted stock count.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_lines_kept BEFORE DELETE ON sales_lines
+    BEGIN
+        SELECT RAISE(ABORT, 'Sales lines are kept. Set the quantity to zero instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER sales_days_source_fixed BEFORE UPDATE OF source ON sales_days
+    WHEN NEW.source <> OLD.source
+    BEGIN
+        SELECT RAISE(ABORT, 'A sales day keeps where its figures come from.');
+    END
+    )SQL",
+
+    // Money recorded in a currency fixes its decimal places: bills and customer payments too.
+    "DROP TRIGGER currencies_decimals_fixed",
+    R"SQL(
+    CREATE TRIGGER currencies_decimals_fixed BEFORE UPDATE OF decimals ON currencies
+    WHEN NEW.decimals <> OLD.decimals
+     AND ((OLD.is_home = 1 AND (EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM receipts)
+                                OR EXISTS (SELECT 1 FROM dishes) OR EXISTS (SELECT 1 FROM sales_days)
+                                OR EXISTS (SELECT 1 FROM payments) OR EXISTS (SELECT 1 FROM expenses)
+                                OR EXISTS (SELECT 1 FROM bills) OR EXISTS (SELECT 1 FROM customer_payments)))
+          OR EXISTS (SELECT 1 FROM receipts WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM payments WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM expenses WHERE currency = OLD.code)
+          OR (OLD.code = (SELECT value FROM settings WHERE key = 'second_currency')
+              AND (EXISTS (SELECT 1 FROM dishes WHERE price_b > 0) OR EXISTS (SELECT 1 FROM bills WHERE total_b > 0)
+                   OR EXISTS (SELECT 1 FROM customer_payments WHERE amount_b > 0))))
+    BEGIN
+        SELECT RAISE(ABORT, 'The decimal places of a currency can''t be changed once money has been recorded in it.');
+    END
+    )SQL",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -1191,7 +1461,15 @@ QList<QStringList> allMigrations()
     migrations << statements(kMigration6);
     migrations << statements(kMigration7);
     migrations << statements(kMigration8);
+    migrations << statements(kMigration9);
     return migrations;
+}
+
+// Migrations that rebuild a table another table refers to. SQLite's way to rebuild a table needs foreign keys
+// off, which can only be changed outside a transaction; foreign_key_check confirms nothing was broken.
+bool needsForeignKeysOff(int version)
+{
+    return version == 9;
 }
 
 } // namespace
@@ -1224,13 +1502,30 @@ void migrate(Database &db, int targetVersion)
     }
 
     for (int version = current + 1; version <= target; ++version) {
-        Transaction transaction(db);
-        for (const QString &sql : migrations.at(version - 1))
-            execSql(db, sql);
-        if (version == 1)
-            execSql(db, QStringLiteral("PRAGMA application_id = %1").arg(kApplicationId));
-        execSql(db, QStringLiteral("PRAGMA user_version = %1").arg(version));
-        transaction.commit();
+        const bool foreignKeysOff = needsForeignKeysOff(version);
+        if (foreignKeysOff)
+            execSql(db, QStringLiteral("PRAGMA foreign_keys = OFF"));
+        try {
+            Transaction transaction(db);
+            for (const QString &sql : migrations.at(version - 1))
+                execSql(db, sql);
+            if (version == 1)
+                execSql(db, QStringLiteral("PRAGMA application_id = %1").arg(kApplicationId));
+            if (foreignKeysOff) {
+                Query check(db, QStringLiteral("PRAGMA foreign_key_check"));
+                check.exec();
+                if (check.next())
+                    throw DatabaseError(T("database.upgrade_broke_links").arg(version));
+            }
+            execSql(db, QStringLiteral("PRAGMA user_version = %1").arg(version));
+            transaction.commit();
+        } catch (...) {
+            if (foreignKeysOff)
+                execSql(db, QStringLiteral("PRAGMA foreign_keys = ON"));
+            throw;
+        }
+        if (foreignKeysOff)
+            execSql(db, QStringLiteral("PRAGMA foreign_keys = ON"));
     }
 }
 

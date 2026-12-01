@@ -4,12 +4,14 @@
 #include "accountdialogs.h"
 #include "backuptab.h"
 #include "currenciestab.h"
+#include "customerspage.h"
 #include "error.h"
 #include "financepage.h"
 #include "homepage.h"
 #include "inputhelper.h"
 #include "liststab.h"
 #include "reportspage.h"
+#include "roomstab.h"
 #include "tierstab.h"
 #include "userstab.h"
 #include "services.h"
@@ -105,8 +107,9 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
 
     // The pages, in the order of the Page enum.
     const QString names[PageCount] = {
-        T("mainwindow.home"),      T("mainwindow.daily_sales"), T("mainwindow.ingredients_stock"), T("mainwindow.recipes_menu"), T("mainwindow.suppliers"),
-        T("mainwindow.purchasing"), T("mainwindow.finance"),     T("mainwindow.reports"),             T("mainwindow.settings"),
+        T("mainwindow.home"),       T("mainwindow.daily_sales"), T("mainwindow.customers"), T("mainwindow.ingredients_stock"),
+        T("mainwindow.recipes_menu"), T("mainwindow.suppliers"),   T("mainwindow.purchasing"), T("mainwindow.finance"),
+        T("mainwindow.reports"),    T("mainwindow.settings"),
     };
     SettingsPage *settingsPage = nullptr;
     for (int i = 0; i < PageCount; ++i) {
@@ -128,6 +131,8 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             page = new PurchasingPage(services);
         } else if (i == PageDailySales) {
             page = new SalesPage(services);
+        } else if (i == PageCustomers) {
+            page = new CustomersPage(services);
         } else if (i == PageRecipes) {
             page = new RecipesPage(services);
         } else if (i == PageFinance) {
@@ -140,6 +145,7 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
             settingsTabs->setObjectName(QStringLiteral("settingsTabs"));
             settingsTabs->addTab(settingsPage, T("mainwindow.general"));
             settingsTabs->addTab(new CurrenciesTab(services), T("mainwindow.currencies"));
+            settingsTabs->addTab(new RoomsTab(services), T("mainwindow.rooms_tables"));
             settingsTabs->addTab(new ListsTab(services), T("mainwindow.lists"));
             settingsTabs->addTab(new SupplierTiersTab(services), T("mainwindow.supplier_tiers"));
             settingsTabs->addTab(new UsersTab(services), T("mainwindow.users"));
@@ -154,8 +160,8 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         }
         m_pages->addWidget(page);
 
-        // Ctrl+1 to Ctrl+9 open the pages.
-        QShortcut *shortcut = new QShortcut(QKeySequence(Qt::CTRL + Qt::Key_1 + i), this);
+        // Ctrl+1 to Ctrl+9, and Ctrl+0 for the tenth, open the pages.
+        QShortcut *shortcut = new QShortcut(QKeySequence(Qt::CTRL + (i < 9 ? Qt::Key_1 + i : Qt::Key_0)), this);
         connect(shortcut, &QShortcut::activated, this, [this, i]() { showPage(i); });
     }
 
@@ -179,7 +185,7 @@ bool MainWindow::canSee(int page) const
 {
     if (m_services.account().isAdmin())
         return true;
-    return page == PageDailySales;
+    return page == PageDailySales || page == PageCustomers;
 }
 
 void MainWindow::changePassword()

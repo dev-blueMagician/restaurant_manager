@@ -13,4 +13,5 @@ SUBDIRS = \
     tst_backup \
     tst_texts \
     tst_twocurrencies \
+    tst_bills \
     tst_screens

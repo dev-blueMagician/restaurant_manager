@@ -17,14 +17,17 @@
 namespace rm {
 
 class AuditLog;
+class BillService;
 class Clock;
 class CurrencyService;
+class CustomerService;
 class Database;
 class ExpenseService;
 class IngredientService;
 class ListService;
 class MenuService;
 class OrderService;
+class RoomService;
 class SalesService;
 class Settings;
 class StockCountService;
@@ -120,7 +123,8 @@ enum class ReportId {
     SupplierRanking,     // RS-1, RS-2
     SpendTrend,          // RS-3
     SupplierStatement,   // RS-4
-    PriceComparison      // RS-5
+    PriceComparison,     // RS-5
+    CustomerStatement    // RC-2
 };
 
 struct ReportInfo
@@ -134,6 +138,7 @@ struct ReportInfo
     bool usesIngredient;
     bool usesSupplier;
     bool usesLocation;
+    bool usesCustomer;
 };
 
 QList<ReportInfo> reportList();
@@ -146,6 +151,7 @@ struct ReportOptions
     qint64 ingredientId = 0;
     qint64 supplierId = 0;
     bool byLocation = false; // stock on hand by location instead of category
+    qint64 customerId = 0;
 };
 
 // --- Menu engineering (RP-2) ---
@@ -238,7 +244,7 @@ public:
                   IngredientService &ingredients, StockService &stock, StockCountService &counts,
                   SupplierService &suppliers, OrderService &orders, ReceiptService &receipts, PaymentService &payments,
                   ExpenseService &expenses, SalesService &sales, MenuService &menu, ListService &lists,
-                  const Clock &clock);
+                  BillService &bills, CustomerService &customers, RoomService &rooms, const Clock &clock);
 
     Report run(ReportId id, const ReportOptions &options) const;
     Dashboard dashboard() const;
@@ -281,8 +287,11 @@ private:
     Report spendTrend(const ReportOptions &o) const;
     Report supplierStatement(const ReportOptions &o) const;
     Report priceComparison(const ReportOptions &o) const;
+    Report customerStatement(const ReportOptions &o) const;
 
     QString money(qint64 minor) const;
+    // Amounts kept in both currencies, as they were recorded (FR-M4).
+    QString native(qint64 a, qint64 b) const;
     QString tierFor(qint64 share, const QList<SupplierTier> &tiers) const;
 
     Database &m_db;
@@ -300,6 +309,9 @@ private:
     SalesService &m_sales;
     MenuService &m_menu;
     ListService &m_lists;
+    BillService &m_bills;
+    CustomerService &m_customers;
+    RoomService &m_rooms;
     const Clock &m_clock;
     // The day whose rate shows home amounts in the second currency (FR-M4): the period's last day, or today.
     mutable QDate m_asOf;

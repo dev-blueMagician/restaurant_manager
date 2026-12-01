@@ -17,7 +17,8 @@ past decisions, and none of its code is reused.
   pass. `tools\package.ps1` makes `dist\RestaurantManager-1.0.0.zip`; the packaged program was smoke-started on
   its own DLLs.
 - **Version 2** (REQUIREMENTS.md section 15, build steps 8 to 14) was asked for on 2026-12-01. Done so far:
-  step 8, texts and fonts; step 9, easier input; step 10, users and roles; step 11, two currencies.
+  step 8, texts and fonts; step 9, easier input; step 10, users and roles; step 11, two currencies; step 12,
+  bills and customers.
 - Second currency: `CurrencyService::second()` (setting `second_currency`). Show money with
   `currencies().both(homeMinor, date)` ("NT$ 450 | CN¥ 100.00", B at the latest rate on or before the date) or
   `bothNative(a, b)` for amounts kept in both. Without a second currency both show A only, as in version 1.
@@ -26,6 +27,12 @@ past decisions, and none of its code is reused.
   username with every entry. `MainWindow::canSee()` decides which pages a role gets; pages a clerk may not see
   aren't built. Managing users needs an admin, which the service checks itself. Sign out leaves `app.exec()`
   with `MainWindow::kSignOutExitCode`, and `runApplication()` goes back to signing in.
+- Bills (`BillService`) drive the day's sales: after every save or cancel, `SalesService::updateFromBills()`
+  rewrites the day's sales lines and stock. A day is either from bills or from the version 1 sheet
+  (`sales_days.source`), never both. `billDue()` and `payTowards()` hold the FR-M3 arithmetic. Customer
+  payments (`CustomerService`) are allocated to bills in `customer_allocations`; `BillService::settle()` puts
+  a customer's unused payments on their unpaid bills, and runs after each bill change and payment void.
+- Migration 9 rebuilds `sales_lines`, so `migrate()` runs it with foreign keys off and checks them after.
 - `PaymentService` is built before `ReceiptService`, which uses it: posting a delivery uses the supplier's
   credit, a return on a paid delivery frees credit, and a paid delivery can't be reversed.
 - Reports are `Report` values (sections of formatted rows plus a chart) built by `ReportService::run()`; the
@@ -68,6 +75,8 @@ for Windows, and bring the repository with its `.git` folder or as a `git bundle
 - Build, in Git Bash from the repo root:
   `mkdir -p build && cd build && qmake ../restaurant_manager.pro && mingw32-make -j8 && mingw32-make check`.
   Libraries go to `build/lib`, programs to `build/bin`.
+- qmake's dependency scan misses most core headers for `tst_screens`, so after changing a struct in a core
+  header, delete `build/tests/*/*.o` or the test runs with the old layout and crashes.
 - QtTest prints nothing into the Bash tool's pipes, though exit codes are right. To see results, run
   `mingw32-make check TESTARGS="-o result.txt,txt"` and read `build/tests/*/result.txt`.
 - The screen tests run on Qt's offscreen platform, where Qt 5.12 crashes inside `QMessageBox::showEvent` (the

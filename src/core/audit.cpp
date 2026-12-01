@@ -143,6 +143,12 @@ const ActionName kActionNames[] = {
     { audit::DemoDataLoaded, "audit.demo_data_loaded" },
     { audit::SignedOut, "audit.signed_out" },
     { audit::UserChanged, "audit.user_changed" },
+    { audit::RoomsChanged, "audit.rooms_changed" },
+    { audit::BillSaved, "audit.bill_saved" },
+    { audit::BillCancelled, "audit.bill_cancelled" },
+    { audit::CustomerChanged, "audit.customer_changed" },
+    { audit::CustomerPaymentRecorded, "audit.customer_payment_recorded" },
+    { audit::CustomerPaymentVoided, "audit.customer_payment_voided" },
 };
 
 } // namespace

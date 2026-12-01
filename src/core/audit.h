@@ -64,6 +64,12 @@ const char Restored[] = "restored";
 const char DemoDataLoaded[] = "demo_data_loaded";
 const char SignedOut[] = "signed_out";
 const char UserChanged[] = "user_changed";
+const char RoomsChanged[] = "rooms_changed";
+const char BillSaved[] = "bill_saved";
+const char BillCancelled[] = "bill_cancelled";
+const char CustomerChanged[] = "customer_changed";
+const char CustomerPaymentRecorded[] = "customer_payment_recorded";
+const char CustomerPaymentVoided[] = "customer_payment_voided";
 } // namespace audit
 
 // Writes the audit log (FR-A6). It never records passwords, licence keys or codes.

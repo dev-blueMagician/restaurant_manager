@@ -4,7 +4,9 @@
 #include "account.h"
 #include "audit.h"
 #include "backup.h"
+#include "bills.h"
 #include "currencies.h"
+#include "customers.h"
 #include "db/database.h"
 #include "expenses.h"
 #include "ingredients.h"
@@ -14,6 +16,7 @@
 #include "payments.h"
 #include "receipts.h"
 #include "reports.h"
+#include "rooms.h"
 #include "sales.h"
 #include "settings.h"
 #include "stock.h"
@@ -54,6 +57,9 @@ public:
     ReceiptService &receipts() { return m_receipts; }
     MenuService &menu() { return m_menu; }
     SalesService &sales() { return m_sales; }
+    RoomService &rooms() { return m_rooms; }
+    BillService &bills() { return m_bills; }
+    CustomerService &customers() { return m_customers; }
     ExpenseService &expenses() { return m_expenses; }
     ReportService &reports() { return m_reports; }
     BackupService &backup() { return m_backup; }
@@ -78,6 +84,9 @@ private:
     ReceiptService m_receipts;
     MenuService m_menu;
     SalesService m_sales;
+    RoomService m_rooms;
+    BillService m_bills;
+    CustomerService m_customers;
     ExpenseService m_expenses;
     ReportService m_reports;
     BackupService m_backup;

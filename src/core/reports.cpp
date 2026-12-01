@@ -2,9 +2,11 @@
 #include "texts.h"
 
 #include "audit.h"
+#include "bills.h"
 #include "clock.h"
 #include "csv.h"
 #include "currencies.h"
+#include "customers.h"
 #include "db/database.h"
 #include "decimal.h"
 #include "error.h"
@@ -14,6 +16,7 @@
 #include "menu.h"
 #include "money.h"
 #include "orders.h"
+#include "rooms.h"
 #include "sales.h"
 #include "settings.h"
 #include "stockcount.h"
@@ -299,38 +302,41 @@ QList<ReportInfo> reportList()
     const QString performance = T("reports.performance");
     const QString materials = T("reports.materials");
     const QString suppliers = T("reports.suppliers");
+    const QString customers = T("reports.customers");
     QList<ReportInfo> list;
-    //       id                               code     title                                                group        period grouping ingr.  supp.  loc.
+    //       id                               code     title                                                group        period grouping ingr.  supp.  loc.  cust.
     list << ReportInfo{ ReportId::SalesSummary, QStringLiteral("RP-1"), T("reports.sales_summary"), performance,
-                        true, true, false, false, false }
+                        true, true, false, false, false, false }
          << ReportInfo{ ReportId::DishPerformance, QStringLiteral("RP-2"), T("reports.dish_performance_and_menu_engineering"),
-                        performance, true, false, false, false, false }
+                        performance, true, false, false, false, false, false }
          << ReportInfo{ ReportId::CategoryPerformance, QStringLiteral("RP-3"), T("reports.category_performance"),
-                        performance, true, false, false, false, false }
+                        performance, true, false, false, false, false, false }
          << ReportInfo{ ReportId::ProfitSummary, QStringLiteral("RP-4"), T("reports.profit_summary"), performance,
-                        true, false, false, false, false }
+                        true, false, false, false, false, false }
          << ReportInfo{ ReportId::StockOnHand, QStringLiteral("RM-1"), T("reports.stock_on_hand_and_value"),
-                        materials, false, false, false, false, true }
+                        materials, false, false, false, false, true, false }
          << ReportInfo{ ReportId::LowStock, QStringLiteral("RM-1"), T("reports.low_stock"), materials, false,
-                        false, false, false, false }
+                        false, false, false, false, false }
          << ReportInfo{ ReportId::Usage, QStringLiteral("RM-2"), T("reports.ingredient_usage"), materials, true,
-                        false, false, false, false }
+                        false, false, false, false, false }
          << ReportInfo{ ReportId::TheoreticalVsActual, QStringLiteral("RM-3"),
-                        T("reports.theoretical_against_actual_usage"), materials, true, false, false, false, false }
+                        T("reports.theoretical_against_actual_usage"), materials, true, false, false, false, false, false }
          << ReportInfo{ ReportId::Waste, QStringLiteral("RM-4"), T("reports.waste"), materials, true, false, false,
-                        false, false }
+                        false, false, false }
          << ReportInfo{ ReportId::PurchasePrices, QStringLiteral("RM-5"), T("reports.purchase_prices"), materials,
-                        true, false, true, false, false }
+                        true, false, true, false, false, false }
          << ReportInfo{ ReportId::MovementHistory, QStringLiteral("RM-6"), T("reports.movement_history"), materials,
-                        true, false, true, false, false }
+                        true, false, true, false, false, false }
          << ReportInfo{ ReportId::SupplierRanking, QStringLiteral("RS-1"), T("reports.supplier_ranking_and_tiers"),
-                        suppliers, true, false, false, false, false }
+                        suppliers, true, false, false, false, false, false }
          << ReportInfo{ ReportId::SpendTrend, QStringLiteral("RS-3"), T("reports.spend_trend"), suppliers, true,
-                        false, false, false, false }
+                        false, false, false, false, false }
          << ReportInfo{ ReportId::SupplierStatement, QStringLiteral("RS-4"), T("reports.supplier_statement"),
-                        suppliers, true, false, false, true, false }
+                        suppliers, true, false, false, true, false, false }
          << ReportInfo{ ReportId::PriceComparison, QStringLiteral("RS-5"), T("reports.price_comparison"),
-                        suppliers, false, false, true, false, false };
+                        suppliers, false, false, true, false, false, false }
+         << ReportInfo{ ReportId::CustomerStatement, QStringLiteral("RC-2"), T("reports.customer_statement"),
+                        customers, true, false, false, false, false, true };
     return list;
 }
 
@@ -366,7 +372,8 @@ ReportService::ReportService(Database &db, AuditLog &audit, Settings &settings, 
                              IngredientService &ingredients, StockService &stock, StockCountService &counts,
                              SupplierService &suppliers, OrderService &orders, ReceiptService &receipts,
                              PaymentService &payments, ExpenseService &expenses, SalesService &sales, MenuService &menu,
-                             ListService &lists, const Clock &clock)
+                             ListService &lists, BillService &bills, CustomerService &customers, RoomService &rooms,
+                             const Clock &clock)
     : m_db(db)
     , m_audit(audit)
     , m_settings(settings)
@@ -382,8 +389,16 @@ ReportService::ReportService(Database &db, AuditLog &audit, Settings &settings, 
     , m_sales(sales)
     , m_menu(menu)
     , m_lists(lists)
+    , m_bills(bills)
+    , m_customers(customers)
+    , m_rooms(rooms)
     , m_clock(clock)
 {
+}
+
+QString ReportService::native(qint64 a, qint64 b) const
+{
+    return m_currencies.bothNative(a, b);
 }
 
 QString ReportService::money(qint64 minor) const
@@ -443,6 +458,9 @@ Report ReportService::run(ReportId id, const ReportOptions &o) const
         break;
     case ReportId::PriceComparison:
         r = priceComparison(o);
+        break;
+    case ReportId::CustomerStatement:
+        r = customerStatement(o);
         break;
     }
     r.title = QStringLiteral("%1 %2").arg(info.code, info.title);
@@ -1632,6 +1650,46 @@ Report ReportService::supplierStatement(const ReportOptions &o) const
     r.sections << s;
     r.summary << T("reports.closing_balance_2").arg(closing.isEmpty() ? T("reports.nothing") : closing.join(QStringLiteral(", ")));
     r.notes << T("reports.reversed_deliveries_and_returns_and");
+    return r;
+}
+
+// --- RC-2 Customer statement (FR-K4) ---
+
+Report ReportService::customerStatement(const ReportOptions &o) const
+{
+    Report r;
+    if (o.customerId == 0) {
+        r.summary << T("reports.choose_customer");
+        return r;
+    }
+    const CustomerStatement st = m_customers.statement(o.customerId, o.period.from, o.period.to);
+    r.subtitle = T("reports.text").arg(st.customer.label(), periodText(o.period));
+    ReportSection s;
+    s.columns << T("reports.date") << T("reports.details") << T("reports.charged") << T("reports.paid")
+              << T("reports.still_owed") << T("reports.credit");
+    s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1);
+    s.addRow(QStringList() << toDateText(o.period.from) << st.opening.description << QString() << QString()
+                           << native(st.opening.owedA, st.opening.owedB)
+                           << native(st.opening.creditA, st.opening.creditB),
+             true);
+    CustomerStatementLine last = st.opening;
+    for (const CustomerStatementLine &line : st.lines) {
+        const bool charged = line.kind == CustomerStatementLine::Bill;
+        s.addRow(QStringList() << toDateText(line.date) << line.description
+                               << (charged ? native(line.chargedA, line.chargedB) : QString())
+                               << (line.paidA != 0 || line.paidB != 0 ? native(line.paidA, line.paidB) : QString())
+                               << native(line.owedA, line.owedB) << native(line.creditA, line.creditB));
+        last = line;
+    }
+    s.addRow(QStringList() << toDateText(o.period.to) << T("reports.closing_balance") << QString() << QString()
+                           << native(last.owedA, last.owedB) << native(last.creditA, last.creditB),
+             true);
+    r.sections << s;
+    r.summary << T("reports.customer_owes").arg(native(last.owedA, last.owedB))
+              << T("reports.customer_credit").arg(native(last.creditA, last.creditB));
+    if (!st.customer.phone.isEmpty() || !st.customer.contact.isEmpty())
+        r.summary << QStringList({ st.customer.phone, st.customer.contact }).join(QStringLiteral("  ")).trimmed();
+    r.notes << T("reports.customer_statement_note");
     return r;
 }
 

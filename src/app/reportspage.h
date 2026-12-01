@@ -36,6 +36,7 @@ public:
     void setGrouping(Grouping grouping);
     void setIngredient(qint64 id);
     void setSupplier(qint64 id);
+    void setCustomer(qint64 id);
 
     bool exportCsv(const QString &path, QString *error) const;
     bool exportPdf(const QString &path, QString *error) const;
@@ -57,8 +58,7 @@ private slots:
 private:
     void fillPickers();
     void showReport();
-    QString documentHtml(QImage *chart) const;
-    QString fileStem() const;
+    QString restaurantName() const;
 
     Services &m_services;
     bool m_loading;
@@ -75,6 +75,8 @@ private:
     QLabel *m_ingredientLabel;
     QComboBox *m_supplier;
     QLabel *m_supplierLabel;
+    QComboBox *m_customer;
+    QLabel *m_customerLabel;
     QCheckBox *m_byLocation;
     QLabel *m_summary;
     ChartView *m_chart;

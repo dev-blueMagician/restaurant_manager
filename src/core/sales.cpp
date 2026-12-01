@@ -24,9 +24,22 @@ qint64 SalesDay::dishRevenue() const
     return sum;
 }
 
+qint64 SalesDay::dishRevenueB() const
+{
+    qint64 sum = 0;
+    for (const SalesLine &line : lines)
+        sum = checkedAdd(sum, line.revenueB);
+    return sum;
+}
+
 qint64 SalesDay::total() const
 {
     return checkedAdd(dishRevenue(), otherRevenue);
+}
+
+qint64 SalesDay::totalB() const
+{
+    return checkedAdd(dishRevenueB(), otherRevenueB);
 }
 
 qint64 SalesDay::portions() const
@@ -60,7 +73,8 @@ SalesService::SalesService(Database &db, AuditLog &audit, CurrencyService &curre
 QList<SalesLine> SalesService::readLines(const QDate &date) const
 {
     Query q(m_db, QStringLiteral("SELECT id, dish_id, dish_name, category_name, quantity, unit_price, revenue, cost, "
-                                 "has_recipe, cost_complete FROM sales_lines WHERE business_date = :date ORDER BY id"));
+                                 "has_recipe, cost_complete, revenue_b FROM sales_lines WHERE business_date = :date "
+                                 "ORDER BY id"));
     q.bind(QStringLiteral(":date"), toDateText(date));
     q.exec();
     QList<SalesLine> lines;
@@ -76,6 +90,7 @@ QList<SalesLine> SalesService::readLines(const QDate &date) const
         line.cost = q.int64(7);
         line.hasRecipe = q.int64(8) != 0;
         line.costComplete = q.int64(9) != 0;
+        line.revenueB = q.int64(10);
         lines << line;
     }
     return lines;
@@ -85,7 +100,8 @@ SalesDay SalesService::day(const QDate &date) const
 {
     SalesDay day;
     day.date = date;
-    Query q(m_db, QStringLiteral("SELECT other_revenue, other_note FROM sales_days WHERE business_date = :date"));
+    Query q(m_db, QStringLiteral("SELECT other_revenue, other_note, source, other_revenue_b FROM sales_days "
+                                 "WHERE business_date = :date"));
     q.bind(QStringLiteral(":date"), toDateText(date));
     q.exec();
     if (!q.next())
@@ -93,6 +109,8 @@ SalesDay SalesService::day(const QDate &date) const
     day.saved = true;
     day.otherRevenue = q.int64(0);
     day.otherNote = q.text(1);
+    day.fromBills = q.text(2) == QLatin1String("bills");
+    day.otherRevenueB = q.int64(3);
     for (const SalesLine &line : readLines(date)) {
         if (line.quantity > 0)
             day.lines << line;
@@ -106,7 +124,9 @@ SalesDay SalesService::sheet(const QDate &date) const
     SalesDay sheet;
     sheet.date = date;
     sheet.saved = saved.saved;
+    sheet.fromBills = saved.fromBills;
     sheet.otherRevenue = saved.otherRevenue;
+    sheet.otherRevenueB = saved.otherRevenueB;
     sheet.otherNote = saved.otherNote;
     QMap<qint64, SalesLine> byDish;
     for (const SalesLine &line : saved.lines)
@@ -184,6 +204,8 @@ void SalesService::save(const SalesDayInput &input)
     if (input.otherRevenue < 0)
         throw Error(T("sales.other_revenue_can_t_be"));
     QSet<qint64> seen;
+    QList<LineWrite> lines;
+    qint64 portions = 0, revenue = 0;
     for (const SalesLineInput &line : input.lines) {
         if (line.quantity < 0)
             throw Error(T("sales.quantity_sold_can_t_be"));
@@ -192,60 +214,128 @@ void SalesService::save(const SalesDayInput &input)
         if (seen.contains(line.dishId))
             throw Error(T("sales.dish_is_on_sheet_twice"));
         seen.insert(line.dishId);
+        LineWrite w;
+        w.dishId = line.dishId;
+        w.quantity = line.quantity;
+        w.unitPrice = line.unitPrice;
+        w.revenue = checkedMul(line.quantity, line.unitPrice);
+        w.revenueB = 0;
+        lines << w;
+        portions += w.quantity;
+        revenue = checkedAdd(revenue, w.revenue);
     }
-
-    QMap<qint64, SalesLine> existing;
-    for (const SalesLine &line : readLines(input.date))
-        existing.insert(line.dishId, line);
     const bool isNew = !hasSales(input.date);
-    const QString now = toIsoUtc(m_clock.nowUtc());
+    if (!isNew && !isSheetDay(input.date))
+        throw Error(T("sales.day_comes_from_bills").arg(toDateText(input.date)));
 
     Transaction transaction(m_db);
-    if (isNew) {
-        Query q(m_db, QStringLiteral("INSERT INTO sales_days (business_date, other_revenue, other_note, created_at, "
-                                     "updated_at) VALUES (:date, :other, :note, :created, :updated)"));
-        q.bind(QStringLiteral(":date"), toDateText(input.date));
-        q.bind(QStringLiteral(":other"), input.otherRevenue);
-        q.bind(QStringLiteral(":note"), input.otherNote.trimmed().left(500));
+    writeDay(input.date, lines, input.otherRevenue, 0, input.otherNote, false);
+    const Currency home = m_currencies.home();
+    m_audit.record(audit::SalesSaved,
+                   QStringLiteral("Sales for %1 %2: %3 portions, %4, other revenue %5.")
+                       .arg(toDateText(input.date), isNew ? QStringLiteral("entered") : QStringLiteral("changed"))
+                       .arg(portions)
+                       .arg(formatMoney(revenue, home, MoneyLabel::Code),
+                            formatMoney(input.otherRevenue, home, MoneyLabel::Code)),
+                   QStringLiteral("sales_day"));
+    transaction.commit();
+}
+
+void SalesService::updateFromBills(const QDate &date)
+{
+    if (isSheetDay(date))
+        throw Error(T("sales.sheet_day_has_no_bills").arg(toDateText(date)));
+    Query q(m_db, QStringLiteral("SELECT l.dish_id, SUM(l.quantity), SUM(l.amount_a), SUM(l.amount_b) FROM bill_lines l "
+                                 "JOIN bills b ON b.id = l.bill_id WHERE b.business_date = :date AND b.cancelled = 0 "
+                                 "AND l.dish_id IS NOT NULL GROUP BY l.dish_id ORDER BY l.dish_id"));
+    q.bind(QStringLiteral(":date"), toDateText(date));
+    q.exec();
+    QList<LineWrite> lines;
+    while (q.next()) {
+        LineWrite w;
+        w.dishId = q.int64(0);
+        w.quantity = q.int64(1);
+        w.revenue = q.int64(2);
+        w.revenueB = q.int64(3);
+        // The average price, for showing; the revenue is what the bills charged.
+        w.unitPrice = w.quantity > 0 ? (w.revenue + w.quantity / 2) / w.quantity : 0;
+        lines << w;
+    }
+    Query extras(m_db, QStringLiteral("SELECT COALESCE(SUM(l.amount_a), 0), COALESCE(SUM(l.amount_b), 0) FROM bill_lines l "
+                                      "JOIN bills b ON b.id = l.bill_id WHERE b.business_date = :date AND b.cancelled = 0 "
+                                      "AND l.dish_id IS NULL"));
+    extras.bind(QStringLiteral(":date"), toDateText(date));
+    extras.exec();
+    extras.next();
+    const qint64 otherA = extras.int64(0);
+    const qint64 otherB = extras.int64(1);
+    Transaction transaction(m_db);
+    writeDay(date, lines, otherA, otherB, QString(), true);
+    transaction.commit();
+}
+
+void SalesService::writeDay(const QDate &date, const QList<LineWrite> &input, qint64 otherRevenue,
+                            qint64 otherRevenueB, const QString &otherNote, bool fromBills)
+{
+    m_stock.checkDateOpen(date);
+    QMap<qint64, SalesLine> existing;
+    for (const SalesLine &line : readLines(date))
+        existing.insert(line.dishId, line);
+    const QString now = toIsoUtc(m_clock.nowUtc());
+
+    if (!hasSales(date)) {
+        Query q(m_db, QStringLiteral("INSERT INTO sales_days (business_date, source, other_revenue, other_revenue_b, "
+                                     "other_note, created_at, updated_at) VALUES (:date, :source, :other, :otherB, :note, "
+                                     ":created, :updated)"));
+        q.bind(QStringLiteral(":date"), toDateText(date));
+        q.bind(QStringLiteral(":source"), fromBills ? QStringLiteral("bills") : QStringLiteral("sheet"));
+        q.bind(QStringLiteral(":other"), otherRevenue);
+        q.bind(QStringLiteral(":otherB"), otherRevenueB);
+        q.bind(QStringLiteral(":note"), otherNote.trimmed().left(500));
         q.bind(QStringLiteral(":created"), now);
         q.bind(QStringLiteral(":updated"), now);
         q.exec();
     } else {
-        Query q(m_db, QStringLiteral("UPDATE sales_days SET other_revenue = :other, other_note = :note, updated_at = :now "
-                                     "WHERE business_date = :date"));
-        q.bind(QStringLiteral(":other"), input.otherRevenue);
-        q.bind(QStringLiteral(":note"), input.otherNote.trimmed().left(500));
+        Query q(m_db, QStringLiteral("UPDATE sales_days SET other_revenue = :other, other_revenue_b = :otherB, "
+                                     "other_note = :note, updated_at = :now WHERE business_date = :date"));
+        q.bind(QStringLiteral(":other"), otherRevenue);
+        q.bind(QStringLiteral(":otherB"), otherRevenueB);
+        q.bind(QStringLiteral(":note"), otherNote.trimmed().left(500));
         q.bind(QStringLiteral(":now"), now);
-        q.bind(QStringLiteral(":date"), toDateText(input.date));
+        q.bind(QStringLiteral(":date"), toDateText(date));
         q.exec();
     }
 
     // Lines left off the input count as zero.
-    QList<SalesLineInput> lines = input.lines;
+    QSet<qint64> seen;
+    for (const LineWrite &w : input)
+        seen.insert(w.dishId);
+    QList<LineWrite> lines = input;
     for (const SalesLine &old : existing) {
         if (!seen.contains(old.dishId)) {
-            SalesLineInput zero;
+            LineWrite zero;
             zero.dishId = old.dishId;
+            zero.quantity = 0;
             zero.unitPrice = old.unitPrice;
+            zero.revenue = 0;
+            zero.revenueB = 0;
             lines << zero;
         }
     }
 
-    qint64 portions = 0, revenue = 0;
-    for (const SalesLineInput &in : lines) {
+    for (const LineWrite &in : lines) {
         const bool had = existing.contains(in.dishId);
         if (!had && in.quantity == 0)
             continue;
         const Dish dish = m_menu.dish(in.dishId);
         const SalesLine old = existing.value(in.dishId);
-        const qint64 lineRevenue = checkedMul(in.quantity, in.unitPrice);
-        portions += in.quantity;
-        revenue = checkedAdd(revenue, lineRevenue);
         if (had && old.quantity == in.quantity) {
-            if (old.unitPrice != in.unitPrice) {
-                Query q(m_db, QStringLiteral("UPDATE sales_lines SET unit_price = :price, revenue = :revenue WHERE id = :id"));
+            if (old.unitPrice != in.unitPrice || old.revenue != in.revenue || old.revenueB != in.revenueB) {
+                Query q(m_db, QStringLiteral("UPDATE sales_lines SET unit_price = :price, revenue = :revenue, "
+                                             "revenue_b = :revenueB WHERE id = :id"));
                 q.bind(QStringLiteral(":price"), in.unitPrice);
-                q.bind(QStringLiteral(":revenue"), lineRevenue);
+                q.bind(QStringLiteral(":revenue"), in.revenue);
+                q.bind(QStringLiteral(":revenueB"), in.revenueB);
                 q.bind(QStringLiteral(":id"), old.id);
                 q.exec();
             }
@@ -259,15 +349,17 @@ void SalesService::save(const SalesDayInput &input)
         qint64 lineId = old.id;
         if (!had) {
             Query q(m_db, QStringLiteral("INSERT INTO sales_lines (business_date, dish_id, dish_name, category_name, "
-                                         "quantity, unit_price, revenue, cost, has_recipe, cost_complete) VALUES (:date, "
-                                         ":dish, :name, :category, :quantity, :price, :revenue, :cost, :recipe, :complete)"));
-            q.bind(QStringLiteral(":date"), toDateText(input.date));
+                                         "quantity, unit_price, revenue, revenue_b, cost, has_recipe, cost_complete) "
+                                         "VALUES (:date, :dish, :name, :category, :quantity, :price, :revenue, :revenueB, "
+                                         ":cost, :recipe, :complete)"));
+            q.bind(QStringLiteral(":date"), toDateText(date));
             q.bind(QStringLiteral(":dish"), dish.id);
             q.bind(QStringLiteral(":name"), dish.name);
             q.bind(QStringLiteral(":category"), dish.categoryName);
             q.bind(QStringLiteral(":quantity"), in.quantity);
             q.bind(QStringLiteral(":price"), in.unitPrice);
-            q.bind(QStringLiteral(":revenue"), lineRevenue);
+            q.bind(QStringLiteral(":revenue"), in.revenue);
+            q.bind(QStringLiteral(":revenueB"), in.revenueB);
             q.bind(QStringLiteral(":cost"), lineCost);
             q.bind(QStringLiteral(":recipe"), costing.hasRecipe ? 1 : 0);
             q.bind(QStringLiteral(":complete"), costing.costing.complete ? 1 : 0);
@@ -277,13 +369,15 @@ void SalesService::save(const SalesDayInput &input)
             // FR-S3: the old movements are undone exactly, and the new quantity uses the current recipe.
             reverseConsumption(lineId);
             Query q(m_db, QStringLiteral("UPDATE sales_lines SET dish_name = :name, category_name = :category, "
-                                         "quantity = :quantity, unit_price = :price, revenue = :revenue, cost = :cost, "
-                                         "has_recipe = :recipe, cost_complete = :complete WHERE id = :id"));
+                                         "quantity = :quantity, unit_price = :price, revenue = :revenue, "
+                                         "revenue_b = :revenueB, cost = :cost, has_recipe = :recipe, "
+                                         "cost_complete = :complete WHERE id = :id"));
             q.bind(QStringLiteral(":name"), dish.name);
             q.bind(QStringLiteral(":category"), dish.categoryName);
             q.bind(QStringLiteral(":quantity"), in.quantity);
             q.bind(QStringLiteral(":price"), in.unitPrice);
-            q.bind(QStringLiteral(":revenue"), lineRevenue);
+            q.bind(QStringLiteral(":revenue"), in.revenue);
+            q.bind(QStringLiteral(":revenueB"), in.revenueB);
             q.bind(QStringLiteral(":cost"), lineCost);
             q.bind(QStringLiteral(":recipe"), costing.hasRecipe ? 1 : 0);
             q.bind(QStringLiteral(":complete"), costing.costing.complete ? 1 : 0);
@@ -291,23 +385,21 @@ void SalesService::save(const SalesDayInput &input)
             q.exec();
         }
         if (in.quantity > 0)
-            writeConsumption(lineId, input.date, dish.id, in.quantity);
+            writeConsumption(lineId, date, dish.id, in.quantity);
     }
-
-    const Currency home = m_currencies.home();
-    m_audit.record(audit::SalesSaved,
-                   QStringLiteral("Sales for %1 %2: %3 portions, %4, other revenue %5.")
-                       .arg(toDateText(input.date), isNew ? QStringLiteral("entered") : QStringLiteral("changed"))
-                       .arg(portions)
-                       .arg(formatMoney(revenue, home, MoneyLabel::Code),
-                            formatMoney(input.otherRevenue, home, MoneyLabel::Code)),
-                   QStringLiteral("sales_day"));
-    transaction.commit();
 }
 
 bool SalesService::hasSales(const QDate &date) const
 {
     Query q(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM sales_days WHERE business_date = :date)"));
+    q.bind(QStringLiteral(":date"), toDateText(date));
+    q.exec();
+    return q.next() && q.int64(0) != 0;
+}
+
+bool SalesService::isSheetDay(const QDate &date) const
+{
+    Query q(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM sales_days WHERE business_date = :date AND source = 'sheet')"));
     q.bind(QStringLiteral(":date"), toDateText(date));
     q.exec();
     return q.next() && q.int64(0) != 0;

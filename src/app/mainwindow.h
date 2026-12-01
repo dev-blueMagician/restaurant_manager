@@ -20,6 +20,7 @@ public:
     enum Page {
         PageHome,
         PageDailySales,
+        PageCustomers,
         PageStock,
         PageRecipes,
         PageSuppliers,
@@ -42,7 +43,7 @@ public:
     // Returned when the user signs out, so that someone else can sign in (FR-U3).
     static const int kSignOutExitCode = 0x5349474E;
 
-    // FR-U4: whether the signed-in user may see a page. A clerk only sees the pages for entering bills.
+    // FR-U4: whether the signed-in user may see a page. A clerk only sees the pages for bills and customers.
     bool canSee(int page) const;
 
 signals:

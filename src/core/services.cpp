@@ -28,9 +28,12 @@ Services::Services(const QString &dataDir, const Clock &clock)
                  clock)
     , m_menu(m_db, m_audit, m_settings, m_currencies, m_ingredients, m_suppliers, clock)
     , m_sales(m_db, m_audit, m_currencies, m_menu, m_ingredients, m_stock, clock)
+    , m_rooms(m_db, m_audit, clock)
+    , m_bills(m_db, m_audit, m_currencies, m_menu, m_sales, m_stock, m_rooms, m_account, clock)
+    , m_customers(m_db, m_audit, m_currencies, m_account, m_bills, clock)
     , m_expenses(m_db, m_audit, m_currencies, m_lists, m_suppliers, clock)
     , m_reports(m_db, m_audit, m_settings, m_currencies, m_ingredients, m_stock, m_counts, m_suppliers, m_orders,
-                m_receipts, m_payments, m_expenses, m_sales, m_menu, m_lists, clock)
+                m_receipts, m_payments, m_expenses, m_sales, m_menu, m_lists, m_bills, m_customers, m_rooms, clock)
     , m_backup(m_db, m_audit, m_dataDir, clock)
 {
     migrate(m_db);

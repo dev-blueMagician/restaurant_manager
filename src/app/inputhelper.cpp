@@ -388,6 +388,10 @@ HotkeyGuide::HotkeyGuide(QWidget *parent)
         { "Ctrl+Enter", "inputhelper.save_next" },
         { "Ctrl+F", "inputhelper.search" },
         { "Ctrl+P", "inputhelper.print" },
+        { nullptr, "inputhelper.section_bills" },
+        { "Enter", "inputhelper.bill_enter" },
+        { "inputhelper.ctrl_plus_minus", "inputhelper.bill_quantity" },
+        { "Delete", "inputhelper.bill_delete" },
     };
     const QFont heading = themeFont(FontStyle::Heading, FontSize::Normal);
     for (const auto &r : rows) {

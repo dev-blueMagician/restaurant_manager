@@ -7,8 +7,12 @@
 #include "countstab.h"
 #include "currencies.h"
 #include "currenciestab.h"
+#include "customers.h"
+#include "customerspage.h"
 #include "backup.h"
 #include "backuptab.h"
+#include "bills.h"
+#include "billstab.h"
 #include "chartview.h"
 #include "expenses.h"
 #include "financepage.h"
@@ -47,6 +51,8 @@
 #include "menu.h"
 #include "recipeeditor.h"
 #include "recipespage.h"
+#include "rooms.h"
+#include "roomstab.h"
 #include "resetpassworddialog.h"
 #include "sales.h"
 #include "salespage.h"
@@ -207,8 +213,8 @@ private slots:
     void dishesTab();
     void menuCategoriesTab();
     void recipesPage();
-    void salesPage();
-    void salesPageClosedDay();
+    void billsTab();
+    void daySummary();
     void countWarnsWithoutSales();
     void targetFoodCostSetting();
 
@@ -249,6 +255,10 @@ private slots:
 
     // Step 11
     void secondCurrency();
+
+    // Step 12
+    void roomsTab();
+    void customersPage();
 
 private:
     void createAccount();
@@ -1105,7 +1115,7 @@ void TestScreens::stockPage()
 
     window.showPage(MainWindow::PageSettings);
     QTabWidget *settings = find<QTabWidget>(&window, "settingsTabs");
-    QCOMPARE(settings->count(), 7);
+    QCOMPARE(settings->count(), 8);
     for (int tab = 0; tab < settings->count(); ++tab) {
         settings->setCurrentIndex(tab);
         QVERIFY(settings->currentWidget()->isVisible());
@@ -1662,7 +1672,7 @@ void TestScreens::recipesPage()
         page.tabs()->setCurrentIndex(i);
 }
 
-void TestScreens::salesPage()
+void TestScreens::billsTab()
 {
     createAccount();
     const QDate today = localToday(m_clock);
@@ -1682,70 +1692,118 @@ void TestScreens::salesPage()
     tea.categoryId = m_services->menu().categories().at(3).id;
     tea.price = 40;
     const qint64 teaId = m_services->menu().createDish(tea);
+    const qint64 hall = m_services->rooms().addRoom(QStringLiteral("Main hall"));
+    const qint64 table5 = m_services->rooms().addTable(hall, QStringLiteral("5"));
 
     SalesPage page(*m_services);
     page.show();
-    QCOMPARE(page.date(), today);
-    QTableWidget *table = find<QTableWidget>(&page, "salesTable");
-    QCOMPARE(table->rowCount(), 4); // two category rows and two dishes
-    QCOMPARE(table->item(0, 0)->text(), QStringLiteral("Mains"));
-    QVERIFY(table->item(3, 4)->text().contains(QStringLiteral("No recipe")));
+    BillsTab *tab = page.bills();
+    QCOMPARE(tab->date(), today);
+    QCOMPARE(find<QLabel>(tab, "billTitle")->text(), QStringLiteral("New bill 1"));
+    QComboBox *dish = find<QComboBox>(tab, "dish");
+    QSpinBox *quantity = find<QSpinBox>(tab, "quantity");
+    QTableWidget *lines = find<QTableWidget>(tab, "billLines");
 
-    QVERIFY(page.setQuantity(soupId, QStringLiteral("3")));
-    QVERIFY(page.setQuantity(teaId, QStringLiteral("2")));
-    QVERIFY(page.setPrice(teaId, QStringLiteral("30"))); // a promotion
-    page.setOtherRevenue(QStringLiteral("500"), QStringLiteral("Room hire"));
-    QVERIFY(page.hasChanges());
-    QCOMPARE(page.totalsText(), QStringLiteral("Portions: 5 | Dishes: NT$ 510 | Other: NT$ 500 | Total: NT$ 1,010"));
+    // Dish, quantity, Enter: the line goes on, and the same dish again adds to it.
+    chooseData(dish, soupId);
+    quantity->setValue(3);
+    QTest::keyClick(quantity, Qt::Key_Return);
+    QCOMPARE(tab->lines().size(), 1);
+    QCOMPARE(dish->currentData().toLongLong(), 0LL); // ready for the next dish
+    chooseData(dish, soupId);
+    find<QPushButton>(tab, "addLine")->click();
+    QCOMPARE(tab->lines().first().quantity, 4LL);
+    chooseData(dish, teaId);
+    find<QPushButton>(tab, "addLine")->click();
+    QCOMPARE(lines->rowCount(), 2);
+    // Ctrl and +: one more of the line the cursor is on.
+    lines->setCurrentCell(1, 0);
+    QTest::keyClick(lines, Qt::Key_Plus, Qt::ControlModifier);
+    QCOMPARE(tab->lines().at(1).quantity, 2LL);
+    QCOMPARE(tab->totalText(), QStringLiteral("NT$ 680"));
+    QCOMPARE(tab->owedText(), QStringLiteral("NT$ 680"));
+    QVERIFY(tab->hasChanges());
 
-    // Not a whole number of portions.
-    QVERIFY(page.setQuantity(teaId, QStringLiteral("1.5")));
-    QVERIFY(page.messageText().contains(QStringLiteral("Check the highlighted")));
-    QVERIFY(!page.save());
-    QVERIFY(page.setQuantity(teaId, QStringLiteral("2")));
-    QVERIFY(page.messageText().isEmpty());
+    // FR-B4: unpaid, and no customer.
+    QVERIFY(!tab->save());
+    QVERIFY(tab->messageText().contains(QStringLiteral("isn't fully paid")));
+    find<QPushButton>(tab, "allA")->click();
+    QCOMPARE(find<QLineEdit>(tab, "paidA")->text(), QStringLiteral("680"));
+    QCOMPARE(tab->owedText(), QStringLiteral("Nothing"));
+    find<QPushButton>(tab, "saveBill")->click();
+    QVERIFY2(tab->messageText().startsWith(QStringLiteral("Bill 1 saved")), qPrintable(tab->messageText()));
+    const qint64 first = tab->billId();
+    QVERIFY(first != 0);
+    QVERIFY(!tab->hasChanges());
+    QCOMPARE(m_services->ingredients().get(noodles).onHand, 10 * kKg - 800000);
+    QTableView *list = find<QTableView>(tab, "billsTable");
+    QCOMPARE(rowCount(list), 1);
 
-    QVERIFY(page.save());
-    QVERIFY(!page.hasChanges());
-    const SalesDay day = m_services->sales().day(today);
-    QVERIFY(day.saved);
-    QCOMPARE(day.total(), 1010LL);
-    QCOMPARE(day.otherNote, QStringLiteral("Room hire"));
-    QCOMPARE(m_services->ingredients().get(noodles).onHand, 10 * kKg - 600000);
-    QVERIFY2(page.messageText().startsWith(QStringLiteral("Saved.")), qPrintable(page.messageText()));
-    QVERIFY2(find<QLabel>(&page, "status")->text().contains(QStringLiteral("Food cost from recipes: NT$ 60")),
-             qPrintable(find<QLabel>(&page, "status")->text()));
-    QCOMPARE(page.calendar()->dateTextFormat(today).fontWeight(), int(QFont::Bold));
+    // Save and next: a bill at a table, then a new one is ready.
+    tab->newBill();
+    chooseData(find<QComboBox>(tab, "room"), hall);
+    QComboBox *tables = find<QComboBox>(tab, "table");
+    QCOMPARE(tables->count(), 2); // no table, and 5
+    chooseData(tables, table5);
+    chooseData(dish, teaId);
+    find<QPushButton>(tab, "addLine")->click();
+    find<QLineEdit>(tab, "paidA")->setText(QStringLiteral("40"));
+    find<QPushButton>(tab, "saveNext")->click();
+    QCOMPARE(rowCount(list), 2);
+    QCOMPARE(cellText(list, 1, 1), QStringLiteral("Main hall, table 5"));
+    QCOMPARE(tab->billId(), 0LL);
+    QCOMPARE(find<QLabel>(tab, "billTitle")->text(), QStringLiteral("New bill 3"));
 
-    // Leaving a day with unsaved changes asks first.
-    QVERIFY(page.setQuantity(soupId, QStringLiteral("4")));
+    // Changing a bill: Delete takes off the line the cursor is on.
+    QVERIFY(tab->openBill(first));
+    QCOMPARE(tab->lines().size(), 2);
+    lines->setCurrentCell(1, 0);
+    QTest::keyClick(lines, Qt::Key_Delete);
+    QCOMPARE(tab->lines().size(), 1);
+    find<QLineEdit>(tab, "paidA")->setText(QStringLiteral("600"));
+    QVERIFY(tab->save());
+    QCOMPARE(m_services->sales().day(today).portions(), 5LL); // 4 soups and the other bill's tea
+
+    // An extra charge: say what it is for and its price.
+    tab->newBill();
+    chooseData(dish, BillsTab::kExtraCharge);
+    find<QPushButton>(tab, "addLine")->click();
+    lines->item(0, 0)->setText(QStringLiteral("Room fee"));
+    lines->item(0, 2)->setText(QStringLiteral("500"));
+    QCOMPARE(tab->lines().first().description, QStringLiteral("Room fee"));
+    QCOMPARE(tab->lines().first().priceA, 500LL);
+    lines->item(0, 2)->setText(QStringLiteral("abc"));
+    QVERIFY(!tab->save());
+    lines->item(0, 2)->setText(QStringLiteral("500"));
+    find<QLineEdit>(tab, "paidA")->setText(QStringLiteral("500"));
+    QVERIFY(tab->save());
+    QCOMPARE(m_services->sales().day(today).otherRevenue, 500LL);
+
+    // Cancelling needs a reason.
+    const qint64 fee = tab->billId();
+    find<QPushButton>(tab, "cancelBill")->click();
+    QVERIFY(!m_services->bills().bill(fee).cancelled);
+    find<QLineEdit>(tab, "cancelReason")->setText(QStringLiteral("Not charged after all"));
+    find<QPushButton>(tab, "cancelBill")->click();
+    QVERIFY(m_services->bills().bill(fee).cancelled);
+    QVERIFY(find<QLabel>(tab, "billTitle")->text().contains(QStringLiteral("cancelled")));
+    QVERIFY(!find<QPushButton>(tab, "saveBill")->isEnabled());
+    QCOMPARE(m_services->sales().day(today).otherRevenue, 0LL);
+    QVERIFY(find<QLabel>(tab, "dayTotal")->text().startsWith(QStringLiteral("Day total, 2 bills")));
+
+    // Leaving a bill with changes asks first.
+    tab->newBill();
+    chooseData(dish, teaId);
+    find<QPushButton>(tab, "addLine")->click();
     m_answer = false;
-    QVERIFY(!page.goToDate(today.addDays(-3)));
-    QCOMPARE(page.date(), today);
-    QVERIFY(m_messages.last().contains(QStringLiteral("aren't saved")));
+    QVERIFY(!tab->goToDate(today.addDays(-1)));
+    QCOMPARE(tab->date(), today);
     m_answer = true;
-    QVERIFY(page.goToDate(today.addDays(-3)));
-    QCOMPARE(page.date(), today.addDays(-3));
-    QCOMPARE(m_services->ingredients().get(noodles).onHand, 10 * kKg - 600000); // the 4 was not saved
-
-    // Saving a day three days ago leaves the two days between with nothing entered.
-    QVERIFY(page.setQuantity(soupId, QStringLiteral("1")));
-    QVERIFY(page.save());
-    QCOMPARE(m_services->sales().daysWithoutSales(today.addDays(-3), today.addDays(-1)).size(), 2);
-    if (today.addDays(-1).month() == page.calendar()->monthShown()) {
-        QCOMPARE(page.calendar()->dateTextFormat(today.addDays(-1)).background().color(), QColor(255, 214, 170));
-        QCOMPARE(page.calendar()->dateTextFormat(today.addDays(-1)).fontWeight(), int(QFont::Normal));
-    }
-
-    // Editing a saved day: its quantities are back in the sheet, and changing one redoes the stock.
-    QVERIFY(page.goToDate(today));
-    QCOMPARE(table->item(1, 2)->text(), QStringLiteral("3"));
-    QVERIFY(page.setQuantity(soupId, QStringLiteral("1")));
-    QVERIFY(page.save());
-    QCOMPARE(m_services->ingredients().get(noodles).onHand, 10 * kKg - 400000);
+    QVERIFY(tab->goToDate(today.addDays(-1)));
+    QCOMPARE(rowCount(list), 0);
 }
 
-void TestScreens::salesPageClosedDay()
+void TestScreens::daySummary()
 {
     createAccount();
     const QDate today = localToday(m_clock);
@@ -1754,6 +1812,15 @@ void TestScreens::salesPageClosedDay()
     tea.categoryId = m_services->menu().categories().at(3).id;
     tea.price = 40;
     const qint64 teaId = m_services->menu().createDish(tea);
+    const qint64 hall = m_services->rooms().addRoom(QStringLiteral("Main hall"));
+    BillInput bill;
+    bill.date = today.addDays(-2);
+    bill.roomId = hall;
+    bill.lines << m_services->bills().dishLine(teaId, 3);
+    bill.paidNowA = 120;
+    m_services->bills().save(bill);
+    bill.roomId = 0;
+    m_services->bills().save(bill);
     const qint64 rice = makeIngredient(QStringLiteral("Rice"));
     m_services->stock().addOpeningStock(rice, today.addDays(-5), kKg, 100, QString());
     const qint64 count = m_services->counts().create(today.addDays(-1), CountScope::All, 0, QString());
@@ -1761,13 +1828,29 @@ void TestScreens::salesPageClosedDay()
 
     SalesPage page(*m_services);
     page.show();
-    QVERIFY(page.goToDate(today.addDays(-2)));
-    QVERIFY(!find<QPushButton>(&page, "saveSales")->isEnabled());
-    QVERIFY(!page.setQuantity(teaId, QStringLiteral("1")));
-    QVERIFY(find<QLabel>(&page, "status")->text().contains(QStringLiteral("closes this day")));
-    QVERIFY(page.goToDate(today));
-    QVERIFY(find<QPushButton>(&page, "saveSales")->isEnabled());
-    QVERIFY(page.setQuantity(teaId, QStringLiteral("1")));
+    DaySummaryTab *summary = page.summary();
+    QVERIFY(summary);
+    page.tabs()->setCurrentWidget(summary);
+    summary->goToDate(today.addDays(-2));
+    QTableWidget *table = find<QTableWidget>(summary, "salesTable");
+    QCOMPARE(table->rowCount(), 2); // the category, and tea
+    QCOMPARE(table->item(1, 1)->text(), QStringLiteral("6"));
+    QCOMPARE(rowCount(find<QTableView>(summary, "roomTotals")), 2);
+    QCOMPARE(summary->totalsText(), QStringLiteral("Portions: 6 | Dishes: NT$ 240 | Extra charges: NT$ 0 | Total: NT$ 240"));
+    const QString status = find<QLabel>(summary, "status")->text();
+    QVERIFY2(status.contains(QStringLiteral("Added up from 2 bills")), qPrintable(status));
+    QVERIFY(status.contains(QStringLiteral("closes this day")));
+    QCOMPARE(summary->calendar()->dateTextFormat(today.addDays(-2)).fontWeight(), int(QFont::Bold));
+
+    // The bills of a closed day can be looked at, not changed.
+    BillsTab *bills = page.bills();
+    QVERIFY(bills->goToDate(today.addDays(-2)));
+    QCOMPARE(rowCount(find<QTableView>(bills, "billsTable")), 2);
+    QVERIFY(isShown(find<QLabel>(bills, "dayStatus")));
+    QVERIFY(!find<QPushButton>(bills, "newBill")->isEnabled());
+    QVERIFY(!find<QPushButton>(bills, "saveBill")->isEnabled());
+    QVERIFY(bills->goToDate(today));
+    QVERIFY(find<QPushButton>(bills, "saveBill")->isEnabled());
 }
 
 void TestScreens::countWarnsWithoutSales()
@@ -2650,11 +2733,11 @@ void TestScreens::clerkWindow()
 
     MainWindow window(*m_services);
     window.show();
-    // FR-U4: a clerk only sees the pages for entering bills.
+    // FR-U4: a clerk only sees the pages for bills and customers.
     QListWidget *navigation = find<QListWidget>(&window, "navigation");
     QCOMPARE(window.currentPage(), int(MainWindow::PageDailySales));
     for (int page = 0; page < MainWindow::PageCount; ++page) {
-        const bool allowed = page == MainWindow::PageDailySales;
+        const bool allowed = page == MainWindow::PageDailySales || page == MainWindow::PageCustomers;
         QCOMPARE(window.canSee(page), allowed);
         QCOMPARE(navigation->isRowHidden(page), !allowed);
     }
@@ -2663,6 +2746,12 @@ void TestScreens::clerkWindow()
     QVERIFY(window.findChild<ReportsPage *>() == nullptr); // not even built
     QVERIFY(window.findChild<FinancePage *>() == nullptr);
     QCOMPARE(window.findChild<UsersTab *>(), static_cast<UsersTab *>(nullptr));
+    // No day summary for a clerk, and no voiding of customer payments.
+    SalesPage *sales = qobject_cast<SalesPage *>(window.page(MainWindow::PageDailySales));
+    QVERIFY(sales);
+    QCOMPARE(sales->tabs()->count(), 1);
+    QVERIFY(sales->summary() == nullptr);
+    QVERIFY(!isShown(find<QPushButton>(window.page(MainWindow::PageCustomers), "voidPayment")));
 
     QSignalSpy signOut(&window, &MainWindow::signOutRequested);
     find<QPushButton>(&window, "signOutButton")->click();
@@ -2716,6 +2805,141 @@ void TestScreens::secondCurrency()
     HomePage home(*m_services);
     home.show();
     QVERIFY(!isShown(find<QLabel>(&home, "message")));
+}
+
+// --- Step 12 ---
+
+void TestScreens::roomsTab()
+{
+    createAccount();
+    RoomsTab tab(*m_services);
+    tab.show();
+    QListWidget *rooms = find<QListWidget>(&tab, "rooms");
+    QListWidget *tables = find<QListWidget>(&tab, "tables");
+    find<QLineEdit>(&tab, "roomName")->setText(QStringLiteral("Main hall"));
+    find<QPushButton>(&tab, "addRoom")->click();
+    find<QLineEdit>(&tab, "roomName")->setText(QStringLiteral("Room 8"));
+    find<QPushButton>(&tab, "addRoom")->click();
+    QCOMPARE(rooms->count(), 2);
+    QCOMPARE(rooms->currentItem()->text(), QStringLiteral("Room 8"));
+
+    find<QLineEdit>(&tab, "tableName")->setText(QStringLiteral("A1"));
+    find<QSpinBox>(&tab, "seats")->setValue(4);
+    find<QPushButton>(&tab, "addTable")->click();
+    find<QLineEdit>(&tab, "tableName")->setText(QStringLiteral("A2"));
+    find<QSpinBox>(&tab, "seats")->setValue(0);
+    find<QPushButton>(&tab, "addTable")->click();
+    QCOMPARE(tables->count(), 2);
+    QCOMPARE(tables->item(0)->text(), QStringLiteral("A1 (4 seats)"));
+    find<QPushButton>(&tab, "tableUp")->click(); // A2 is chosen
+    QCOMPARE(tables->item(0)->text(), QStringLiteral("A2"));
+    find<QLineEdit>(&tab, "tableName")->setText(QStringLiteral("a1"));
+    find<QPushButton>(&tab, "changeTable")->click();
+    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("already has a table")));
+    find<QPushButton>(&tab, "toggleTable")->click();
+    QVERIFY(tables->item(0)->text().contains(QStringLiteral("inactive")));
+    find<QPushButton>(&tab, "deleteTable")->click();
+    QCOMPARE(tables->count(), 1);
+
+    find<QPushButton>(&tab, "roomUp")->click();
+    QCOMPARE(m_services->rooms().rooms().first().name, QStringLiteral("Room 8"));
+    m_answer = false;
+    find<QPushButton>(&tab, "deleteRoom")->click();
+    QCOMPARE(rooms->count(), 2);
+    m_answer = true;
+    find<QPushButton>(&tab, "deleteRoom")->click();
+    QCOMPARE(rooms->count(), 1);
+    QCOMPARE(m_services->rooms().rooms().size(), 1);
+}
+
+void TestScreens::customersPage()
+{
+    createAccount();
+    Dish tea;
+    tea.name = QStringLiteral("Tea");
+    tea.categoryId = m_services->menu().categories().at(3).id;
+    tea.price = 40;
+    const qint64 teaId = m_services->menu().createDish(tea);
+
+    CustomerDialog add(*m_services, 0);
+    add.show();
+    find<QPushButton>(&add, "save")->click();
+    QVERIFY(add.isVisible()); // no name
+    find<QLineEdit>(&add, "name")->setText(QStringLiteral("Mr Chen"));
+    find<QLineEdit>(&add, "phone")->setText(QStringLiteral("0912 345 678"));
+    find<QPushButton>(&add, "save")->click();
+    QCOMPARE(add.result(), int(QDialog::Accepted));
+    const qint64 chen = add.customerId();
+
+    BillInput bill;
+    bill.date = localToday(m_clock);
+    bill.customerId = chen;
+    bill.lines << m_services->bills().dishLine(teaId, 5); // 200, unpaid
+    m_services->bills().save(bill);
+
+    CustomersPage page(*m_services);
+    page.show();
+    QTableView *table = find<QTableView>(&page, "customersTable");
+    QCOMPARE(rowCount(table), 1);
+    QCOMPARE(cellText(table, 0, 2), QStringLiteral("NT$ 200"));
+    QVERIFY(page.selectCustomer(chen));
+    QCOMPARE(rowCount(find<QTableView>(&page, "unpaidBills")), 1);
+    find<QLineEdit>(&page, "customerFilter")->setText(QStringLiteral("lin"));
+    QVERIFY(table->isRowHidden(0));
+    find<QLineEdit>(&page, "customerFilter")->clear();
+
+    // Taking a payment shows what it pays and what is left as credit.
+    CustomerPaymentDialog pay(*m_services, chen);
+    pay.show();
+    QTableWidget *bills = find<QTableWidget>(&pay, "billsToPay");
+    QCOMPARE(bills->rowCount(), 1);
+    find<QLineEdit>(&pay, "amountA")->setText(QStringLiteral("250"));
+    QCOMPARE(bills->item(0, 3)->text(), QStringLiteral("NT$ 200"));
+    QVERIFY2(pay.previewText().contains(QStringLiteral("Left over as credit: NT$ 50")), qPrintable(pay.previewText()));
+    find<QLineEdit>(&pay, "amountA")->setText(QStringLiteral("abc"));
+    find<QPushButton>(&pay, "save")->click();
+    QVERIFY(pay.isVisible());
+    find<QLineEdit>(&pay, "amountA")->setText(QStringLiteral("250"));
+    find<QPushButton>(&pay, "save")->click();
+    QCOMPARE(pay.result(), int(QDialog::Accepted));
+    page.refresh();
+    QCOMPARE(cellText(table, 0, 2), QString());
+    QCOMPARE(cellText(table, 0, 3), QStringLiteral("NT$ 50"));
+    QTableView *payments = find<QTableView>(&page, "customerPayments");
+    QCOMPARE(rowCount(payments), 1);
+
+    // The statement.
+    StatementDialog statement(*m_services, chen);
+    statement.show();
+    QTableView *lines = find<QTableView>(&statement, "section0");
+    QVERIFY(lines);
+    QCOMPARE(rowCount(lines), 4); // brought forward, the bill, the payment, the end
+    QCOMPARE(cellText(lines, 3, 5), QStringLiteral("NT$ 50"));
+
+    // Voiding needs a reason; then the bill is owed again.
+    QVERIFY(ui::selectId(payments, pay.paymentId()));
+    find<QPushButton>(&page, "voidPayment")->click();
+    QVERIFY(!m_services->customers().payment(pay.paymentId()).voided);
+    find<QLineEdit>(&page, "voidReason")->setText(QStringLiteral("Cheque bounced"));
+    QVERIFY(ui::selectId(payments, pay.paymentId()));
+    find<QPushButton>(&page, "voidPayment")->click();
+    QVERIFY(m_services->customers().payment(pay.paymentId()).voided);
+    QCOMPARE(cellText(table, 0, 2), QStringLiteral("NT$ 200"));
+
+    find<QPushButton>(&page, "toggleCustomer")->click();
+    QVERIFY(!m_services->customers().customer(chen).active);
+    QCOMPARE(rowCount(table), 0);
+    find<QCheckBox>(&page, "showInactive")->setChecked(true);
+    QCOMPARE(rowCount(table), 1);
+
+    // The same statement on the Reports page (RC-2).
+    ReportsPage reports(*m_services);
+    reports.show();
+    QVERIFY(reports.selectReport(ReportId::CustomerStatement));
+    QVERIFY(isShown(find<QComboBox>(&reports, "customer")));
+    reports.setCustomer(chen);
+    QCOMPARE(reports.report().sections.size(), 1);
+    QVERIFY(reports.report().subtitle.startsWith(QStringLiteral("Mr Chen, 0912 345 678")));
 }
 
 int main(int argc, char *argv[])

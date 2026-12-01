@@ -388,7 +388,11 @@ Currency CurrencyService::second() const
 
 bool CurrencyService::canChangeSecond() const
 {
-    return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM dishes WHERE price_b > 0)")).toInt() == 0;
+    return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM dishes WHERE price_b > 0) "
+                                       "OR EXISTS (SELECT 1 FROM bills WHERE total_b > 0 OR paid_b > 0) "
+                                       "OR EXISTS (SELECT 1 FROM customer_payments WHERE amount_b > 0)"))
+               .toInt()
+        == 0;
 }
 
 void CurrencyService::setSecond(const QString &code)

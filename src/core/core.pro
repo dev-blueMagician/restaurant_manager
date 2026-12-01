@@ -32,6 +32,9 @@ HEADERS += \
     receipts.h \
     menu.h \
     sales.h \
+    rooms.h \
+    bills.h \
+    customers.h \
     payments.h \
     expenses.h \
     texts.h \
@@ -68,6 +71,9 @@ SOURCES += \
     receipts.cpp \
     menu.cpp \
     sales.cpp \
+    rooms.cpp \
+    bills.cpp \
+    customers.cpp \
     payments.cpp \
     expenses.cpp \
     texts.cpp \

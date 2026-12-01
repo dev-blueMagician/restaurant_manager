@@ -24,8 +24,9 @@ struct SalesLine
     QString dishName;
     QString categoryName;
     qint64 quantity = 0;  // portions
-    qint64 unitPrice = 0; // home minor units, as charged that day
+    qint64 unitPrice = 0; // home minor units, as charged that day; on a day from bills, the average
     qint64 revenue = 0;
+    qint64 revenueB = 0;  // in the second currency, on a day from bills (FR-M4)
     qint64 cost = 0;      // food cost from the recipe when saved
     bool hasRecipe = true;
     bool costComplete = true;
@@ -35,12 +36,16 @@ struct SalesDay
 {
     QDate date;
     bool saved = false;
-    qint64 otherRevenue = 0;
+    bool fromBills = false; // FR-B2: added up from the day's bills, rather than entered on the version 1 sheet
+    qint64 otherRevenue = 0; // on a day from bills, the extra charges
+    qint64 otherRevenueB = 0;
     QString otherNote;
     QList<SalesLine> lines;
 
     qint64 dishRevenue() const;
+    qint64 dishRevenueB() const;
     qint64 total() const;
+    qint64 totalB() const;
     qint64 portions() const;
     qint64 cost() const;
 };
@@ -77,10 +82,17 @@ public:
 
     // FR-S2, FR-S3: saves the day's sales and, in the same step, the stock the recipes say they used. For a line
     // whose quantity changed, its earlier stock movements are reversed exactly and new ones written from the
-    // current recipe. Refused once a stock count closes the date.
+    // current recipe. Refused once a stock count closes the date, and for a day whose sales come from its bills.
     void save(const SalesDayInput &input);
 
+    // FR-B2: makes the day's sales the sum of its bills that aren't cancelled, with the stock their recipes use,
+    // as save() does. Bills on extra charges are the day's other revenue. Called by BillService inside its
+    // transaction.
+    void updateFromBills(const QDate &date);
+
     bool hasSales(const QDate &date) const;
+    // FR-B5: the day was entered on the version 1 sheet, so it can't have bills.
+    bool isSheetDay(const QDate &date) const;
     // FR-S4: saved days, and days with nothing entered, from `from` to `to`.
     QList<QDate> daysWithSales(const QDate &from, const QDate &to) const;
     QList<QDate> daysWithoutSales(const QDate &from, const QDate &to) const;
@@ -88,6 +100,17 @@ public:
     QDate firstSalesDate() const;
 
 private:
+    struct LineWrite
+    {
+        qint64 dishId;
+        qint64 quantity;
+        qint64 unitPrice;
+        qint64 revenue;
+        qint64 revenueB;
+    };
+
+    void writeDay(const QDate &date, const QList<LineWrite> &lines, qint64 otherRevenue, qint64 otherRevenueB,
+                  const QString &otherNote, bool fromBills);
     QList<SalesLine> readLines(const QDate &date) const;
     void writeConsumption(qint64 lineId, const QDate &date, qint64 dishId, qint64 portions);
     void reverseConsumption(qint64 lineId);

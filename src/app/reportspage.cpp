@@ -4,7 +4,9 @@
 #include "chartview.h"
 #include "clock.h"
 #include "error.h"
+#include "customers.h"
 #include "pickers.h"
+#include "reportview.h"
 #include "services.h"
 #include "settings.h"
 #include "theme.h"
@@ -39,7 +41,6 @@ namespace rm {
 namespace {
 
 const int RoleReport = Qt::UserRole;
-const QSize kChartImageSize(1600, 600);
 
 } // namespace
 
@@ -114,12 +115,17 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
     m_supplierLabel = ui::plainLabel(T("reportspage.supplier"));
     m_supplier = new QComboBox;
     m_supplier->setObjectName(QStringLiteral("supplier"));
+    m_customerLabel = ui::plainLabel(T("reportspage.customer"));
+    m_customer = new QComboBox;
+    m_customer->setObjectName(QStringLiteral("customer"));
     m_byLocation = new QCheckBox(T("reportspage.by_storage_location"));
     m_byLocation->setObjectName(QStringLiteral("byLocation"));
     options->addWidget(m_ingredientLabel);
     options->addWidget(m_ingredient);
     options->addWidget(m_supplierLabel);
     options->addWidget(m_supplier);
+    options->addWidget(m_customerLabel);
+    options->addWidget(m_customer);
     options->addWidget(m_byLocation);
     options->addStretch(1);
     right->addLayout(options);
@@ -172,6 +178,8 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
             &ReportsPage::runReport);
     connect(m_supplier, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
             &ReportsPage::runReport);
+    connect(m_customer, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
+            &ReportsPage::runReport);
     connect(m_byLocation, &QCheckBox::toggled, this, &ReportsPage::runReport);
     connect(printButton, &QPushButton::clicked, this, &ReportsPage::print);
     connect(pdfButton, &QPushButton::clicked, this, &ReportsPage::savePdf);
@@ -189,6 +197,14 @@ void ReportsPage::fillPickers()
         ui::fillIngredients(m_ingredient, m_services.ingredients(), m_ingredient->currentData().toLongLong(),
                             T("reportspage.choose"));
         ui::fillSuppliers(m_supplier, m_services.suppliers(), m_supplier->currentData().toLongLong(), T("reportspage.choose"));
+        const qint64 customer = m_customer->currentData().toLongLong();
+        const QSignalBlocker blocker(m_customer);
+        m_customer->clear();
+        m_customer->addItem(T("reportspage.choose"), 0);
+        // Inactive customers too: their statements are still wanted.
+        for (const Customer &c : m_services.customers().customers(true))
+            m_customer->addItem(c.active ? c.label() : T("reportspage.inactive_customer").arg(c.label()), c.id);
+        ui::selectData(m_customer, customer);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -264,6 +280,12 @@ void ReportsPage::setSupplier(qint64 id)
     runReport();
 }
 
+void ReportsPage::setCustomer(qint64 id)
+{
+    ui::selectData(m_customer, id);
+    runReport();
+}
+
 void ReportsPage::reportChosen()
 {
     QListWidgetItem *item = m_list->currentItem();
@@ -278,6 +300,8 @@ void ReportsPage::reportChosen()
     m_ingredientLabel->setVisible(info.usesIngredient);
     m_supplier->setVisible(info.usesSupplier);
     m_supplierLabel->setVisible(info.usesSupplier);
+    m_customer->setVisible(info.usesCustomer);
+    m_customerLabel->setVisible(info.usesCustomer);
     m_byLocation->setVisible(info.usesLocation);
     runReport();
 }
@@ -309,6 +333,7 @@ void ReportsPage::runReport()
     o.grouping = Grouping(m_grouping->currentData().toInt());
     o.ingredientId = m_ingredient->currentData().toLongLong();
     o.supplierId = m_supplier->currentData().toLongLong();
+    o.customerId = m_customer->currentData().toLongLong();
     o.byLocation = m_byLocation->isChecked();
     ui::setMessage(m_message, QString());
     try {
@@ -323,126 +348,41 @@ void ReportsPage::runReport()
 
 void ReportsPage::showReport()
 {
-    while (QLayoutItem *item = m_sectionsLayout->takeAt(0)) {
-        delete item->widget();
-        delete item;
-    }
     m_summary->setText(m_report.summary.join(QLatin1Char('\n')));
     m_chart->setChart(m_report.chart);
     m_chart->setVisible(m_report.chart.kind != ReportChart::None);
-    int index = 0;
-    for (const ReportSection &section : m_report.sections) {
-        if (!section.title.isEmpty()) {
-            m_sectionsLayout->addWidget(ui::titleLabel(section.title));
-        }
-        QTableView *table = ui::tableView();
-        table->setObjectName(QStringLiteral("section%1").arg(index++));
-        QStandardItemModel *model = new QStandardItemModel(table);
-        model->setHorizontalHeaderLabels(section.columns);
-        for (int r = 0; r < section.rows.size(); ++r) {
-            QList<QStandardItem *> cells;
-            const QStringList &row = section.rows.at(r);
-            for (int c = 0; c < row.size(); ++c) {
-                QStandardItem *cell = ui::cell(row.at(c), c < section.numeric.size() && section.numeric.at(c));
-                if (section.boldRows.contains(r))
-                    cell->setFont(ui::themeFont(ui::FontStyle::Heading, ui::FontSize::Normal));
-                cells << cell;
-            }
-            model->appendRow(cells);
-        }
-        table->setModel(model);
-        table->resizeColumnsToContents();
-        const int rows = qMin(section.rows.size(), 18);
-        table->setMinimumHeight(table->horizontalHeader()->height() + (rows + 1) * table->verticalHeader()->defaultSectionSize() + 4);
-        m_sectionsLayout->addWidget(table);
-    }
-    m_sectionsLayout->addStretch(1);
+    ui::showReportSections(m_sectionsLayout, m_report);
     m_notes->setText(m_report.notes.join(QLatin1Char('\n')));
 }
 
-QString ReportsPage::fileStem() const
+QString ReportsPage::restaurantName() const
 {
-    QString name = m_report.title + QLatin1Char(' ') + m_report.subtitle;
-    name.replace(QRegExp(QStringLiteral("[^A-Za-z0-9 _.-]")), QStringLiteral(" "));
-    return name.simplified();
-}
-
-QString ReportsPage::documentHtml(QImage *chart) const
-{
-    QString restaurant;
     try {
-        restaurant = m_services.settings().restaurantName();
+        return m_services.settings().restaurantName();
     } catch (const Error &) {
     }
-    const bool hasChart = !m_report.chart.isEmpty();
-    if (hasChart)
-        *chart = renderChart(m_report.chart, kChartImageSize);
-    QString html = reportHtml(m_report, restaurant, hasChart ? QStringLiteral("chart") : QString());
-    // Shown at a readable size on the page whatever the image's own size.
-    html.replace(QStringLiteral("<img src=\"chart\">"), QStringLiteral("<img src=\"chart\" width=\"640\" height=\"240\">"));
-    return html;
+    return QString();
 }
 
 bool ReportsPage::exportCsv(const QString &path, QString *error) const
 {
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        *error = file.errorString();
-        return false;
-    }
-    file.write("\xEF\xBB\xBF"); // so spreadsheet programs read the file as UTF-8
-    file.write(reportCsv(m_report).toUtf8());
-    if (!file.flush()) {
-        *error = file.errorString();
-        return false;
-    }
-    return true;
+    return ui::writeReportCsv(m_report, path, error);
 }
 
 bool ReportsPage::exportPdf(const QString &path, QString *error) const
 {
-    QImage chart;
-    QTextDocument document;
-    const QString html = documentHtml(&chart);
-    if (!chart.isNull())
-        document.addResource(QTextDocument::ImageResource, QUrl(QStringLiteral("chart")), chart);
-    document.setHtml(html);
-    QPdfWriter writer(path);
-    writer.setPageSize(QPageSize(QPageSize::A4));
-    writer.setPageOrientation(m_report.sections.isEmpty() || m_report.sections.first().columns.size() <= 7
-                                  ? QPageLayout::Portrait
-                                  : QPageLayout::Landscape);
-    writer.setResolution(300);
-    writer.setTitle(m_report.title);
-    document.print(&writer);
-    QFileInfo written(path);
-    if (!written.exists() || written.size() == 0) {
-        *error = T("reportspage.file_couldn_t_be_written");
-        return false;
-    }
-    return true;
+    return ui::writeReportPdf(m_report, restaurantName(), path, error);
 }
 
 void ReportsPage::print()
 {
-    QImage chart;
-    QTextDocument document;
-    const QString html = documentHtml(&chart);
-    if (!chart.isNull())
-        document.addResource(QTextDocument::ImageResource, QUrl(QStringLiteral("chart")), chart);
-    document.setHtml(html);
-    QPrinter printer;
-    printer.setDocName(m_report.title);
-    QPrintDialog dialog(&printer, this);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    document.print(&printer);
+    ui::printReport(m_report, restaurantName(), this);
 }
 
 void ReportsPage::savePdf()
 {
     const QString path = QFileDialog::getSaveFileName(this, T("reportspage.save_report"),
-                                                      QDir::home().filePath(fileStem() + QStringLiteral(".pdf")),
+                                                      QDir::home().filePath(ui::reportFileStem(m_report) + QStringLiteral(".pdf")),
                                                       T("reportspage.pdf_files_pdf"));
     if (path.isEmpty())
         return;
@@ -456,7 +396,7 @@ void ReportsPage::savePdf()
 void ReportsPage::saveCsv()
 {
     const QString path = QFileDialog::getSaveFileName(this, T("reportspage.export_report"),
-                                                      QDir::home().filePath(fileStem() + QStringLiteral(".csv")),
+                                                      QDir::home().filePath(ui::reportFileStem(m_report) + QStringLiteral(".csv")),
                                                       T("reportspage.csv_files_csv"));
     if (path.isEmpty())
         return;
