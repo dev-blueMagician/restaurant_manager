@@ -21,6 +21,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace rm {
@@ -356,6 +357,27 @@ bool InputHelper::eventFilter(QObject *watched, QEvent *event)
                     }
                 }
             }
+        }
+        return false;
+    }
+    // FR-X1: entering a searchable list, by a click as much as by Tab, selects what it shows, so what is typed
+    // replaces it rather than being mixed into the old choice. (A click otherwise just places the cursor in it.)
+    // Not when its own list of suggestions closes, which happens while typing, nor when the window comes back.
+    // The focus goes to the list itself, which hands it to its text box directly, past this filter.
+    if (event->type() == QEvent::FocusIn) {
+        QComboBox *combo = qobject_cast<QComboBox *>(watched);
+        if (!combo)
+            combo = watched->isWidgetType() ? qobject_cast<QComboBox *>(static_cast<QWidget *>(watched)->parentWidget())
+                                            : nullptr;
+        const Qt::FocusReason reason = static_cast<QFocusEvent *>(event)->reason();
+        if (combo && combo->lineEdit() && combo->property(kSearchable).toBool() && reason != Qt::PopupFocusReason
+            && reason != Qt::ActiveWindowFocusReason) {
+            QLineEdit *edit = combo->lineEdit();
+            // After the click that gave the focus has placed the cursor.
+            QTimer::singleShot(0, edit, [edit]() {
+                if (edit->hasFocus())
+                    edit->selectAll();
+            });
         }
         return false;
     }

@@ -2530,6 +2530,15 @@ void TestScreens::searchableLists()
     QCOMPARE(combo->currentIndex(), 2);
     QVERIFY(activated.count() >= 2);
 
+    // Clicking into the box selects what it shows, so typing replaces the old choice instead of mixing with it.
+    other->setFocus();
+    QCoreApplication::processEvents();
+    QTest::mouseClick(combo->lineEdit(), Qt::LeftButton, Qt::NoModifier, QPoint(30, 8));
+    QCoreApplication::processEvents();
+    QCOMPARE(combo->lineEdit()->selectedText(), QStringLiteral("Oolong tea"));
+    QTest::keyClicks(combo->lineEdit(), QStringLiteral("mango"));
+    QCOMPARE(combo->lineEdit()->text(), QStringLiteral("mango"));
+
     // The pickers used on every page are searchable too.
     createAccount();
     makeIngredient(QStringLiteral("Jasmine rice"));
