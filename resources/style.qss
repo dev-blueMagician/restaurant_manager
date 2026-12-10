@@ -174,6 +174,48 @@ QPushButton[variant="ghost"]:hover {
     color: @primaryPressed;
 }
 
+/* --- The three currencies: 内货 blue, 外货1 red, 外货2 green --- */
+
+QLabel[currency="a"] {
+    color: @currencyA;
+    font-weight: bold;
+}
+QLabel[currency="b"] {
+    color: @currencyB;
+    font-weight: bold;
+}
+QLabel[currency="c"] {
+    color: @currencyC;
+    font-weight: bold;
+}
+QPushButton[currency="a"], QRadioButton[currency="a"], QCheckBox[currency="a"] {
+    color: @currencyA;
+    font-weight: bold;
+}
+QPushButton[currency="b"], QRadioButton[currency="b"], QCheckBox[currency="b"] {
+    color: @currencyB;
+    font-weight: bold;
+}
+QPushButton[currency="c"], QRadioButton[currency="c"], QCheckBox[currency="c"] {
+    color: @currencyC;
+    font-weight: bold;
+}
+QPushButton[currency="a"]:checked {
+    background: @currencyA;
+    border-color: @currencyA;
+    color: @primaryText;
+}
+QPushButton[currency="b"]:checked {
+    background: @currencyB;
+    border-color: @currencyB;
+    color: @primaryText;
+}
+QPushButton[currency="c"]:checked {
+    background: @currencyC;
+    border-color: @currencyC;
+    color: @primaryText;
+}
+
 /* --- Boxes --- */
 
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QPlainTextEdit, QTextEdit {

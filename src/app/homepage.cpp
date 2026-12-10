@@ -3,6 +3,7 @@
 
 #include "clock.h"
 #include "currencies.h"
+#include "currencyui.h"
 #include "decimal.h"
 #include "error.h"
 #include "mainwindow.h"
@@ -51,7 +52,7 @@ void showRevenue(QLabel *figure, QLabel *detail, const QString &previousName, co
                  const CurrencyService &currencies)
 {
     // FR-M4: revenue from bills shows what was charged in each currency.
-    figure->setText(c.currentHasB ? currencies.bothNative(c.current, c.currentB) : currencies.both(c.current));
+    figure->setText(c.currentHasB ? currencies.bothNative(c.current, c.currentB, c.currentC) : currencies.both(c.current));
     QString text = T("homepage.compared").arg(currencies.both(c.previous), previousName);
     if (c.previous > 0)
         text += QStringLiteral(" (%1)").arg(ui::percentText(mulDiv(c.current - c.previous, 10000, c.previous)));
@@ -166,6 +167,7 @@ HomePage::HomePage(Services &services, QWidget *parent)
                                                               << T("homepage.still_owed") << T("homepage.oldest_unpaid")
                                                               << T("homepage.days"));
     m_customers->setModel(m_customersModel);
+    ui::colorMoney(m_customers, m_services.currencies());
     grid->addWidget(box(T("homepage.customers_owing_long"), m_customers, &m_customersTitle), 2, 0, 1, 2);
     grid->setColumnStretch(0, 1);
     grid->setColumnStretch(1, 1);
@@ -243,7 +245,7 @@ void HomePage::refresh()
         for (const CustomerBalance &b : d.overdueCustomers) {
             m_customersModel->appendRow(QList<QStandardItem *>()
                                         << ui::cell(b.customer.name, false, b.customer.id) << ui::cell(b.customer.phone)
-                                        << ui::cell(m_services.currencies().bothNative(b.owedA, b.owedB), true)
+                                        << ui::cell(m_services.currencies().bothNative(b.owedA, b.owedB, b.owedC), true)
                                         << ui::cell(toDateText(b.oldestUnpaid))
                                         << ui::cell(QString::number(b.oldestUnpaid.daysTo(today)), true));
         }

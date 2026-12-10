@@ -51,6 +51,9 @@ private slots:
     void statement();
     void upgradeKeepsSheetSales();
     void statistics();
+    void threeCurrencyArithmetic();
+    void threeCurrencyBills();
+    void upgradeToThreeCurrencies();
 
 private:
     Services &s() { return *m_services; }
@@ -611,41 +614,65 @@ void TestBills::statistics()
     o.period.from = today().addDays(-60);
     o.period.to = today();
     o.grouping = Grouping::Month;
+    // 1 yuan = NT$ 4, for amounts shown in the other currency.
+    qint64 four = 0;
+    QVERIFY(parseRate(QStringLiteral("4"), &four));
+    s().currencies().saveRate(QStringLiteral("CNY"), today().addDays(-60), four);
+    const ReportOptions inHome = o;
+    ReportOptions inYuan = o;
+    inYuan.currency = 1;
 
-    // RP-1: revenue as it was charged, in both currencies.
-    Report r = s().reports().run(ReportId::SalesSummary, o);
-    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("NT$ 490 | CN\xC2\xA5" " 114.00"));
+    // RP-1: revenue in the home currency, or as it was charged in yuan.
+    Report r = s().reports().run(ReportId::SalesSummary, inHome);
+    QCOMPARE(r.sections.first().rows.last().at(5), QStringLiteral("NT$ 490"));
+    r = s().reports().run(ReportId::SalesSummary, inYuan);
+    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("CN\xC2\xA5" " 114.00"));
 
     // RP-5
-    r = s().reports().run(ReportId::SalesByRoom, o);
-    const ReportSection &rooms = r.sections.first();
+    r = s().reports().run(ReportId::SalesByRoom, inHome);
+    const ReportSection rooms = r.sections.first();
     QCOMPARE(rooms.rows.size(), 4);
     QCOMPARE(rooms.rows.at(0).at(0), QStringLiteral("Main hall"));
-    QCOMPARE(rooms.rows.at(1).at(2), QString::fromUtf8("NT$ 300 | CN\xC2\xA5" " 70.00"));
+    QCOMPARE(rooms.rows.at(1).at(2), QStringLiteral("NT$ 300"));
     QCOMPARE(rooms.rows.at(2).at(0), QStringLiteral("(no room)"));
     QCOMPARE(rooms.rows.at(3).at(1), QStringLiteral("3"));
     QCOMPARE(r.chart.series.size(), 3);
     QVERIFY(r.sections.at(1).rows.size() >= 3);
+    r = s().reports().run(ReportId::SalesByRoom, inYuan);
+    QCOMPARE(r.sections.first().rows.at(1).at(2), QString::fromUtf8("CN\xC2\xA5" " 70.00"));
 
-    // RP-6: what came in, in each currency.
-    r = s().reports().run(ReportId::MoneyReceived, o);
-    const QStringList received = r.sections.first().rows.last();
-    QCOMPARE(received.at(1), QString::fromUtf8("NT$ 40 | CN\xC2\xA5" " 35.00"));
-    QCOMPARE(received.at(2), QString::fromUtf8("NT$ 100 | CN\xC2\xA5" " 0.00"));
-    QCOMPARE(received.at(3), QString::fromUtf8("NT$ 140 | CN\xC2\xA5" " 35.00"));
+    // RP-6: what came in, in every currency, added up in the one shown.
+    r = s().reports().run(ReportId::MoneyReceived, inHome);
+    QStringList received = r.sections.first().rows.last();
+    QCOMPARE(received.at(1), QStringLiteral("NT$ 180")); // NT$ 40 and 35 yuan
+    QCOMPARE(received.at(2), QStringLiteral("NT$ 100"));
+    QCOMPARE(received.at(3), QStringLiteral("NT$ 280"));
     QCOMPARE(r.sections.size(), 2); // and by method
     QCOMPARE(r.sections.at(1).rows.first().at(0), QStringLiteral("Cash"));
+    QCOMPARE(r.chart.series.at(0).last(), 180LL);
+    r = s().reports().run(ReportId::MoneyReceived, inYuan);
+    received = r.sections.first().rows.last();
+    QCOMPARE(received.at(1), QString::fromUtf8("CN\xC2\xA5" " 45.00"));
+    QCOMPARE(received.at(2), QString::fromUtf8("CN\xC2\xA5" " 25.00"));
+    QCOMPARE(received.at(3), QString::fromUtf8("CN\xC2\xA5" " 70.00"));
+    QCOMPARE(r.chart.series.at(0).last(), 4500LL);
+    QCOMPARE(r.chart.decimals, 2);
 
-    // RC-1
-    r = s().reports().run(ReportId::CustomerBalances, o);
-    const QStringList chenRow = r.sections.first().rows.first();
+    // RC-1: every customer, whatever they paid in.
+    r = s().reports().run(ReportId::CustomerBalances, inHome);
+    QStringList chenRow = r.sections.first().rows.first();
     QCOMPARE(chenRow.at(0), QStringLiteral("Mr Chen"));
-    QCOMPARE(chenRow.at(2), QString::fromUtf8("NT$ 300 | CN\xC2\xA5" " 70.00"));
-    QCOMPARE(chenRow.at(3), QString::fromUtf8("NT$ 100 | CN\xC2\xA5" " 0.00"));
-    QCOMPARE(chenRow.at(4), QString::fromUtf8("NT$ 200 | CN\xC2\xA5" " 46.67"));
+    QCOMPARE(chenRow.at(2), QStringLiteral("NT$ 300"));
+    QCOMPARE(chenRow.at(3), QStringLiteral("NT$ 100"));
+    QCOMPARE(chenRow.at(4), QStringLiteral("NT$ 200"));
     QCOMPARE(chenRow.at(6), toDateText(today().addDays(-40)));
     QCOMPARE(chenRow.at(7), QStringLiteral("40"));
     QVERIFY(r.summary.join(QLatin1Char(' ')).contains(QStringLiteral("1 of them has owed for more than 30 days")));
+    r = s().reports().run(ReportId::CustomerBalances, inYuan);
+    chenRow = r.sections.first().rows.first();
+    QCOMPARE(chenRow.at(2), QString::fromUtf8("CN\xC2\xA5" " 70.00"));
+    QCOMPARE(chenRow.at(3), QString::fromUtf8("CN\xC2\xA5" " 25.00"));
+    QCOMPARE(chenRow.at(4), QString::fromUtf8("CN\xC2\xA5" " 46.67"));
 
     // The home screen.
     const Dashboard d = s().reports().dashboard();
@@ -654,6 +681,153 @@ void TestBills::statistics()
     QVERIFY(d.today.currentHasB);
     QCOMPARE(d.today.current, 190LL);
     QCOMPARE(d.today.currentB, 4400LL);
+}
+
+// 2026-12-10: a bill priced in three currencies, paid in any mix of them.
+void TestBills::threeCurrencyArithmetic()
+{
+    // 450 or $ 15.00 or RMB 100.00.
+    BillDue due = billDue(450, 1500, 10000, 0, 0, 0);
+    QVERIFY(!due.settled);
+    QCOMPARE(due.a, 450LL);
+    QCOMPARE(due.b, 1500LL);
+    QCOMPARE(due.c, 10000LL);
+    // A third in each settles it; less than one minor unit left counts as paid.
+    QVERIFY(billDue(450, 1500, 10000, 150, 500, 3333).settled);
+    QVERIFY(!billDue(450, 1500, 10000, 150, 500, 3334).overpaid);
+    QVERIFY(billDue(450, 1500, 10000, 150, 500, 3400).overpaid);
+    // 300 in A leaves a third, in any of them.
+    due = billDue(450, 1500, 10000, 300, 0, 0);
+    QCOMPARE(due.a, 150LL);
+    QCOMPARE(due.b, 500LL);
+    QCOMPARE(due.c, 3333LL);
+    // A bill without prices in B.
+    due = billDue(450, 0, 10000, 0, 0, 5000);
+    QCOMPARE(due.a, 225LL);
+    QCOMPARE(due.b, 0LL);
+    QCOMPARE(due.c, 5000LL);
+    // A first, then B, then C, no more than settles it.
+    qint64 a = 0, b = 0, c = 0;
+    payTowards(450, 1500, 10000, 0, 0, 0, 100, 1000, 10000, &a, &b, &c);
+    QCOMPARE(a, 100LL);
+    QCOMPARE(b, 1000LL);
+    QCOMPARE(c, 1111LL);
+    QVERIFY(billDue(450, 1500, 10000, a, b, c).settled);
+    // Large totals don't overflow.
+    QVERIFY(billDue(9000000000LL, 300000000LL, 2000000000LL, 3000000000LL, 100000000LL, 666666667LL).settled);
+}
+
+void TestBills::threeCurrencyBills()
+{
+    s().currencies().add(Currency(QStringLiteral("USD"), QStringLiteral("US dollar"), QStringLiteral("$"), 2));
+    s().currencies().setThird(QStringLiteral("USD"));
+    // 1 yuan = NT$ 4, 1 dollar = NT$ 30.
+    qint64 rate = 0;
+    QVERIFY(parseRate(QStringLiteral("4"), &rate));
+    s().currencies().saveRate(QStringLiteral("CNY"), today().addDays(-10), rate);
+    QVERIFY(parseRate(QStringLiteral("30"), &rate));
+    s().currencies().saveRate(QStringLiteral("USD"), today().addDays(-10), rate);
+    Dish d = s().menu().dish(m_rice);
+    d.priceC = 500; // $ 5.00
+    s().menu().updateDish(d);
+    const BillLine line = rice(2);
+    QCOMPARE(line.priceC, 500LL);
+    QCOMPARE(line.amountC(), 1000LL);
+
+    // Half paid in yuan, the rest left on Mr Chen's account, then paid in dollars.
+    const qint64 chen = customer(QStringLiteral("Mr Chen"));
+    BillInput in = bill(QList<BillLine>() << line, 0, 3500, chen); // of 300 | 70.00 | 10.00
+    const qint64 id = s().bills().save(in);
+    Bill saved = s().bills().bill(id);
+    QCOMPARE(saved.totalC, 1000LL);
+    BillDue due = saved.due();
+    QCOMPARE(due.a, 150LL);
+    QCOMPARE(due.c, 500LL);
+    // Paying in a currency the bill has no prices in is refused.
+    BillInput tea = bill(QList<BillLine>() << this->tea(1), 0, 0, 0);
+    tea.paidNowC = 100;
+    QVERIFY_EXCEPTION_THROWN(s().bills().save(tea), Error);
+
+    CustomerPaymentInput pay;
+    pay.customerId = chen;
+    pay.date = today();
+    pay.amountC = 600; // $ 6.00: $ 5.00 pays the bill, $ 1.00 is credit
+    qint64 leftA = 0, leftB = 0, leftC = 0;
+    const QList<CustomerAllocation> plan = s().customers().plan(pay, &leftA, &leftB, &leftC);
+    QCOMPARE(plan.size(), 1);
+    QCOMPARE(plan.first().amountC, 500LL);
+    QCOMPARE(leftC, 100LL);
+    s().customers().takePayment(pay);
+    saved = s().bills().bill(id);
+    QVERIFY(saved.due().settled);
+    QCOMPARE(saved.paidLaterC, 500LL);
+    const CustomerBalance balance = s().customers().balance(chen);
+    QVERIFY(!balance.owes());
+    QCOMPARE(balance.creditC, 100LL);
+    QCOMPARE(s().customers().payments(chen).first().usedC(), 500LL);
+    const CustomerStatement st = s().customers().statement(chen, today().addDays(-1), today());
+    QCOMPARE(st.lines.last().paidC, 600LL);
+    QCOMPARE(st.lines.last().creditC, 100LL);
+
+    // The day's sales have revenue in all three.
+    const SalesDay day = s().sales().day(today());
+    QCOMPARE(day.total(), 300LL);
+    QCOMPARE(day.totalB(), 7000LL);
+    QCOMPARE(day.totalC(), 1000LL);
+
+    // Reports in each currency: RC-1 shows what was paid in any currency, converted.
+    ReportOptions o;
+    o.period.from = today();
+    o.period.to = today();
+    o.currency = 2;
+    Report r = s().reports().run(ReportId::CustomerBalances, o);
+    QStringList row = r.sections.first().rows.first();
+    QCOMPARE(row.at(2), QStringLiteral("$ 10.00"));        // charged, as charged in dollars
+    QCOMPARE(row.at(3), QStringLiteral("$ 10.67"));        // 35 yuan is NT$ 140, $ 4.67; and $ 6.00
+    QCOMPARE(row.at(5), QStringLiteral("$ 1.00"));         // credit
+    r = s().reports().run(ReportId::MoneyReceived, o);
+    QCOMPARE(r.sections.first().rows.last().at(3), QStringLiteral("$ 10.67"));
+    r = s().reports().run(ReportId::SalesSummary, o);
+    QCOMPARE(r.sections.first().rows.last().at(5), QStringLiteral("$ 10.00"));
+    QCOMPARE(s().reports().dashboard().today.currentC, 1000LL);
+
+    // A payment is voided with all three amounts.
+    s().customers().voidPayment(s().customers().payments(chen).first().id, QStringLiteral("Wrong amount"));
+    QCOMPARE(s().customers().balance(chen).owedC, 500LL);
+    QCOMPARE(s().customers().balance(chen).creditC, 0LL);
+}
+
+void TestBills::upgradeToThreeCurrencies()
+{
+    // A database of schema 9, with a payment used on a bill.
+    QTemporaryDir dir;
+    {
+        Database db(dir.filePath(QStringLiteral("restaurant.db")));
+        migrate(db, 9);
+        const QString now = QStringLiteral("'2026-11-01T10:00:00Z'");
+        execSql(db, QStringLiteral("INSERT INTO customers (id, name, created_at, updated_at) VALUES (1, 'Mr Chen', %1, %1)")
+                        .arg(now));
+        execSql(db, QStringLiteral("INSERT INTO bills (id, business_date, number, customer_id, total_a, total_b, "
+                                   "created_at, updated_at) VALUES (1, '2026-11-01', 1, 1, 300, 7000, %1, %1)").arg(now));
+        execSql(db, QStringLiteral("INSERT INTO customer_payments (id, customer_id, payment_date, amount_a, amount_b, "
+                                   "method, created_at) VALUES (1, 1, '2026-11-02', 100, 0, 'cash', %1)").arg(now));
+        execSql(db, QStringLiteral("INSERT INTO customer_allocations (payment_id, bill_id, amount_a, amount_b, created_at) "
+                                   "VALUES (1, 1, 100, 0, %1)").arg(now));
+    }
+    Database db(dir.filePath(QStringLiteral("restaurant.db")));
+    migrate(db);
+    QCOMPARE(schemaVersion(db), latestSchemaVersion());
+    QCOMPARE(scalar(db, QStringLiteral("SELECT amount_a FROM customer_payments")).toInt(), 100);
+    QCOMPARE(scalar(db, QStringLiteral("SELECT amount_c FROM customer_payments")).toInt(), 0);
+    QCOMPARE(scalar(db, QStringLiteral("SELECT amount_a FROM customer_allocations")).toInt(), 100);
+    QCOMPARE(scalar(db, QStringLiteral("SELECT total_c FROM bills")).toInt(), 0);
+    QCOMPARE(scalar(db, QStringLiteral("PRAGMA foreign_keys")).toInt(), 1);
+    // Payments are still kept as they were entered.
+    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("UPDATE customer_payments SET amount_c = 5")), DatabaseError);
+    QVERIFY_EXCEPTION_THROWN(execSql(db, QStringLiteral("DELETE FROM customer_payments")), DatabaseError);
+    // A payment in the third currency alone is allowed now.
+    execSql(db, QStringLiteral("INSERT INTO customer_payments (customer_id, payment_date, amount_a, amount_b, amount_c, "
+                               "method, created_at) VALUES (1, '2026-11-03', 0, 0, 500, 'cash', '2026-11-03T10:00:00Z')"));
 }
 
 QTEST_GUILESS_MAIN(TestBills)

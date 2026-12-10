@@ -19,46 +19,61 @@ namespace rm {
 
 namespace {
 
-// FR-M3 in whole numbers. A bill with totals in both currencies is split into totalA * totalB parts: a minor unit
-// of A is worth totalB parts, and one of B is worth totalA parts. A bill with a total in one currency is split
-// into that total, and the other currency can't pay it.
+// 128-bit whole numbers: the products of three totals don't fit in 64 bits.
+__extension__ typedef __int128 Wide;
+
+// FR-M3 in whole numbers. A bill is split into the product of its totals, those that aren't zero: a minor unit of a
+// currency is worth the product of the other totals, so paying a currency's total settles the bill exactly. A
+// currency the bill has no total in can't pay it. With no total at all, anything paid is too much.
 struct Parts
 {
-    qint64 left = 0;
-    qint64 unitA = 0;
-    qint64 unitB = 0;
+    Wide left = 0;
+    Wide unit[3] = { 0, 0, 0 };
 
-    // Less than one minor unit in either currency.
-    qint64 tolerance() const { return qMax<qint64>(1, qMax(unitA, unitB)); }
+    // Less than one minor unit in any currency.
+    Wide tolerance() const
+    {
+        Wide most = 1;
+        for (Wide u : unit) {
+            if (u > most)
+                most = u;
+        }
+        return most;
+    }
 };
 
-Parts parts(qint64 totalA, qint64 totalB, qint64 paidA, qint64 paidB)
+Parts parts(const qint64 total[3], const qint64 paid[3])
 {
     Parts p;
-    if (totalA > 0 && totalB > 0) {
-        p.unitA = totalB;
-        p.unitB = totalA;
-        p.left = checkedAdd(checkedMul(totalA, totalB),
-                            -checkedAdd(checkedMul(paidA, totalB), checkedMul(paidB, totalA)));
-    } else if (totalA > 0) {
-        p.unitA = 1;
-        p.left = totalA - paidA;
-    } else if (totalB > 0) {
-        p.unitB = 1;
-        p.left = totalB - paidB;
-    } else {
-        // Nothing to pay: anything paid is too much.
-        p.unitA = 1;
-        p.unitB = 1;
-        p.left = -checkedAdd(paidA, paidB);
+    Wide whole = 1;
+    int currencies = 0;
+    for (int i = 0; i < 3; ++i) {
+        if (total[i] > 0) {
+            whole *= total[i];
+            ++currencies;
+        }
+    }
+    if (currencies == 0) {
+        for (int i = 0; i < 3; ++i) {
+            p.unit[i] = 1;
+            p.left -= paid[i];
+        }
+        return p;
+    }
+    p.left = whole;
+    for (int i = 0; i < 3; ++i) {
+        if (total[i] > 0) {
+            p.unit[i] = whole / total[i];
+            p.left -= Wide(paid[i]) * p.unit[i];
+        }
     }
     return p;
 }
 
 // n / d to the nearest whole number, for n >= 0 and d > 0.
-qint64 roundDiv(qint64 n, qint64 d)
+qint64 roundDiv(Wide n, Wide d)
 {
-    return n / d + ((n % d) * 2 >= d ? 1 : 0);
+    return qint64(n / d + ((n % d) * 2 >= d ? 1 : 0));
 }
 
 QVariant idOrNull(qint64 id)
@@ -68,37 +83,52 @@ QVariant idOrNull(qint64 id)
 
 } // namespace
 
-BillDue billDue(qint64 totalA, qint64 totalB, qint64 paidA, qint64 paidB)
+BillDue billDue(qint64 totalA, qint64 totalB, qint64 totalC, qint64 paidA, qint64 paidB, qint64 paidC)
 {
-    const Parts p = parts(totalA, totalB, paidA, paidB);
+    const qint64 total[3] = { totalA, totalB, totalC };
+    const qint64 paid[3] = { paidA, paidB, paidC };
+    const Parts p = parts(total, paid);
     BillDue due;
     due.settled = p.left < p.tolerance();
     due.overpaid = -p.left >= p.tolerance();
     if (!due.settled) {
-        due.a = p.unitA > 0 ? roundDiv(p.left, p.unitA) : 0;
-        due.b = p.unitB > 0 ? roundDiv(p.left, p.unitB) : 0;
+        due.a = p.unit[0] > 0 ? roundDiv(p.left, p.unit[0]) : 0;
+        due.b = p.unit[1] > 0 ? roundDiv(p.left, p.unit[1]) : 0;
+        due.c = p.unit[2] > 0 ? roundDiv(p.left, p.unit[2]) : 0;
     }
     return due;
+}
+
+BillDue billDue(qint64 totalA, qint64 totalB, qint64 paidA, qint64 paidB)
+{
+    return billDue(totalA, totalB, 0, paidA, paidB, 0);
+}
+
+void payTowards(qint64 totalA, qint64 totalB, qint64 totalC, qint64 paidA, qint64 paidB, qint64 paidC,
+                qint64 availableA, qint64 availableB, qint64 availableC, qint64 *takeA, qint64 *takeB, qint64 *takeC)
+{
+    qint64 *take[3] = { takeA, takeB, takeC };
+    for (qint64 *t : take)
+        *t = 0;
+    if (totalA == 0 && totalB == 0 && totalC == 0)
+        return;
+    const qint64 total[3] = { totalA, totalB, totalC };
+    const qint64 paid[3] = { paidA, paidB, paidC };
+    const qint64 available[3] = { availableA, availableB, availableC };
+    Parts p = parts(total, paid);
+    for (int i = 0; i < 3; ++i) {
+        if (p.left >= p.tolerance() && p.unit[i] > 0 && available[i] > 0) {
+            *take[i] = qMin(available[i], roundDiv(p.left, p.unit[i]));
+            p.left -= Wide(*take[i]) * p.unit[i];
+        }
+    }
 }
 
 void payTowards(qint64 totalA, qint64 totalB, qint64 paidA, qint64 paidB, qint64 availableA, qint64 availableB,
                 qint64 *takeA, qint64 *takeB)
 {
-    *takeA = 0;
-    *takeB = 0;
-    if (totalA == 0 && totalB == 0)
-        return;
-    Parts p = parts(totalA, totalB, paidA, paidB);
-    if (p.left < p.tolerance())
-        return;
-    if (p.unitA > 0 && availableA > 0) {
-        *takeA = qMin(availableA, roundDiv(p.left, p.unitA));
-        p.left -= checkedMul(*takeA, p.unitA);
-    }
-    if (p.left >= p.tolerance() && p.unitB > 0 && availableB > 0) {
-        *takeB = qMin(availableB, roundDiv(p.left, p.unitB));
-        p.left -= checkedMul(*takeB, p.unitB);
-    }
+    qint64 takeC = 0;
+    payTowards(totalA, totalB, 0, paidA, paidB, 0, availableA, availableB, 0, takeA, takeB, &takeC);
 }
 
 qint64 BillLine::amountA() const
@@ -111,9 +141,14 @@ qint64 BillLine::amountB() const
     return checkedMul(quantity, priceB);
 }
 
+qint64 BillLine::amountC() const
+{
+    return checkedMul(quantity, priceC);
+}
+
 BillDue Bill::due() const
 {
-    return billDue(totalA, totalB, paidA(), paidB());
+    return billDue(totalA, totalB, totalC, paidA(), paidB(), paidC());
 }
 
 QString Bill::place() const
@@ -173,6 +208,9 @@ QList<Bill> BillService::read(const QString &where, qint64 id, const QDate &date
                                  "(SELECT COALESCE(SUM(a.amount_a), 0) FROM customer_allocations a JOIN customer_payments p "
                                  "ON p.id = a.payment_id WHERE a.bill_id = b.id AND p.voided = 0), "
                                  "(SELECT COALESCE(SUM(a.amount_b), 0) FROM customer_allocations a JOIN customer_payments p "
+                                 "ON p.id = a.payment_id WHERE a.bill_id = b.id AND p.voided = 0), "
+                                 "b.total_c, b.paid_c, "
+                                 "(SELECT COALESCE(SUM(a.amount_c), 0) FROM customer_allocations a JOIN customer_payments p "
                                  "ON p.id = a.payment_id WHERE a.bill_id = b.id AND p.voided = 0) "
                                  "FROM bills b LEFT JOIN rooms r ON r.id = b.room_id "
                                  "LEFT JOIN dining_tables t ON t.id = b.table_id "
@@ -205,10 +243,13 @@ QList<Bill> BillService::read(const QString &where, qint64 id, const QDate &date
         b.createdBy = q.text(16);
         b.paidLaterA = q.int64(17);
         b.paidLaterB = q.int64(18);
+        b.totalC = q.int64(19);
+        b.paidNowC = q.int64(20);
+        b.paidLaterC = q.int64(21);
         bills << b;
     }
     for (Bill &b : bills) {
-        Query lines(m_db, QStringLiteral("SELECT id, dish_id, description, quantity, price_a, price_b FROM bill_lines "
+        Query lines(m_db, QStringLiteral("SELECT id, dish_id, description, quantity, price_a, price_b, price_c FROM bill_lines "
                                          "WHERE bill_id = :bill ORDER BY position, id"));
         lines.bind(QStringLiteral(":bill"), b.id);
         lines.exec();
@@ -220,6 +261,7 @@ QList<Bill> BillService::read(const QString &where, qint64 id, const QDate &date
             line.quantity = lines.int64(3);
             line.priceA = lines.int64(4);
             line.priceB = lines.int64(5);
+            line.priceC = lines.int64(6);
             b.lines << line;
         }
     }
@@ -272,6 +314,7 @@ BillLine BillService::dishLine(qint64 dishId, qint64 quantity) const
     line.quantity = quantity;
     line.priceA = dish.price;
     line.priceB = m_currencies.second().isValid() ? dish.priceB : 0;
+    line.priceC = m_currencies.third().isValid() ? dish.priceC : 0;
     return line;
 }
 
@@ -312,16 +355,17 @@ qint64 BillService::save(const BillInput &input)
         throw Error(locked);
     const Currency home = m_currencies.home();
     const Currency second = m_currencies.second();
+    const Currency third = m_currencies.third();
 
     // The lines.
     if (input.lines.isEmpty())
         throw Error(T("bills.no_lines"));
     QList<BillLine> lines;
-    qint64 totalA = 0, totalB = 0;
+    qint64 totalA = 0, totalB = 0, totalC = 0;
     for (BillLine line : input.lines) {
-        if (line.priceA < 0 || line.priceB < 0)
+        if (line.priceA < 0 || line.priceB < 0 || line.priceC < 0)
             throw Error(T("bills.price_below_zero"));
-        if (!second.isValid() && line.priceB != 0)
+        if ((!second.isValid() && line.priceB != 0) || (!third.isValid() && line.priceC != 0))
             throw Error(T("bills.no_second_currency"));
         if (line.isExtra()) {
             line.description = line.description.simplified();
@@ -335,14 +379,16 @@ qint64 BillService::save(const BillInput &input)
             for (const BillLine &before : old.lines) {
                 if (before.dishId == line.dishId) {
                     wasOnBill = true;
-                    keptPrices = keptPrices || (before.priceA == line.priceA && before.priceB == line.priceB);
+                    keptPrices = keptPrices
+                        || (before.priceA == line.priceA && before.priceB == line.priceB && before.priceC == line.priceC);
                 }
             }
             if (!wasOnBill && !dish.active)
                 throw Error(T("bills.dish_inactive").arg(dish.name));
             line.description = dish.name;
             // FR-B1: clerks charge the menu prices.
-            const bool menuPrices = line.priceA == dish.price && line.priceB == (second.isValid() ? dish.priceB : 0);
+            const bool menuPrices = line.priceA == dish.price && line.priceB == (second.isValid() ? dish.priceB : 0)
+                && line.priceC == (third.isValid() ? dish.priceC : 0);
             if (!canChangePrices() && !menuPrices && !keptPrices)
                 throw Error(T("bills.clerk_prices").arg(dish.name));
         }
@@ -350,19 +396,22 @@ qint64 BillService::save(const BillInput &input)
             throw Error(T("bills.quantity_at_least_one").arg(line.description));
         totalA = checkedAdd(totalA, line.amountA());
         totalB = checkedAdd(totalB, line.amountB());
+        totalC = checkedAdd(totalC, line.amountC());
         lines << line;
     }
 
     // What was paid with it (FR-M3).
-    if (input.paidNowA < 0 || input.paidNowB < 0)
+    if (input.paidNowA < 0 || input.paidNowB < 0 || input.paidNowC < 0)
         throw Error(T("bills.paid_below_zero"));
-    if (input.paidNowB > 0 && !second.isValid())
+    if ((input.paidNowB > 0 && !second.isValid()) || (input.paidNowC > 0 && !third.isValid()))
         throw Error(T("bills.no_second_currency"));
     if (input.paidNowA > 0 && totalA == 0)
-        throw Error(T("bills.no_total_in").arg(home.code));
+        throw Error(T("bills.no_total_in").arg(home.name));
     if (input.paidNowB > 0 && totalB == 0)
-        throw Error(T("bills.no_total_in").arg(second.code));
-    const BillDue due = billDue(totalA, totalB, input.paidNowA, input.paidNowB);
+        throw Error(T("bills.no_total_in").arg(second.name));
+    if (input.paidNowC > 0 && totalC == 0)
+        throw Error(T("bills.no_total_in").arg(third.name));
+    const BillDue due = billDue(totalA, totalB, totalC, input.paidNowA, input.paidNowB, input.paidNowC);
     if (due.overpaid)
         throw Error(T("bills.paid_too_much"));
 
@@ -406,8 +455,9 @@ qint64 BillService::save(const BillInput &input)
     if (isNew) {
         number = nextNumber(date);
         Query q(m_db, QStringLiteral("INSERT INTO bills (business_date, number, room_id, table_id, customer_id, total_a, "
-                                     "total_b, paid_a, paid_b, note, created_by, created_at, updated_at) VALUES (:date, "
-                                     ":number, :room, :table, :customer, :totalA, :totalB, :paidA, :paidB, :note, :user, "
+                                     "total_b, total_c, paid_a, paid_b, paid_c, note, created_by, created_at, updated_at) VALUES (:date, "
+                                     ":number, :room, :table, :customer, :totalA, :totalB, :totalC, :paidA, :paidB, :paidC, "
+                                     ":note, :user, "
                                      ":created, :updated)"));
         q.bind(QStringLiteral(":date"), toDateText(date));
         q.bind(QStringLiteral(":number"), number);
@@ -416,8 +466,10 @@ qint64 BillService::save(const BillInput &input)
         q.bind(QStringLiteral(":customer"), idOrNull(input.customerId));
         q.bind(QStringLiteral(":totalA"), totalA);
         q.bind(QStringLiteral(":totalB"), totalB);
+        q.bind(QStringLiteral(":totalC"), totalC);
         q.bind(QStringLiteral(":paidA"), input.paidNowA);
         q.bind(QStringLiteral(":paidB"), input.paidNowB);
+        q.bind(QStringLiteral(":paidC"), input.paidNowC);
         q.bind(QStringLiteral(":note"), note);
         q.bind(QStringLiteral(":user"), m_account.username());
         q.bind(QStringLiteral(":created"), now);
@@ -426,15 +478,18 @@ qint64 BillService::save(const BillInput &input)
         id = q.lastInsertId();
     } else {
         Query q(m_db, QStringLiteral("UPDATE bills SET room_id = :room, table_id = :table, customer_id = :customer, "
-                                     "total_a = :totalA, total_b = :totalB, paid_a = :paidA, paid_b = :paidB, note = :note, "
+                                     "total_a = :totalA, total_b = :totalB, total_c = :totalC, paid_a = :paidA, paid_b = :paidB, "
+                                     "paid_c = :paidC, note = :note, "
                                      "updated_at = :now WHERE id = :id"));
         q.bind(QStringLiteral(":room"), idOrNull(roomId));
         q.bind(QStringLiteral(":table"), idOrNull(tableId));
         q.bind(QStringLiteral(":customer"), idOrNull(input.customerId));
         q.bind(QStringLiteral(":totalA"), totalA);
         q.bind(QStringLiteral(":totalB"), totalB);
+        q.bind(QStringLiteral(":totalC"), totalC);
         q.bind(QStringLiteral(":paidA"), input.paidNowA);
         q.bind(QStringLiteral(":paidB"), input.paidNowB);
+        q.bind(QStringLiteral(":paidC"), input.paidNowC);
         q.bind(QStringLiteral(":note"), note);
         q.bind(QStringLiteral(":now"), now);
         q.bind(QStringLiteral(":id"), id);
@@ -448,8 +503,8 @@ qint64 BillService::save(const BillInput &input)
     int position = 0;
     for (const BillLine &line : lines) {
         Query q(m_db, QStringLiteral("INSERT INTO bill_lines (bill_id, position, dish_id, description, quantity, price_a, "
-                                     "price_b, amount_a, amount_b) VALUES (:bill, :position, :dish, :description, "
-                                     ":quantity, :priceA, :priceB, :amountA, :amountB)"));
+                                     "price_b, price_c, amount_a, amount_b, amount_c) VALUES (:bill, :position, :dish, "
+                                     ":description, :quantity, :priceA, :priceB, :priceC, :amountA, :amountB, :amountC)"));
         q.bind(QStringLiteral(":bill"), id);
         q.bind(QStringLiteral(":position"), ++position);
         q.bind(QStringLiteral(":dish"), idOrNull(line.dishId));
@@ -457,8 +512,10 @@ qint64 BillService::save(const BillInput &input)
         q.bind(QStringLiteral(":quantity"), line.quantity);
         q.bind(QStringLiteral(":priceA"), line.priceA);
         q.bind(QStringLiteral(":priceB"), line.priceB);
+        q.bind(QStringLiteral(":priceC"), line.priceC);
         q.bind(QStringLiteral(":amountA"), line.amountA());
         q.bind(QStringLiteral(":amountB"), line.amountB());
+        q.bind(QStringLiteral(":amountC"), line.amountC());
         q.exec();
     }
 
@@ -474,6 +531,10 @@ qint64 BillService::save(const BillInput &input)
     if (second.isValid()) {
         total += QStringLiteral(" | ") + formatMoney(totalB, second, MoneyLabel::Code);
         paid += QStringLiteral(" | ") + formatMoney(input.paidNowB, second, MoneyLabel::Code);
+    }
+    if (third.isValid()) {
+        total += QStringLiteral(" | ") + formatMoney(totalC, third, MoneyLabel::Code);
+        paid += QStringLiteral(" | ") + formatMoney(input.paidNowC, third, MoneyLabel::Code);
     }
     m_audit.record(audit::BillSaved,
                    QStringLiteral("Bill %1 of %2 %3: %4 lines, total %5, paid with it %6.")
@@ -527,11 +588,17 @@ void BillService::settle(qint64 customerId)
         qint64 paymentId;
         qint64 a;
         qint64 b;
+        qint64 c;
     };
-    Query q(m_db, QStringLiteral("SELECT p.id, p.amount_a - COALESCE((SELECT SUM(a.amount_a) FROM customer_allocations a "
-                                 "WHERE a.payment_id = p.id), 0), p.amount_b - COALESCE((SELECT SUM(a.amount_b) FROM "
-                                 "customer_allocations a WHERE a.payment_id = p.id), 0) FROM customer_payments p "
-                                 "WHERE p.customer_id = :id AND p.voided = 0 ORDER BY p.payment_date, p.id"));
+    Query q(m_db, QStringLiteral("SELECT p.id, "
+                                 "p.amount_a - COALESCE((SELECT SUM(a.amount_a) FROM customer_allocations a "
+                                 "WHERE a.payment_id = p.id), 0), "
+                                 "p.amount_b - COALESCE((SELECT SUM(a.amount_b) FROM customer_allocations a "
+                                 "WHERE a.payment_id = p.id), 0), "
+                                 "p.amount_c - COALESCE((SELECT SUM(a.amount_c) FROM customer_allocations a "
+                                 "WHERE a.payment_id = p.id), 0) "
+                                 "FROM customer_payments p WHERE p.customer_id = :id AND p.voided = 0 "
+                                 "ORDER BY p.payment_date, p.id"));
     q.bind(QStringLiteral(":id"), customerId);
     q.exec();
     QList<Unused> unused;
@@ -540,7 +607,8 @@ void BillService::settle(qint64 customerId)
         u.paymentId = q.int64(0);
         u.a = q.int64(1);
         u.b = q.int64(2);
-        if (u.a > 0 || u.b > 0)
+        u.c = q.int64(3);
+        if (u.a > 0 || u.b > 0 || u.c > 0)
             unused << u;
     }
     if (unused.isEmpty())
@@ -550,24 +618,28 @@ void BillService::settle(qint64 customerId)
     Transaction transaction(m_db);
     for (Bill b : customerBills(customerId, true)) {
         for (Unused &u : unused) {
-            if (u.a == 0 && u.b == 0)
+            if (u.a == 0 && u.b == 0 && u.c == 0)
                 continue;
-            qint64 takeA = 0, takeB = 0;
-            payTowards(b.totalA, b.totalB, b.paidA(), b.paidB(), u.a, u.b, &takeA, &takeB);
-            if (takeA == 0 && takeB == 0)
+            qint64 takeA = 0, takeB = 0, takeC = 0;
+            payTowards(b.totalA, b.totalB, b.totalC, b.paidA(), b.paidB(), b.paidC(), u.a, u.b, u.c, &takeA, &takeB,
+                       &takeC);
+            if (takeA == 0 && takeB == 0 && takeC == 0)
                 continue;
             Query insert(m_db, QStringLiteral("INSERT INTO customer_allocations (payment_id, bill_id, amount_a, amount_b, "
-                                              "created_at) VALUES (:payment, :bill, :a, :b, :now)"));
+                                              "amount_c, created_at) VALUES (:payment, :bill, :a, :b, :c, :now)"));
             insert.bind(QStringLiteral(":payment"), u.paymentId);
             insert.bind(QStringLiteral(":bill"), b.id);
             insert.bind(QStringLiteral(":a"), takeA);
             insert.bind(QStringLiteral(":b"), takeB);
+            insert.bind(QStringLiteral(":c"), takeC);
             insert.bind(QStringLiteral(":now"), now);
             insert.exec();
             u.a -= takeA;
             u.b -= takeB;
+            u.c -= takeC;
             b.paidLaterA += takeA;
             b.paidLaterB += takeB;
+            b.paidLaterC += takeC;
             if (b.due().settled)
                 break;
         }

@@ -2,6 +2,7 @@
 #include "texts.h"
 
 #include "currencies.h"
+#include "currencyui.h"
 #include "decimal.h"
 #include "error.h"
 #include "menu.h"
@@ -414,6 +415,7 @@ DishesTab::DishesTab(Services &services, QWidget *parent)
                                                      << T("recipespage.cost_per_portion_2") << T("recipespage.food_cost_2") << T("recipespage.gross_margin_2")
                                                      << T("recipespage.notes_2"));
     m_table->setModel(m_model);
+    ui::colorMoney(m_table, m_services.currencies());
     layout->addWidget(m_table, 1);
     m_summary = ui::plainLabel();
     m_summary->setObjectName(QStringLiteral("summary"));
@@ -476,7 +478,7 @@ void DishesTab::refresh()
             const bool costed = dc.hasRecipe;
             QList<QStandardItem *> row;
             row << ui::cell(d.name, false, d.id) << ui::cell(d.categoryName)
-                << ui::cell(m_services.currencies().bothNative(d.price, d.priceB), true)
+                << ui::cell(m_services.currencies().bothNative(d.price, d.priceB, d.priceC), true)
                 << ui::cell(costed ? m_services.currencies().both(dc.costing.cost) : QString(), true)
                 << ui::cell(costed && d.price > 0 ? percent(dc.foodCost) : QString(), true)
                 << ui::cell(costed ? m_services.currencies().both(dc.margin) : QString(), true)

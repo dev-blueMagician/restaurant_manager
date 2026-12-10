@@ -27,6 +27,7 @@ struct SalesLine
     qint64 unitPrice = 0; // home minor units, as charged that day; on a day from bills, the average
     qint64 revenue = 0;
     qint64 revenueB = 0;  // in the second currency, on a day from bills (FR-M4)
+    qint64 revenueC = 0;  // in the third currency, on a day from bills
     qint64 cost = 0;      // food cost from the recipe when saved
     bool hasRecipe = true;
     bool costComplete = true;
@@ -39,13 +40,16 @@ struct SalesDay
     bool fromBills = false; // FR-B2: added up from the day's bills, rather than entered on the version 1 sheet
     qint64 otherRevenue = 0; // on a day from bills, the extra charges
     qint64 otherRevenueB = 0;
+    qint64 otherRevenueC = 0;
     QString otherNote;
     QList<SalesLine> lines;
 
     qint64 dishRevenue() const;
     qint64 dishRevenueB() const;
+    qint64 dishRevenueC() const;
     qint64 total() const;
     qint64 totalB() const;
+    qint64 totalC() const;
     qint64 portions() const;
     qint64 cost() const;
 };
@@ -107,10 +111,11 @@ private:
         qint64 unitPrice;
         qint64 revenue;
         qint64 revenueB;
+        qint64 revenueC;
     };
 
     void writeDay(const QDate &date, const QList<LineWrite> &lines, qint64 otherRevenue, qint64 otherRevenueB,
-                  const QString &otherNote, bool fromBills);
+                  qint64 otherRevenueC, const QString &otherNote, bool fromBills);
     QList<SalesLine> readLines(const QDate &date) const;
     void writeConsumption(qint64 lineId, const QDate &date, qint64 dishId, qint64 portions);
     void reverseConsumption(qint64 lineId);

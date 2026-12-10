@@ -611,7 +611,6 @@
     "credit": "Credit",
     "customer_owes": "Still owed at the end: %1",
     "customer_credit": "Credit at the end: %1",
-    "customer_statement_note": "What is owed is the same debt shown in each currency: paying either one settles it. Credit is money paid that no bill has used yet. Cancelled bills and voided payments are listed but not counted.",
     "sales_by_room": "Sales by room",
     "money_received": "Money received",
     "customer_balances": "Customer balances",
@@ -626,7 +625,6 @@
       "one": "%n bill, charged %1.",
       "other": "%n bills, charged %1 in all."
     },
-    "sales_by_room_note": "Revenue is what the bills charged, extra charges included, in each currency as charged. Cancelled bills are left out. Days entered on the version 1 daily sheet have no bills, so they aren't in this report. The share is worked out from the main currency.",
     "paid_with_bills": "Paid with bills",
     "customer_payments": "Customer payments",
     "total_received": "Total received",
@@ -635,7 +633,6 @@
     "method": "Method",
     "payments": "Payments",
     "received_total": "Received in the period: %1.",
-    "money_received_note": "These are the amounts received in each currency, not converted: \"NT$ 100 | CN¥ 50.00\" means both were received. Paid with bills is what was paid when the bill was entered; customer payments pay bills later, or are kept as credit. Cancelled bills and voided payments are left out.",
     "customer": "Customer",
     "phone": "Phone",
     "oldest_unpaid": "Oldest unpaid bill",
@@ -648,8 +645,7 @@
     "customers_overdue": {
       "one": "%n of them has owed for more than 30 days.",
       "other": "%n of them have owed for more than 30 days."
-    },
-    "customer_balances_note": "Charged and paid are within the period; still owed and credit are at its end. The oldest unpaid bill, and how many days old it is, are as of today. What is owed is the same debt shown in each currency."
+    }
   },
   "sales": {
     "x": "%1 x %2",

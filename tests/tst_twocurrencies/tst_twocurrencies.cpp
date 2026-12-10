@@ -9,6 +9,7 @@
 #include "sales.h"
 #include "services.h"
 #include "testsupport.h"
+#include "texts.h"
 
 #include <QScopedPointer>
 #include <QTemporaryDir>
@@ -52,6 +53,9 @@ private slots:
     void dishPricesInBoth();
     void secondCurrencyFixedOncePricesSet();
     void reportsInBoth();
+    void fixedCurrencies();
+    void fixedCurrenciesKeepSecond();
+    void threeCurrencies();
 
 private:
     Services &s() { return *m_services; }
@@ -93,7 +97,7 @@ void TestTwoCurrencies::noSecondCurrency()
     QVERIFY(!s().currencies().second().isValid());
     // Without a second currency, amounts look as they always did.
     QCOMPARE(s().currencies().both(3900), QStringLiteral("NT$ 3,900"));
-    QCOMPARE(s().currencies().bothNative(150, 3500), QStringLiteral("NT$ 150"));
+    QCOMPARE(s().currencies().bothNative(150, 3500, 0), QStringLiteral("NT$ 150"));
     qint64 b = 0;
     QVERIFY(!s().currencies().toSecond(100, today(), &b));
 }
@@ -132,7 +136,7 @@ void TestTwoCurrencies::showInBoth()
     QVERIFY(s().currencies().toSecond(-450, today(), &b));
     QCOMPARE(b, -9000LL);
     // Amounts recorded in both are shown as they were recorded.
-    QCOMPARE(s().currencies().bothNative(150, 3500), QString::fromUtf8("NT$ 150 | CN\xC2\xA5" " 35.00"));
+    QCOMPARE(s().currencies().bothNative(150, 3500, 0), QString::fromUtf8("NT$ 150 | CN\xC2\xA5" " 35.00"));
 }
 
 void TestTwoCurrencies::dishPricesInBoth()
@@ -192,15 +196,113 @@ void TestTwoCurrencies::reportsInBoth()
     day.lines << line;
     s().sales().save(day);
 
-    // A report over a period uses the rate of its last day.
+    // A report is in the home currency, or in the one chosen, converted at the rate of the period's last day.
     ReportOptions o;
     o.period.from = today().addDays(-6);
     o.period.to = today().addDays(-4);
     Report r = s().reports().run(ReportId::SalesSummary, o);
-    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("NT$ 450 | CN\xC2\xA5" " 100.00"));
+    QCOMPARE(r.sections.first().rows.last().at(5), QStringLiteral("NT$ 450"));
+    o.currency = 1;
+    r = s().reports().run(ReportId::SalesSummary, o);
+    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("CN\xC2\xA5" " 100.00"));
+    QCOMPARE(r.chart.unit, QString::fromUtf8("CN\xC2\xA5"));
+    QCOMPARE(r.chart.decimals, 2);
+    QCOMPARE(r.chart.series.first().at(1), 10000LL); // the day of the sales, 5 days ago
+    QVERIFY(r.notes.join(QLatin1Char(' ')).contains(QStringLiteral("Amounts are shown in Chinese yuan")));
     o.period.to = today();
     r = s().reports().run(ReportId::SalesSummary, o);
-    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("NT$ 450 | CN\xC2\xA5" " 90.00"));
+    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("CN\xC2\xA5" " 90.00"));
+    // Without a rate the amounts say so.
+    o.period.from = today().addDays(-40);
+    o.period.to = today().addDays(-35);
+    r = s().reports().run(ReportId::SalesSummary, o);
+    QCOMPARE(r.sections.first().rows.last().at(5), QString::fromUtf8("CN\xC2\xA5" " no rate"));
+    // A third currency that isn't set shows the home currency.
+    o.currency = 2;
+    r = s().reports().run(ReportId::SalesSummary, o);
+    QCOMPARE(r.sections.first().rows.last().at(5), QStringLiteral("NT$ 0"));
+}
+
+// 2026-12-10: the three fixed currencies, 内货, 外货1 and 外货2.
+void TestTwoCurrencies::fixedCurrencies()
+{
+    CurrencyService &c = s().currencies();
+    c.ensureFixedCurrencies();
+    QCOMPARE(c.home().code, QStringLiteral("TWD"));
+    QCOMPARE(c.home().name, T("currencies.fixed_home_name"));
+    QCOMPARE(c.home().symbol, T("currencies.fixed_home_symbol"));
+    QCOMPARE(c.second().code, QStringLiteral("USD"));
+    QCOMPARE(c.second().name, T("currencies.fixed_first_name"));
+    QCOMPARE(c.second().symbol, QStringLiteral("$"));
+    QCOMPARE(c.third().code, QStringLiteral("CNY"));
+    QCOMPARE(c.third().name, T("currencies.fixed_second_name"));
+    QCOMPARE(c.third().symbol, QStringLiteral("RMB"));
+    QCOMPARE(c.place(QStringLiteral("CNY")), 2);
+    QCOMPARE(c.atPlace(1).code, QStringLiteral("USD"));
+    // The home symbol, in Chinese, follows the amount.
+    QCOMPARE(formatMoney(450, c.home()), QStringLiteral("450") + T("currencies.fixed_home_symbol"));
+    QCOMPARE(c.bothNative(450, 1500, 10000), QStringLiteral("450") + T("currencies.fixed_home_symbol")
+                                                 + QStringLiteral(" | $ 15.00 | RMB 100.00"));
+    // Once they are set, nothing changes, even a name changed since.
+    Currency renamed = c.second();
+    renamed.name = QStringLiteral("Dollars");
+    c.update(renamed.code, renamed);
+    c.ensureFixedCurrencies();
+    QCOMPARE(c.second().name, QStringLiteral("Dollars"));
+    // The third is fixed like the second once prices are set in it.
+    Dish d;
+    d.name = QStringLiteral("Tea");
+    d.categoryId = s().menu().categories().at(3).id;
+    d.price = 40;
+    d.priceC = 900;
+    s().menu().createDish(d);
+    QVERIFY(!c.canChangeThird());
+    QVERIFY(c.canChangeSecond());
+    QVERIFY_EXCEPTION_THROWN(c.setThird(QString()), Error);
+    QVERIFY_EXCEPTION_THROWN(execSql(s().database(), QStringLiteral("UPDATE currencies SET decimals = 0 WHERE code = 'CNY'")),
+                             DatabaseError);
+}
+
+void TestTwoCurrencies::fixedCurrenciesKeepSecond()
+{
+    // A restaurant that chose yuan as its second currency in version 2 keeps it there, as 外货1.
+    CurrencyService &c = s().currencies();
+    c.setSecond(QStringLiteral("CNY"));
+    c.ensureFixedCurrencies();
+    QCOMPARE(c.second().code, QStringLiteral("CNY"));
+    QCOMPARE(c.second().name, T("currencies.fixed_first_name"));
+    QCOMPARE(c.second().symbol, QStringLiteral("RMB"));
+    QCOMPARE(c.third().code, QStringLiteral("USD"));
+    QCOMPARE(c.third().name, T("currencies.fixed_second_name"));
+    QCOMPARE(c.third().symbol, QStringLiteral("$"));
+}
+
+void TestTwoCurrencies::threeCurrencies()
+{
+    CurrencyService &c = s().currencies();
+    c.ensureFixedCurrencies();
+    // 1 dollar = NT$ 32, 1 yuan = NT$ 4.5.
+    c.saveRate(QStringLiteral("USD"), today().addDays(-1), rate("32"));
+    c.saveRate(QStringLiteral("CNY"), today().addDays(-1), rate("4.5"));
+    QCOMPARE(c.both(450), QStringLiteral("450") + T("currencies.fixed_home_symbol")
+                              + QStringLiteral(" | $ 14.06 | RMB 100.00"));
+    qint64 value = 0;
+    QVERIFY(c.convertToHome(1000, c.second(), today(), &value)); // $ 10.00
+    QCOMPARE(value, 320LL);
+    QVERIFY(c.convertFromHome(320, c.third(), today(), &value));
+    QCOMPARE(value, 7111LL); // RMB 71.11
+    QVERIFY(!c.convertFromHome(320, c.third(), today().addDays(-5), &value));
+
+    // Dishes have a price in each.
+    Dish d;
+    d.name = QStringLiteral("Fried rice");
+    d.categoryId = s().menu().categories().at(1).id;
+    d.price = 150;
+    d.priceB = 500;
+    d.priceC = 3500;
+    const qint64 rice = s().menu().createDish(d);
+    QCOMPARE(s().menu().dish(rice).priceC, 3500LL);
+    QVERIFY_EXCEPTION_THROWN(c.setThird(QStringLiteral("EUR")), Error);
 }
 
 QTEST_GUILESS_MAIN(TestTwoCurrencies)

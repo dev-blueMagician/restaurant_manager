@@ -37,8 +37,10 @@ struct CustomerBalance
     Customer customer;
     qint64 owedA = 0;
     qint64 owedB = 0;
+    qint64 owedC = 0;
     qint64 creditA = 0;
     qint64 creditB = 0;
+    qint64 creditC = 0;
     int unpaidBills = 0;
     QDate oldestUnpaid; // invalid when nothing is owed
 
@@ -53,6 +55,7 @@ struct CustomerAllocation
     int billNumber = 0;
     qint64 amountA = 0;
     qint64 amountB = 0;
+    qint64 amountC = 0;
 };
 
 struct CustomerPayment
@@ -63,6 +66,7 @@ struct CustomerPayment
     QDate date;
     qint64 amountA = 0;
     qint64 amountB = 0;
+    qint64 amountC = 0;
     PaymentMethod method = PaymentMethod::Cash;
     QString note;
     bool voided = false;
@@ -72,6 +76,7 @@ struct CustomerPayment
 
     qint64 usedA() const;
     qint64 usedB() const;
+    qint64 usedC() const;
 };
 
 struct CustomerPaymentInput
@@ -80,6 +85,7 @@ struct CustomerPaymentInput
     QDate date;
     qint64 amountA = 0;
     qint64 amountB = 0;
+    qint64 amountC = 0;
     PaymentMethod method = PaymentMethod::Cash;
     QString note;
     QList<qint64> billIds; // the bills to pay, in this order; empty for the oldest first
@@ -95,13 +101,17 @@ struct CustomerStatementLine
     QString description;
     qint64 chargedA = 0;
     qint64 chargedB = 0;
+    qint64 chargedC = 0;
     qint64 paidA = 0; // with the bill, or the payment
     qint64 paidB = 0;
+    qint64 paidC = 0;
     bool counts = true; // false for a cancelled bill or a voided payment
     qint64 owedA = 0;
     qint64 owedB = 0;
+    qint64 owedC = 0;
     qint64 creditA = 0;
     qint64 creditB = 0;
+    qint64 creditC = 0;
 };
 
 struct CustomerStatement
@@ -133,7 +143,8 @@ public:
     CustomerBalance balance(qint64 customerId) const;
 
     // FR-K3: what a payment would pay, bill by bill, and what it would leave as credit.
-    QList<CustomerAllocation> plan(const CustomerPaymentInput &input, qint64 *leftA, qint64 *leftB) const;
+    QList<CustomerAllocation> plan(const CustomerPaymentInput &input, qint64 *leftA, qint64 *leftB,
+                                   qint64 *leftC = nullptr) const;
     qint64 takePayment(const CustomerPaymentInput &input);
     // Admins, and clerks allowed to. What it paid is owed again, unless the customer's other credit pays it.
     void voidPayment(qint64 id, const QString &reason);
@@ -150,7 +161,7 @@ private:
     Customer checked(const Customer &customer) const;
     QList<CustomerPayment> readPayments(const QString &where, qint64 id, const QDate &from, const QDate &to) const;
     QList<CustomerAllocation> planFor(const QList<qint64> &billIds, qint64 customerId, qint64 amountA, qint64 amountB,
-                                      qint64 *leftA, qint64 *leftB) const;
+                                      qint64 amountC, qint64 *leftA, qint64 *leftB, qint64 *leftC) const;
 
     Database &m_db;
     AuditLog &m_audit;

@@ -16,6 +16,7 @@ HEADERS += \
     inputhelper.h \
     userstab.h \
     uihelpers.h \
+    currencyui.h \
     application.h \
     activationdialog.h \
     firstrundialog.h \
@@ -59,6 +60,7 @@ SOURCES += \
     inputhelper.cpp \
     userstab.cpp \
     uihelpers.cpp \
+    currencyui.cpp \
     application.cpp \
     activationdialog.cpp \
     firstrundialog.cpp \

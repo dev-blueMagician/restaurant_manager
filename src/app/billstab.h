@@ -67,7 +67,10 @@ private slots:
     void edited();
 
 private:
-    static qint64 totalOf(const QList<BillLine> &lines, bool inA);
+    // The lines' total in the home (0), second (1) or third (2) currency.
+    static qint64 totalOf(const QList<BillLine> &lines, int place);
+    // Puts what is still owed, in that currency, in its "paid now" box and clears the others.
+    void payAllIn(int place);
     void fillList();
     void fillRooms(qint64 roomId, qint64 tableId);
     void fillTables(qint64 tableId);
@@ -76,7 +79,8 @@ private:
     void load(const Bill &bill);
     void showLines();
     void setEditable(bool editable);
-    bool readPaid(qint64 *a, qint64 *b) const;
+    // What the "paid now" boxes hold, in the three currencies; false if one can't be read.
+    bool readPaid(qint64 paid[3]) const;
     void setDirty(bool dirty);
     void changeQuantity(int delta);
     // "owing" shows in red, "settled" in green (style.qss).
@@ -114,11 +118,9 @@ private:
     QPushButton *m_addLine;
     QPushButton *m_removeLine;
     QLabel *m_total;
-    QLineEdit *m_paidA;
-    QLineEdit *m_paidB;
-    QLabel *m_codeB;
-    QPushButton *m_allA;
-    QPushButton *m_allB;
+    QLineEdit *m_paid[3];
+    QLabel *m_code[3];
+    QPushButton *m_all[3];
     QLabel *m_owed;
     QLineEdit *m_note;
     QPushButton *m_save;

@@ -5,6 +5,7 @@
 #include "billstab.h"
 #include "clock.h"
 #include "currencies.h"
+#include "currencyui.h"
 #include "decimal.h"
 #include "error.h"
 #include "sales.h"
@@ -107,6 +108,7 @@ DaySummaryTab::DaySummaryTab(Services &services, QWidget *parent)
     m_roomsModel->setHorizontalHeaderLabels(QStringList() << T("salespage.room") << T("salespage.bills")
                                                           << T("salespage.revenue"));
     m_rooms->setModel(m_roomsModel);
+    ui::colorMoney(m_rooms, m_services.currencies());
     right->addWidget(m_rooms, 1);
     m_totals = ui::plainLabel();
     m_totals->setObjectName(QStringLiteral("totals"));
@@ -194,7 +196,9 @@ void DaySummaryTab::load(const QDate &date)
         CurrencyService &currencies = m_services.currencies();
         const SalesDay day = m_services.sales().day(date);
         // Amounts from bills were charged in both currencies; the sheet's only in the main one.
-        auto revenue = [&](qint64 a, qint64 b) { return day.fromBills ? currencies.bothNative(a, b) : currencies.both(a, date); };
+        auto revenue = [&](qint64 a, qint64 b, qint64 c) {
+            return day.fromBills ? currencies.bothNative(a, b, c) : currencies.both(a, date);
+        };
 
         QStringList categories;
         for (const SalesLine &line : day.lines) {
@@ -216,7 +220,7 @@ void DaySummaryTab::load(const QDate &date)
                 m_table->insertRow(row);
                 m_table->setItem(row, ColDish, readOnly(line.dishName));
                 m_table->setItem(row, ColQuantity, readOnly(QString::number(line.quantity), true));
-                m_table->setItem(row, ColRevenue, readOnly(revenue(line.revenue, line.revenueB), true));
+                m_table->setItem(row, ColRevenue, readOnly(revenue(line.revenue, line.revenueB, line.revenueC), true));
                 QStringList notes;
                 if (!line.hasRecipe)
                     notes << T("salespage.no_recipe_uses_no_stock");
@@ -228,7 +232,7 @@ void DaySummaryTab::load(const QDate &date)
 
         // Per room, from the bills.
         int billCount = 0;
-        QMap<QString, QList<qint64>> rooms; // room name: bills, A, B
+        QMap<QString, QList<qint64>> rooms; // room name: bills, A, B, C
         QStringList roomOrder;
         for (const Bill &b : m_services.bills().bills(date)) {
             if (b.cancelled)
@@ -236,18 +240,19 @@ void DaySummaryTab::load(const QDate &date)
             ++billCount;
             const QString room = b.roomName.isEmpty() ? T("salespage.no_room") : b.roomName;
             if (!rooms.contains(room)) {
-                rooms.insert(room, QList<qint64>() << 0 << 0 << 0);
+                rooms.insert(room, QList<qint64>() << 0 << 0 << 0 << 0);
                 roomOrder << room;
             }
             QList<qint64> &sums = rooms[room];
             sums[0] += 1;
             sums[1] = checkedAdd(sums[1], b.totalA);
             sums[2] = checkedAdd(sums[2], b.totalB);
+            sums[3] = checkedAdd(sums[3], b.totalC);
         }
         for (const QString &room : roomOrder) {
             const QList<qint64> &sums = rooms[room];
             m_roomsModel->appendRow(QList<QStandardItem *>() << ui::cell(room) << ui::cell(QString::number(sums.at(0)), true)
-                                                             << ui::cell(currencies.bothNative(sums.at(1), sums.at(2)), true));
+                                                             << ui::cell(currencies.bothNative(sums.at(1), sums.at(2), sums.at(3)), true));
         }
         m_rooms->resizeColumnsToContents();
 
@@ -268,8 +273,9 @@ void DaySummaryTab::load(const QDate &date)
         m_status->setText(status);
         m_totals->setText(T("salespage.summary_totals")
                               .arg(day.portions())
-                              .arg(revenue(day.dishRevenue(), day.dishRevenueB()),
-                                   revenue(day.otherRevenue, day.otherRevenueB), revenue(day.total(), day.totalB())));
+                              .arg(revenue(day.dishRevenue(), day.dishRevenueB(), day.dishRevenueC()),
+                                   revenue(day.otherRevenue, day.otherRevenueB, day.otherRevenueC),
+                                   revenue(day.total(), day.totalB(), day.totalC())));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

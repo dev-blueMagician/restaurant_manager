@@ -13,5 +13,22 @@
     "may_void_payments": "Void customer payments and deactivate customers",
     "save_clerk_access": "&Save what clerks can use",
     "clerk_access_saved": "Saved. Clerks see the change when they next sign in."
+  },
+  "currencies": {
+    "fixed_home_name": "内货",
+    "fixed_home_symbol": "元",
+    "fixed_first_name": "外货1",
+    "fixed_first_symbol": "$",
+    "fixed_second_name": "外货2",
+    "fixed_second_symbol": "RMB",
+    "foreign_twice": "The second and third currencies must be different."
+  },
+  "reports": {
+    "shown_in": "Amounts are shown in %1. Those kept in another currency are converted at the rate of %2: %3.",
+    "shown_in_no_rate": "Amounts are shown in %1, but it has no exchange rate on or before %2, so those kept in another currency show \"no rate\". Enter a rate in Settings > Currencies.",
+    "customer_statement_note": "Charged and still owed are as the bills charged them in the currency shown, or converted from the home currency when a bill had no prices in it. Paid and credit add up the money received in every currency, converted into the currency shown. Credit is money paid that no bill has used yet. Cancelled bills and voided payments are listed but not counted.",
+    "sales_by_room_note": "Revenue is what the bills charged, extra charges included, in the currency shown: as the bills charged it, or converted from the home currency when a bill had no prices in it. Cancelled bills are left out. Days entered on the version 1 daily sheet have no bills, so they aren't in this report. The share is worked out from the home currency.",
+    "money_received_note": "Money received in every currency is added up in the currency shown, converted at the rate. Paid with bills is what was paid when the bill was entered; customer payments pay bills later, or are kept as credit. Cancelled bills and voided payments are left out.",
+    "customer_balances_note": "Charged and paid are within the period; still owed and credit are at its end, all in the currency shown. Money paid in another currency is converted at the rate. The oldest unpaid bill, and how many days old it is, are as of today. Every customer is listed, whatever currency they paid in."
   }
 }

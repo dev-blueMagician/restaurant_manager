@@ -83,16 +83,33 @@ CurrencyService::CurrencyService(Database &db, AuditLog &audit, const Clock &clo
 
 bool CurrencyService::hasHome() const
 {
+    if (m_homeKnown)
+        return true;
     return scalar(m_db, QStringLiteral("SELECT count(*) FROM currencies WHERE is_home = 1")).toInt() > 0;
 }
 
 Currency CurrencyService::home() const
 {
+    if (m_homeKnown)
+        return m_homeCache;
     Query query(m_db, QStringLiteral("SELECT code, name, symbol, decimals FROM currencies WHERE is_home = 1"));
     query.exec();
     if (!query.next())
         throw Error(T("currencies.home_currency_hasn_t_been"));
-    return readCurrency(query);
+    m_homeCache = readCurrency(query);
+    m_homeKnown = true;
+    return m_homeCache;
+}
+
+Currency CurrencyService::atPlace(int place) const
+{
+    if (place == 0)
+        return hasHome() ? home() : Currency();
+    if (place == 1)
+        return second();
+    if (place == 2)
+        return third();
+    return Currency();
 }
 
 Currency CurrencyService::find(const QString &code) const
@@ -234,6 +251,7 @@ void CurrencyService::update(const QString &code, const Currency &changed)
                        .arg(clean.decimals),
                    QStringLiteral("currency"));
     transaction.commit();
+    clearCache();
 }
 
 void CurrencyService::setActive(const QString &code, bool active)
@@ -370,8 +388,11 @@ QString CurrencyService::describeRate(const QString &code, qint64 rate) const
 
 void CurrencyService::clearCache() const
 {
+    m_homeKnown = false;
     m_secondKnown = false;
-    m_rateDate = QDate();
+    m_thirdKnown = false;
+    m_rateDate[0] = QDate();
+    m_rateDate[1] = QDate();
 }
 
 Currency CurrencyService::second() const
@@ -386,6 +407,18 @@ Currency CurrencyService::second() const
     return m_secondCache;
 }
 
+Currency CurrencyService::third() const
+{
+    if (!m_thirdKnown) {
+        const QString code =
+            scalar(m_db, QStringLiteral("SELECT coalesce((SELECT value FROM settings WHERE key = 'third_currency'), '')"))
+                .toString();
+        m_thirdCache = code.isEmpty() ? Currency() : find(code);
+        m_thirdKnown = true;
+    }
+    return m_thirdCache;
+}
+
 bool CurrencyService::canChangeSecond() const
 {
     return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM dishes WHERE price_b > 0) "
@@ -395,13 +428,22 @@ bool CurrencyService::canChangeSecond() const
         == 0;
 }
 
-void CurrencyService::setSecond(const QString &code)
+bool CurrencyService::canChangeThird() const
+{
+    return scalar(m_db, QStringLiteral("SELECT EXISTS (SELECT 1 FROM dishes WHERE price_c > 0) "
+                                       "OR EXISTS (SELECT 1 FROM bills WHERE total_c > 0 OR paid_c > 0) "
+                                       "OR EXISTS (SELECT 1 FROM customer_payments WHERE amount_c > 0)"))
+               .toInt()
+        == 0;
+}
+
+void CurrencyService::setForeign(const char *key, const QString &code, const Currency &current, const Currency &other)
 {
     const QString clean = code.trimmed().toUpper();
-    const Currency current = second();
     if (clean == current.code)
         return;
-    if (!canChangeSecond())
+    const bool second = qstrcmp(key, "second_currency") == 0;
+    if (!(second ? canChangeSecond() : canChangeThird()))
         throw Error(T("currencies.second_is_fixed").arg(current.code));
     if (!clean.isEmpty()) {
         const Currency chosen = find(clean);
@@ -409,6 +451,8 @@ void CurrencyService::setSecond(const QString &code)
             throw Error(T("currencies.there_is_no_currency").arg(clean));
         if (chosen.code == home().code)
             throw Error(T("currencies.second_is_home"));
+        if (other.isValid() && chosen.code == other.code)
+            throw Error(T("currencies.foreign_twice"));
         bool active = false;
         for (const CurrencyInfo &info : list(false))
             active = active || info.currency.code == chosen.code;
@@ -416,52 +460,192 @@ void CurrencyService::setSecond(const QString &code)
             throw Error(T("currencies.second_inactive").arg(chosen.code));
     }
     Transaction transaction(m_db);
-    Query q(m_db, QStringLiteral("INSERT OR REPLACE INTO settings (key, value) VALUES ('second_currency', :code)"));
+    Query q(m_db, QStringLiteral("INSERT OR REPLACE INTO settings (key, value) VALUES (:key, :code)"));
+    q.bind(QStringLiteral(":key"), QString::fromLatin1(key));
     q.bind(QStringLiteral(":code"), clean);
     q.exec();
     m_audit.record(audit::SettingsChanged,
-                   QStringLiteral("Second currency: %1.").arg(clean.isEmpty() ? QStringLiteral("none") : clean));
+                   QStringLiteral("%1 currency: %2.")
+                       .arg(second ? QStringLiteral("Second") : QStringLiteral("Third"),
+                            clean.isEmpty() ? QStringLiteral("none") : clean));
     transaction.commit();
     clearCache();
+}
+
+void CurrencyService::setSecond(const QString &code)
+{
+    setForeign("second_currency", code, second(), third());
+}
+
+void CurrencyService::setThird(const QString &code)
+{
+    setForeign("third_currency", code, third(), second());
+}
+
+bool CurrencyService::rateFor(int which, const Currency &currency, const QDate &date, qint64 *rate) const
+{
+    const QDate day = date.isValid() ? date : localToday(m_clock);
+    if (day != m_rateDate[which]) {
+        ExchangeRate found;
+        m_rateFound[which] = rateOn(currency.code, day, &found);
+        m_rateCache[which] = m_rateFound[which] ? found.rate : 0;
+        m_rateDate[which] = day;
+    }
+    *rate = m_rateCache[which];
+    return m_rateFound[which];
 }
 
 bool CurrencyService::toSecond(qint64 homeMinor, const QDate &date, qint64 *secondMinor) const
 {
     const Currency b = second();
-    if (!b.isValid())
+    qint64 rate = 0;
+    if (!b.isValid() || !rateFor(0, b, date, &rate))
         return false;
-    const QDate day = date.isValid() ? date : localToday(m_clock);
-    if (day != m_rateDate) {
-        ExchangeRate rate;
-        m_rateFound = rateOn(b.code, day, &rate);
-        m_rateCache = m_rateFound ? rate.rate : 0;
-        m_rateDate = day;
+    *secondMinor = fromHome(homeMinor, home(), rate, b);
+    return true;
+}
+
+bool CurrencyService::toThird(qint64 homeMinor, const QDate &date, qint64 *thirdMinor) const
+{
+    const Currency c = third();
+    qint64 rate = 0;
+    if (!c.isValid() || !rateFor(1, c, date, &rate))
+        return false;
+    *thirdMinor = fromHome(homeMinor, home(), rate, c);
+    return true;
+}
+
+QList<Currency> CurrencyService::inUse() const
+{
+    QList<Currency> list;
+    list << home();
+    if (second().isValid())
+        list << second();
+    if (third().isValid())
+        list << third();
+    return list;
+}
+
+int CurrencyService::place(const QString &code) const
+{
+    if (hasHome() && code == home().code)
+        return 0;
+    if (second().isValid() && code == second().code)
+        return 1;
+    if (third().isValid() && code == third().code)
+        return 2;
+    return -1;
+}
+
+bool CurrencyService::convertFromHome(qint64 homeMinor, const Currency &to, const QDate &date, qint64 *minor) const
+{
+    const Currency h = home();
+    if (to.code == h.code) {
+        *minor = homeMinor;
+        return true;
     }
-    if (!m_rateFound)
+    const int which = place(to.code);
+    if (which == 1)
+        return toSecond(homeMinor, date, minor);
+    if (which == 2)
+        return toThird(homeMinor, date, minor);
+    ExchangeRate rate;
+    if (!rateOn(to.code, date.isValid() ? date : localToday(m_clock), &rate))
         return false;
-    *secondMinor = fromHome(homeMinor, home(), m_rateCache, b);
+    *minor = fromHome(homeMinor, h, rate.rate, to);
+    return true;
+}
+
+bool CurrencyService::convertToHome(qint64 minor, const Currency &from, const QDate &date, qint64 *homeMinor) const
+{
+    const Currency h = home();
+    if (from.code == h.code) {
+        *homeMinor = minor;
+        return true;
+    }
+    qint64 rate = 0;
+    const int which = place(from.code);
+    if (which == 1 || which == 2) {
+        if (!rateFor(which - 1, from, date, &rate))
+            return false;
+    } else {
+        ExchangeRate found;
+        if (!rateOn(from.code, date.isValid() ? date : localToday(m_clock), &found))
+            return false;
+        rate = found.rate;
+    }
+    *homeMinor = toHome(minor, from, rate, h);
     return true;
 }
 
 QString CurrencyService::both(qint64 homeMinor, const QDate &date) const
 {
-    const QString a = formatMoney(homeMinor, home());
-    const Currency b = second();
-    if (!b.isValid())
-        return a;
-    qint64 value = 0;
-    if (!toSecond(homeMinor, date, &value))
-        return QStringLiteral("%1 | %2").arg(a, T("currencies.no_rate").arg(b.symbol.isEmpty() ? b.code : b.symbol));
-    return QStringLiteral("%1 | %2").arg(a, formatMoney(value, b));
+    QString text = formatMoney(homeMinor, home());
+    const Currency foreign[2] = { second(), third() };
+    for (int i = 0; i < 2; ++i) {
+        if (!foreign[i].isValid())
+            continue;
+        qint64 value = 0;
+        const bool ok = i == 0 ? toSecond(homeMinor, date, &value) : toThird(homeMinor, date, &value);
+        text += QStringLiteral(" | ")
+            + (ok ? formatMoney(value, foreign[i])
+                  : T("currencies.no_rate").arg(foreign[i].symbol.isEmpty() ? foreign[i].code : foreign[i].symbol));
+    }
+    return text;
 }
 
-QString CurrencyService::bothNative(qint64 homeMinor, qint64 secondMinor) const
+QString CurrencyService::bothNative(qint64 homeMinor, qint64 secondMinor, qint64 thirdMinor) const
 {
-    const QString a = formatMoney(homeMinor, home());
+    QString text = formatMoney(homeMinor, home());
     const Currency b = second();
-    if (!b.isValid())
-        return a;
-    return QStringLiteral("%1 | %2").arg(a, formatMoney(secondMinor, b));
+    if (b.isValid())
+        text += QStringLiteral(" | ") + formatMoney(secondMinor, b);
+    const Currency c = third();
+    if (c.isValid())
+        text += QStringLiteral(" | ") + formatMoney(thirdMinor, c);
+    return text;
+}
+
+void CurrencyService::ensureFixedCurrencies()
+{
+    if (!hasHome() || (second().isValid() && third().isValid()))
+        return;
+    Transaction transaction(m_db);
+    const Currency h = home();
+    Currency renamed = h;
+    renamed.name = T("currencies.fixed_home_name");
+    renamed.symbol = T("currencies.fixed_home_symbol");
+    update(h.code, renamed);
+    // US dollars and Chinese yuan; another code if one of them is the home currency.
+    auto prepare = [&](const QString &code, const QString &instead, const QString &symbol) {
+        const QString use = code == h.code ? instead : code;
+        if (!find(use).isValid())
+            add(Currency(use, use, symbol, 2));
+        else
+            setActive(use, true);
+        return use;
+    };
+    const QString dollars = prepare(QStringLiteral("USD"), QStringLiteral("FXA"), T("currencies.fixed_first_symbol"));
+    const QString yuan = prepare(QStringLiteral("CNY"), QStringLiteral("FXB"), T("currencies.fixed_second_symbol"));
+    // A second currency chosen in version 2 stays the second.
+    if (!second().isValid())
+        setSecond(third().code == dollars ? yuan : dollars);
+    if (!third().isValid())
+        setThird(second().code == yuan ? dollars : yuan);
+    // Named by their place; dollars and yuan get their symbols, any other keeps its own.
+    auto name = [&](const Currency &c, const QString &fixedName) {
+        Currency changed = c;
+        changed.name = fixedName;
+        if (c.code == dollars)
+            changed.symbol = T("currencies.fixed_first_symbol");
+        else if (c.code == yuan)
+            changed.symbol = T("currencies.fixed_second_symbol");
+        update(c.code, changed);
+    };
+    name(second(), T("currencies.fixed_first_name"));
+    name(third(), T("currencies.fixed_second_name"));
+    transaction.commit();
+    clearCache();
 }
 
 } // namespace rm

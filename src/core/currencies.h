@@ -104,11 +104,45 @@ public:
     // "NT$ 3,900 | ¥ 870.00": a home amount in both currencies, the second at the rate of the date (today if no date
     // is given). Just the home amount when there is no second currency; "no rate" when there is no rate.
     QString both(qint64 homeMinor, const QDate &date = QDate()) const;
-    // Both amounts as they were recorded, such as a dish's two prices. Just the home amount with no second currency.
-    QString bothNative(qint64 homeMinor, qint64 secondMinor) const;
+    // The amounts as they were recorded, such as a dish's prices, in the home, second and third currencies: those
+    // that are set, so just the home amount when there is no other.
+    QString bothNative(qint64 homeMinor, qint64 secondMinor, qint64 thirdMinor) const;
+
+    // --- The third currency (2026-12-10) ---
+    //
+    // The program works with three fixed currencies: the home currency (内货), the second (外货1, US dollars) and
+    // the third (外货2, Chinese yuan). both() and bothNative() show all three: "450元 | $ 5.00 | RMB 35.00".
+
+    // The third currency, or an invalid Currency if none is set.
+    Currency third() const;
+    // As setSecond(), for the third currency. It must differ from the home and second currencies.
+    void setThird(const QString &code);
+    bool canChangeThird() const;
+    // A home amount in the third currency at the latest rate on or before the date.
+    bool toThird(qint64 homeMinor, const QDate &date, qint64 *thirdMinor) const;
+    // The currencies in use, in their order: home, second and third (those that are set).
+    QList<Currency> inUse() const;
+    // Which of them a currency is: 0 for home, 1 for second, 2 for third, or -1.
+    int place(const QString &code) const;
+    // The home (0), second (1) or third (2) currency; an invalid Currency if it isn't set.
+    Currency atPlace(int place) const;
+
+    // A home amount in another currency, at the latest rate on or before the date; the home currency as it is.
+    // Returns false if there is no rate.
+    bool convertFromHome(qint64 homeMinor, const Currency &to, const QDate &date, qint64 *minor) const;
+    // An amount in a currency in the home currency, at the latest rate on or before the date.
+    bool convertToHome(qint64 minor, const Currency &from, const QDate &date, qint64 *homeMinor) const;
+
+    // Makes the currencies the three fixed ones, once: the home currency is renamed 内货 with the symbol 元, and US
+    // dollars ($) and Chinese yuan (RMB) are added if needed and become the second (外货1) and third (外货2). A second
+    // currency chosen in version 2 stays the second. Nothing happens if both are set already or there is no home
+    // currency yet. The program calls this at start.
+    void ensureFixedCurrencies();
 
 private:
     void checkForeign(const QString &code) const;
+    void setForeign(const char *key, const QString &code, const Currency &current, const Currency &other);
+    bool rateFor(int which, const Currency &currency, const QDate &date, qint64 *rate) const;
     bool moneyRecordedIn(const QString &code) const;
     void clearCache() const;
 
@@ -116,11 +150,16 @@ private:
     AuditLog &m_audit;
     const Clock &m_clock;
     // Looked up for every amount shown, so kept until a currency, rate or the setting changes.
+    mutable bool m_homeKnown = false;
+    mutable Currency m_homeCache;
     mutable bool m_secondKnown = false;
     mutable Currency m_secondCache;
-    mutable QDate m_rateDate;
-    mutable bool m_rateFound = false;
-    mutable qint64 m_rateCache = 0;
+    mutable bool m_thirdKnown = false;
+    mutable Currency m_thirdCache;
+    // The last rate looked up for the second [0] and third [1] currencies.
+    mutable QDate m_rateDate[2];
+    mutable bool m_rateFound[2] = { false, false };
+    mutable qint64 m_rateCache[2] = { 0, 0 };
 };
 
 } // namespace rm

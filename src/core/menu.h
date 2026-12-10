@@ -52,7 +52,8 @@ struct Dish
     qint64 categoryId = 0;
     QString categoryName;
     qint64 price = 0;  // home minor units
-    qint64 priceB = 0; // second currency minor units (FR-M2)
+    qint64 priceB = 0; // second currency (外货1) minor units (FR-M2)
+    qint64 priceC = 0; // third currency (外货2) minor units
     QString notes;
     bool active = true;
     QList<RecipeLine> lines;

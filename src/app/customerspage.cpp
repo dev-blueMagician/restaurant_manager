@@ -4,6 +4,7 @@
 #include "bills.h"
 #include "clock.h"
 #include "currencies.h"
+#include "currencyui.h"
 #include "customers.h"
 #include "error.h"
 #include "reportview.h"
@@ -129,11 +130,11 @@ CustomerPaymentDialog::CustomerPaymentDialog(Services &services, qint64 customer
     ui::prepareDialog(this);
     setObjectName(QStringLiteral("customerPaymentDialog"));
     Customer customer;
-    Currency home, second;
+    Currency currencies[3];
     try {
         customer = services.customers().customer(customerId);
-        home = services.currencies().home();
-        second = services.currencies().second();
+        for (int i = 0; i < 3; ++i)
+            currencies[i] = services.currencies().atPlace(i);
     } catch (const Error &) {
     }
     setWindowTitle(T("customerspage.payment_from").arg(customer.label()));
@@ -144,21 +145,21 @@ CustomerPaymentDialog::CustomerPaymentDialog(Services &services, qint64 customer
     m_date->setObjectName(QStringLiteral("paymentDate"));
     m_date->setMaximumDate(localToday(services.clock()));
     form->addRow(T("customerspage.date"), m_date);
+    // Any mix of the three currencies.
     QHBoxLayout *amounts = new QHBoxLayout;
-    m_amountA = new QLineEdit;
-    m_amountA->setObjectName(QStringLiteral("amountA"));
-    m_amountA->setPlaceholderText(QStringLiteral("0"));
-    m_amountB = new QLineEdit;
-    m_amountB->setObjectName(QStringLiteral("amountB"));
-    m_amountB->setPlaceholderText(QStringLiteral("0"));
-    amounts->addWidget(ui::plainLabel(home.code));
-    amounts->addWidget(m_amountA, 1);
-    if (second.isValid()) {
-        amounts->addSpacing(12);
-        amounts->addWidget(ui::plainLabel(second.code));
-        amounts->addWidget(m_amountB, 1);
-    } else {
-        m_amountB->hide();
+    static const char *const amountNames[3] = { "amountA", "amountB", "amountC" };
+    for (int i = 0; i < 3; ++i) {
+        m_amount[i] = new QLineEdit;
+        m_amount[i]->setObjectName(QLatin1String(amountNames[i]));
+        m_amount[i]->setPlaceholderText(QStringLiteral("0"));
+        if (!currencies[i].isValid()) {
+            m_amount[i]->hide();
+            continue;
+        }
+        if (i > 0)
+            amounts->addSpacing(12);
+        amounts->addWidget(ui::currencyLabel(i, currencies[i].name));
+        amounts->addWidget(m_amount[i], 1);
     }
     form->addRow(T("customerspage.amount_paid"), amounts);
     m_method = new QComboBox;
@@ -181,6 +182,7 @@ CustomerPaymentDialog::CustomerPaymentDialog(Services &services, qint64 customer
     m_bills->verticalHeader()->setVisible(false);
     m_bills->horizontalHeader()->setStretchLastSection(true);
     m_bills->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    ui::colorMoney(m_bills, services.currencies());
     try {
         for (const Bill &b : services.bills().customerBills(customerId, true)) {
             const int row = m_bills->rowCount();
@@ -192,7 +194,7 @@ CustomerPaymentDialog::CustomerPaymentDialog(Services &services, qint64 customer
             m_bills->setItem(row, 0, tick);
             m_bills->setItem(row, 1, new QTableWidgetItem(T("customerspage.bill_on").arg(b.number).arg(toDateText(b.date))));
             const BillDue due = b.due();
-            m_bills->setItem(row, 2, new QTableWidgetItem(services.currencies().bothNative(due.a, due.b)));
+            m_bills->setItem(row, 2, new QTableWidgetItem(services.currencies().bothNative(due.a, due.b, due.c)));
             m_bills->setItem(row, 3, new QTableWidgetItem);
         }
     } catch (const Error &e) {
@@ -215,8 +217,8 @@ CustomerPaymentDialog::CustomerPaymentDialog(Services &services, qint64 customer
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
 
-    connect(m_amountA, &QLineEdit::textChanged, this, &CustomerPaymentDialog::updatePreview);
-    connect(m_amountB, &QLineEdit::textChanged, this, &CustomerPaymentDialog::updatePreview);
+    for (QLineEdit *amount : m_amount)
+        connect(amount, &QLineEdit::textChanged, this, &CustomerPaymentDialog::updatePreview);
     connect(m_bills, &QTableWidget::itemChanged, this, &CustomerPaymentDialog::updatePreview);
     updatePreview();
     resize(620, 480);
@@ -224,25 +226,26 @@ CustomerPaymentDialog::CustomerPaymentDialog(Services &services, qint64 customer
 
 QString CustomerPaymentDialog::previewText() const
 {
-    return m_preview->text();
+    return ui::moneyText(m_preview);
 }
 
-bool CustomerPaymentDialog::readAmounts(qint64 *a, qint64 *b) const
+bool CustomerPaymentDialog::readAmounts(CustomerPaymentInput *in) const
 {
-    *a = 0;
-    *b = 0;
+    qint64 *const amounts[3] = { &in->amountA, &in->amountB, &in->amountC };
     try {
-        if (!m_amountA->text().trimmed().isEmpty() && !parseMoney(m_amountA->text(), m_services.currencies().home(), a))
-            return false;
-        if (!m_amountB->text().trimmed().isEmpty()) {
-            const Currency second = m_services.currencies().second();
-            if (!second.isValid() || !parseMoney(m_amountB->text(), second, b))
+        for (int i = 0; i < 3; ++i) {
+            *amounts[i] = 0;
+            const QString text = m_amount[i]->text().trimmed();
+            if (text.isEmpty())
+                continue;
+            const Currency c = m_services.currencies().atPlace(i);
+            if (!c.isValid() || !parseMoney(text, c, amounts[i]) || *amounts[i] < 0)
                 return false;
         }
     } catch (const Error &) {
         return false;
     }
-    return *a >= 0 && *b >= 0;
+    return true;
 }
 
 QList<qint64> CustomerPaymentDialog::chosenBills() const
@@ -260,29 +263,31 @@ void CustomerPaymentDialog::updatePreview()
     CustomerPaymentInput in;
     in.customerId = m_customerId;
     in.billIds = chosenBills();
-    if (!readAmounts(&in.amountA, &in.amountB)) {
-        m_preview->setText(T("customerspage.check_amounts"));
+    if (!readAmounts(&in)) {
+        ui::setMoneyText(m_preview, T("customerspage.check_amounts"), m_services.currencies());
         return;
     }
     try {
-        qint64 leftA = 0, leftB = 0;
-        const QList<CustomerAllocation> plan = m_services.customers().plan(in, &leftA, &leftB);
+        qint64 leftA = 0, leftB = 0, leftC = 0;
+        const QList<CustomerAllocation> plan = m_services.customers().plan(in, &leftA, &leftB, &leftC);
         const QSignalBlocker blocker(m_bills);
         for (int row = 0; row < m_bills->rowCount(); ++row) {
             const qint64 id = m_bills->item(row, 0)->data(Qt::UserRole).toLongLong();
             QString text;
             for (const CustomerAllocation &a : plan) {
                 if (a.billId == id)
-                    text = m_services.currencies().bothNative(a.amountA, a.amountB);
+                    text = m_services.currencies().bothNative(a.amountA, a.amountB, a.amountC);
             }
             m_bills->item(row, 3)->setText(text);
         }
         m_bills->resizeColumnsToContents();
-        m_preview->setText(leftA == 0 && leftB == 0
-                               ? T("customerspage.nothing_left_as_credit")
-                               : T("customerspage.left_as_credit").arg(m_services.currencies().bothNative(leftA, leftB)));
+        ui::setMoneyText(m_preview,
+                         leftA == 0 && leftB == 0 && leftC == 0
+                             ? T("customerspage.nothing_left_as_credit")
+                             : T("customerspage.left_as_credit").arg(m_services.currencies().bothNative(leftA, leftB, leftC)),
+                         m_services.currencies());
     } catch (const Error &e) {
-        m_preview->setText(e.message());
+        ui::setMoneyText(m_preview, e.message(), m_services.currencies());
     }
 }
 
@@ -294,9 +299,9 @@ void CustomerPaymentDialog::save()
     in.method = PaymentMethod(m_method->currentData().toInt());
     in.note = m_note->text();
     in.billIds = chosenBills();
-    if (!readAmounts(&in.amountA, &in.amountB)) {
+    if (!readAmounts(&in)) {
         ui::setMessage(m_message, T("customerspage.check_amounts"));
-        m_amountA->setFocus();
+        m_amount[0]->setFocus();
         return;
     }
     try {
@@ -468,6 +473,7 @@ CustomersPage::CustomersPage(Services &services, QWidget *parent)
                                                      << T("customerspage.owes") << T("customerspage.credit")
                                                      << T("customerspage.oldest_unpaid") << T("customerspage.status"));
     m_table->setModel(m_model);
+    ui::colorMoney(m_table, m_services.currencies());
     outer->addWidget(m_table, 2);
 
     QHBoxLayout *buttons = new QHBoxLayout;
@@ -498,6 +504,7 @@ CustomersPage::CustomersPage(Services &services, QWidget *parent)
                                                            << T("customerspage.place") << T("customerspage.total")
                                                            << T("customerspage.still_owed"));
     m_unpaid->setModel(m_unpaidModel);
+    ui::colorMoney(m_unpaid, m_services.currencies());
     unpaidColumn->addWidget(m_unpaid, 1);
     details->addLayout(unpaidColumn, 1);
     QVBoxLayout *paymentsColumn = new QVBoxLayout;
@@ -509,6 +516,7 @@ CustomersPage::CustomersPage(Services &services, QWidget *parent)
                                                              << T("customerspage.method") << T("customerspage.used_on")
                                                              << T("customerspage.status"));
     m_payments->setModel(m_paymentsModel);
+    ui::colorMoney(m_payments, m_services.currencies());
     paymentsColumn->addWidget(m_payments, 1);
     QHBoxLayout *voidRow = new QHBoxLayout;
     m_voidReason = new QLineEdit;
@@ -572,8 +580,9 @@ void CustomersPage::refresh()
                 oldest = T("customerspage.date_and_age", b.oldestUnpaid.daysTo(today)).arg(toDateText(b.oldestUnpaid));
             QList<QStandardItem *> row;
             row << ui::cell(b.customer.name, false, b.customer.id) << ui::cell(b.customer.phone)
-                << ui::cell(b.owes() ? m_services.currencies().bothNative(b.owedA, b.owedB) : QString(), true)
-                << ui::cell(b.creditA != 0 || b.creditB != 0 ? m_services.currencies().bothNative(b.creditA, b.creditB)
+                << ui::cell(b.owes() ? m_services.currencies().bothNative(b.owedA, b.owedB, b.owedC) : QString(), true)
+                << ui::cell(b.creditA != 0 || b.creditB != 0 || b.creditC != 0
+                                ? m_services.currencies().bothNative(b.creditA, b.creditB, b.creditC)
                                                              : QString(),
                             true)
                 << ui::cell(oldest) << ui::cell(b.customer.active ? QString() : T("customerspage.inactive"));
@@ -627,8 +636,8 @@ void CustomersPage::customerChosen()
             m_unpaidModel->appendRow(QList<QStandardItem *>()
                                      << ui::cell(toDateText(b.date), false, b.id) << ui::cell(QString::number(b.number), true)
                                      << ui::cell(b.place())
-                                     << ui::cell(m_services.currencies().bothNative(b.totalA, b.totalB), true)
-                                     << ui::cell(m_services.currencies().bothNative(due.a, due.b), true));
+                                     << ui::cell(m_services.currencies().bothNative(b.totalA, b.totalB, b.totalC), true)
+                                     << ui::cell(m_services.currencies().bothNative(due.a, due.b, due.c), true));
         }
         for (const CustomerPayment &p : m_services.customers().payments(id)) {
             QStringList used;
@@ -636,7 +645,7 @@ void CustomersPage::customerChosen()
                 used << T("customerspage.bill_on").arg(a.billNumber).arg(toDateText(a.billDate));
             QList<QStandardItem *> row;
             row << ui::cell(toDateText(p.date), false, p.id)
-                << ui::cell(m_services.currencies().bothNative(p.amountA, p.amountB), true)
+                << ui::cell(m_services.currencies().bothNative(p.amountA, p.amountB, p.amountC), true)
                 << ui::cell(paymentMethodName(p.method)) << ui::cell(used.join(QStringLiteral("; ")))
                 << ui::cell(p.voided ? T("customerspage.voided_because").arg(p.voidReason) : QString());
             m_paymentsModel->appendRow(row);

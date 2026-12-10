@@ -402,19 +402,63 @@ ReportService::ReportService(Database &db, AuditLog &audit, Settings &settings, 
 {
 }
 
-QString ReportService::native(qint64 a, qint64 b) const
+QString ReportService::noRate() const
 {
-    return m_currencies.bothNative(a, b);
+    return T("currencies.no_rate").arg(m_show.symbol.isEmpty() ? m_show.code : m_show.symbol);
 }
 
-QString ReportService::revenueText(qint64 a, qint64 b, bool hasB) const
+QString ReportService::money(qint64 homeMinor) const
 {
-    return hasB ? native(a, b) : money(a);
+    qint64 value = 0;
+    if (!m_currencies.convertFromHome(homeMinor, m_show, m_asOf, &value))
+        return noRate();
+    return formatMoney(value, m_show);
 }
 
-QString ReportService::money(qint64 minor) const
+QString ReportService::debt(qint64 a, qint64 b, qint64 c) const
 {
-    return m_currencies.both(minor, m_asOf);
+    const int which = m_currencies.place(m_show.code);
+    if (which <= 0)
+        return formatMoney(a, m_show);
+    const qint64 kept = which == 1 ? b : c;
+    if (kept != 0 || a == 0)
+        return formatMoney(kept, m_show);
+    return money(a);
+}
+
+bool ReportService::receivedValue(qint64 a, qint64 b, qint64 c, qint64 *value) const
+{
+    const qint64 amounts[3] = { a, b, c };
+    const Currency in[3] = { m_currencies.home(), m_currencies.second(), m_currencies.third() };
+    qint64 sum = 0;
+    for (int i = 0; i < 3; ++i) {
+        if (amounts[i] == 0 || !in[i].isValid())
+            continue;
+        if (in[i].code == m_show.code) {
+            sum = checkedAdd(sum, amounts[i]);
+            continue;
+        }
+        qint64 home = 0, shown = 0;
+        if (!m_currencies.convertToHome(amounts[i], in[i], m_asOf, &home)
+            || !m_currencies.convertFromHome(home, m_show, m_asOf, &shown))
+            return false;
+        sum = checkedAdd(sum, shown);
+    }
+    *value = sum;
+    return true;
+}
+
+QString ReportService::received(qint64 a, qint64 b, qint64 c) const
+{
+    qint64 value = 0;
+    if (!receivedValue(a, b, c, &value))
+        return noRate();
+    return formatMoney(value, m_show);
+}
+
+QString ReportService::revenueText(qint64 a, qint64 b, qint64 c, bool asCharged) const
+{
+    return asCharged ? debt(a, b, c) : money(a);
 }
 
 Report ReportService::run(ReportId id, const ReportOptions &o) const
@@ -423,6 +467,10 @@ Report ReportService::run(ReportId id, const ReportOptions &o) const
     if (info.usesPeriod && !o.period.isValid())
         throw Error(T("reports.choose_period_whose_start_isn"));
     m_asOf = info.usesPeriod ? o.period.to : localToday(m_clock);
+    const Currency home = m_currencies.hasHome() ? m_currencies.home() : Currency();
+    const Currency choices[3] = { home, home.isValid() ? m_currencies.second() : Currency(),
+                                  home.isValid() ? m_currencies.third() : Currency() };
+    m_show = o.currency > 0 && o.currency < 3 && choices[o.currency].isValid() ? choices[o.currency] : home;
     Report r;
     switch (id) {
     case ReportId::SalesSummary:
@@ -483,6 +531,27 @@ Report ReportService::run(ReportId id, const ReportOptions &o) const
         r = customerBalances(o);
         break;
     }
+    // A chart of home amounts shows them in the chosen currency too.
+    if (!r.chart.currency.isEmpty() && r.chart.currency == home.code && m_show.code != home.code) {
+        for (QList<qint64> &series : r.chart.series) {
+            for (qint64 &value : series) {
+                qint64 shown = 0;
+                if (value != ReportChart::kNoValue)
+                    value = m_currencies.convertFromHome(value, m_show, m_asOf, &shown) ? shown : ReportChart::kNoValue;
+            }
+        }
+        r.chart.decimals = m_show.decimals;
+        r.chart.unit = m_show.symbol;
+        r.chart.currency = m_show.code;
+    }
+    if (home.isValid() && m_show.code != home.code) {
+        ExchangeRate rate;
+        if (m_currencies.rateOn(m_show.code, m_asOf, &rate))
+            r.notes << T("reports.shown_in").arg(m_show.name, toDateText(rate.date),
+                                                 m_currencies.describeRate(m_show.code, rate.rate));
+        else
+            r.notes << T("reports.shown_in_no_rate").arg(m_show.name, toDateText(m_asOf));
+    }
     r.title = QStringLiteral("%1 %2").arg(info.code, info.title);
     if (r.subtitle.isEmpty())
         r.subtitle = info.usesPeriod ? periodText(o.period)
@@ -496,7 +565,7 @@ SalesFigures ReportService::salesFigures(const QDate &from, const QDate &to) con
 {
     SalesFigures f;
     Query days(m_db, QStringLiteral("SELECT count(*), coalesce(sum(other_revenue), 0), coalesce(sum(other_revenue_b), 0), "
-                                    "coalesce(sum(source = 'sheet'), 0) FROM sales_days "
+                                    "coalesce(sum(source = 'sheet'), 0), coalesce(sum(other_revenue_c), 0) FROM sales_days "
                                     "WHERE business_date >= :from AND business_date <= :to"));
     bindPeriod(days, from, to);
     days.exec();
@@ -505,9 +574,11 @@ SalesFigures ReportService::salesFigures(const QDate &from, const QDate &to) con
         f.otherRevenue = days.int64(1);
         f.revenueB = days.int64(2);
         f.sheetDays = int(days.int64(3));
+        f.revenueC = days.int64(4);
     }
     Query lines(m_db, QStringLiteral("SELECT coalesce(sum(revenue), 0), coalesce(sum(cost), 0), "
-                                     "coalesce(sum(quantity), 0), coalesce(sum(revenue_b), 0) FROM sales_lines "
+                                     "coalesce(sum(quantity), 0), coalesce(sum(revenue_b), 0), "
+                                     "coalesce(sum(revenue_c), 0) FROM sales_lines "
                                      "WHERE business_date >= :from AND business_date <= :to"));
     bindPeriod(lines, from, to);
     lines.exec();
@@ -516,6 +587,7 @@ SalesFigures ReportService::salesFigures(const QDate &from, const QDate &to) con
         f.cost = lines.int64(1);
         f.portions = lines.int64(2);
         f.revenueB = checkedAdd(f.revenueB, lines.int64(3));
+        f.revenueC = checkedAdd(f.revenueC, lines.int64(4));
     }
     return f;
 }
@@ -741,7 +813,7 @@ Report ReportService::salesSummary(const ReportOptions &o) const
     const Currency home = m_currencies.home();
     struct Day
     {
-        qint64 other = 0, revenue = 0, cost = 0, portions = 0, otherB = 0, revenueB = 0;
+        qint64 other = 0, revenue = 0, cost = 0, portions = 0, otherB = 0, revenueB = 0, otherC = 0, revenueC = 0;
         int sheetDays = 0;
     };
     QMap<QDate, Day> days;
@@ -751,7 +823,8 @@ Report ReportService::salesSummary(const ReportOptions &o) const
                                  "(SELECT coalesce(sum(quantity), 0) FROM sales_lines l WHERE l.business_date = d.business_date), "
                                  "d.other_revenue_b, "
                                  "(SELECT coalesce(sum(revenue_b), 0) FROM sales_lines l WHERE l.business_date = d.business_date), "
-                                 "d.source = 'sheet' "
+                                 "d.source = 'sheet', d.other_revenue_c, "
+                                 "(SELECT coalesce(sum(revenue_c), 0) FROM sales_lines l WHERE l.business_date = d.business_date) "
                                  "FROM sales_days d WHERE d.business_date >= :from AND d.business_date <= :to"));
     bindPeriod(q, o.period.from, o.period.to);
     q.exec();
@@ -764,6 +837,8 @@ Report ReportService::salesSummary(const ReportOptions &o) const
         d.otherB = q.int64(5);
         d.revenueB = q.int64(6);
         d.sheetDays = int(q.int64(7));
+        d.otherC = q.int64(8);
+        d.revenueC = q.int64(9);
         days.insert(fromDateText(q.text(0)), d);
     }
 
@@ -778,6 +853,7 @@ Report ReportService::salesSummary(const ReportOptions &o) const
     r.chart.series << QList<qint64>();
     r.chart.decimals = home.decimals;
     r.chart.unit = home.symbol;
+    r.chart.currency = home.code;
     Day total;
     int totalDays = 0;
     for (QDate start = groupStart(o.period.from, o.grouping); start <= o.period.to;
@@ -793,13 +869,17 @@ Report ReportService::salesSummary(const ReportOptions &o) const
             sum.portions += it->portions;
             sum.otherB += it->otherB;
             sum.revenueB += it->revenueB;
+            sum.otherC += it->otherC;
+            sum.revenueC += it->revenueC;
             sum.sheetDays += it->sheetDays;
             ++entered;
         }
         const bool hasB = entered > 0 && sum.sheetDays == 0;
         s.addRow(QStringList() << groupLabel(start, o.grouping) << QString::number(entered) << QString::number(sum.portions)
-                               << revenueText(sum.revenue, sum.revenueB, hasB) << revenueText(sum.other, sum.otherB, hasB)
-                               << revenueText(sum.revenue + sum.other, sum.revenueB + sum.otherB, hasB)
+                               << revenueText(sum.revenue, sum.revenueB, sum.revenueC, hasB)
+                               << revenueText(sum.other, sum.otherB, sum.otherC, hasB)
+                               << revenueText(sum.revenue + sum.other, sum.revenueB + sum.otherB, sum.revenueC + sum.otherC,
+                                              hasB)
                                << money(sum.cost) << (sum.revenue > 0 ? pct(share(sum.cost, sum.revenue)) : QString()));
         r.chart.labels << groupLabel(start, o.grouping);
         r.chart.series[0] << sum.revenue + sum.other;
@@ -809,14 +889,17 @@ Report ReportService::salesSummary(const ReportOptions &o) const
         total.portions += sum.portions;
         total.otherB += sum.otherB;
         total.revenueB += sum.revenueB;
+        total.otherC += sum.otherC;
+        total.revenueC += sum.revenueC;
         total.sheetDays += sum.sheetDays;
         totalDays += entered;
     }
     const bool totalHasB = totalDays > 0 && total.sheetDays == 0;
     s.addRow(QStringList() << T("reports.total") << QString::number(totalDays) << QString::number(total.portions)
-                           << revenueText(total.revenue, total.revenueB, totalHasB)
-                           << revenueText(total.other, total.otherB, totalHasB)
-                           << revenueText(total.revenue + total.other, total.revenueB + total.otherB, totalHasB)
+                           << revenueText(total.revenue, total.revenueB, total.revenueC, totalHasB)
+                           << revenueText(total.other, total.otherB, total.otherC, totalHasB)
+                           << revenueText(total.revenue + total.other, total.revenueB + total.otherB,
+                                          total.revenueC + total.otherC, totalHasB)
                            << money(total.cost) << (total.revenue > 0 ? pct(share(total.cost, total.revenue)) : QString()),
              true);
     r.sections << s;
@@ -860,6 +943,7 @@ Report ReportService::dishPerformance(const ReportOptions &o) const
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
+    r.chart.currency = m_currencies.home().code;
     for (const DishFigures &d : dishes) {
         s.addRow(QStringList() << d.name << d.category << QString::number(d.portions) << money(d.revenue)
                                << pct(share(d.revenue, revenue)) << money(mulDiv(d.cost, 1, d.portions))
@@ -926,6 +1010,7 @@ Report ReportService::categoryPerformance(const ReportOptions &o) const
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
+    r.chart.currency = m_currencies.home().code;
     for (const QString &name : names) {
         const Category &c = byName[name];
         s.addRow(QStringList() << name << QString::number(c.dishes) << QString::number(c.portions) << money(c.revenue)
@@ -1057,6 +1142,7 @@ Report ReportService::stockOnHand(const ReportOptions &o) const
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
+    r.chart.currency = m_currencies.home().code;
     qint64 total = 0;
     int low = 0;
     for (auto it = groups.constBegin(); it != groups.constEnd(); ++it) {
@@ -1173,6 +1259,7 @@ Report ReportService::usage(const ReportOptions &o) const
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
+    r.chart.currency = m_currencies.home().code;
     qint64 total = 0;
     for (const Row &row : rows) {
         const Unit unit = row.ingredient.unit();
@@ -1299,6 +1386,7 @@ Report ReportService::waste(const ReportOptions &o) const
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
+    r.chart.currency = m_currencies.home().code;
     qint64 total = 0;
     {
         Query q(m_db, QStringLiteral("SELECT coalesce(r.name, ''), -sum(m.value), sum(CASE WHEN m.reverses_id IS NULL AND NOT "
@@ -1397,6 +1485,8 @@ Report ReportService::purchasePrices(const ReportOptions &o) const
         r.chart.title = T("reports.price_per_of").arg(unit.symbol, ingredient.name);
         r.chart.decimals = m_currencies.home().decimals;
         r.chart.unit = m_currencies.home().symbol;
+        r.chart.currency = m_currencies.home().code;
+    r.chart.currency = m_currencies.home().code;
         QList<QDate> dates;
         for (const Point &p : points) {
             if (!dates.contains(p.date))
@@ -1485,6 +1575,7 @@ Report ReportService::supplierRanking(const ReportOptions &o) const
     r.chart.series << QList<qint64>();
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
+    r.chart.currency = m_currencies.home().code;
     for (const SupplierFigures &f : figures) {
         QStringList owed;
         for (const SupplierBalance &b : m_payments.balances(f.supplierId))
@@ -1573,6 +1664,7 @@ Report ReportService::spendTrend(const ReportOptions &o) const
     r.chart.title = T("reports.monthly_spend_of_top_suppliers");
     r.chart.decimals = m_currencies.home().decimals;
     r.chart.unit = m_currencies.home().symbol;
+    r.chart.currency = m_currencies.home().code;
     for (const QDate &m : months)
         r.chart.labels << groupLabel(m, Grouping::Month);
     QMap<QString, qint64> monthTotals;
@@ -1711,24 +1803,28 @@ Report ReportService::customerStatement(const ReportOptions &o) const
               << T("reports.still_owed") << T("reports.credit");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0 << 1);
     s.addRow(QStringList() << toDateText(o.period.from) << st.opening.description << QString() << QString()
-                           << native(st.opening.owedA, st.opening.owedB)
-                           << native(st.opening.creditA, st.opening.creditB),
+                           << debt(st.opening.owedA, st.opening.owedB, st.opening.owedC)
+                           << received(st.opening.creditA, st.opening.creditB, st.opening.creditC),
              true);
     CustomerStatementLine last = st.opening;
     for (const CustomerStatementLine &line : st.lines) {
         const bool charged = line.kind == CustomerStatementLine::Bill;
         s.addRow(QStringList() << toDateText(line.date) << line.description
-                               << (charged ? native(line.chargedA, line.chargedB) : QString())
-                               << (line.paidA != 0 || line.paidB != 0 ? native(line.paidA, line.paidB) : QString())
-                               << native(line.owedA, line.owedB) << native(line.creditA, line.creditB));
+                               << (charged ? debt(line.chargedA, line.chargedB, line.chargedC) : QString())
+                               << (line.paidA != 0 || line.paidB != 0 || line.paidC != 0
+                                       ? received(line.paidA, line.paidB, line.paidC)
+                                       : QString())
+                               << debt(line.owedA, line.owedB, line.owedC)
+                               << received(line.creditA, line.creditB, line.creditC));
         last = line;
     }
     s.addRow(QStringList() << toDateText(o.period.to) << T("reports.closing_balance") << QString() << QString()
-                           << native(last.owedA, last.owedB) << native(last.creditA, last.creditB),
+                           << debt(last.owedA, last.owedB, last.owedC)
+                           << received(last.creditA, last.creditB, last.creditC),
              true);
     r.sections << s;
-    r.summary << T("reports.customer_owes").arg(native(last.owedA, last.owedB))
-              << T("reports.customer_credit").arg(native(last.creditA, last.creditB));
+    r.summary << T("reports.customer_owes").arg(debt(last.owedA, last.owedB, last.owedC))
+              << T("reports.customer_credit").arg(received(last.creditA, last.creditB, last.creditC));
     if (!st.customer.phone.isEmpty() || !st.customer.contact.isEmpty())
         r.summary << QStringList({ st.customer.phone, st.customer.contact }).join(QStringLiteral("  ")).trimmed();
     r.notes << T("reports.customer_statement_note");
@@ -1745,6 +1841,7 @@ Report ReportService::salesByRoom(const ReportOptions &o) const
         int bills = 0;
         qint64 a = 0;
         qint64 b = 0;
+        qint64 c = 0;
     };
     const QString none = T("reports.no_room");
     QStringList order;
@@ -1753,7 +1850,7 @@ Report ReportService::salesByRoom(const ReportOptions &o) const
     order << none;
     QMap<QString, Sum> byRoom;
     QMap<QDate, QMap<QString, Sum>> byDay;
-    Query q(m_db, QStringLiteral("SELECT b.business_date, r.name, b.total_a, b.total_b FROM bills b LEFT JOIN rooms r "
+    Query q(m_db, QStringLiteral("SELECT b.business_date, r.name, b.total_a, b.total_b, b.total_c FROM bills b LEFT JOIN rooms r "
                                  "ON r.id = b.room_id WHERE b.cancelled = 0 AND b.business_date >= :from AND "
                                  "b.business_date <= :to"));
     bindPeriod(q, o.period.from, o.period.to);
@@ -1766,6 +1863,7 @@ Report ReportService::salesByRoom(const ReportOptions &o) const
             ++s->bills;
             s->a = checkedAdd(s->a, q.int64(2));
             s->b = checkedAdd(s->b, q.int64(3));
+            s->c = checkedAdd(s->c, q.int64(4));
         }
     }
     QStringList shown;
@@ -1782,13 +1880,15 @@ Report ReportService::salesByRoom(const ReportOptions &o) const
     totals.numeric = numericColumns(totals.columns.size(), QList<int>() << 0);
     for (const QString &room : shown) {
         const Sum &s = byRoom[room];
-        totals.addRow(QStringList() << room << QString::number(s.bills) << native(s.a, s.b)
+        totals.addRow(QStringList() << room << QString::number(s.bills) << debt(s.a, s.b, s.c)
                                     << (all.a > 0 ? pct(share(s.a, all.a)) : QString())
-                                    << native(mulDiv(s.a, 1, s.bills), mulDiv(s.b, 1, s.bills)));
+                                    << debt(mulDiv(s.a, 1, s.bills), mulDiv(s.b, 1, s.bills), mulDiv(s.c, 1, s.bills)));
     }
-    totals.addRow(QStringList() << T("reports.total") << QString::number(all.bills) << native(all.a, all.b)
+    totals.addRow(QStringList() << T("reports.total") << QString::number(all.bills) << debt(all.a, all.b, all.c)
                                 << QString()
-                                << (all.bills > 0 ? native(mulDiv(all.a, 1, all.bills), mulDiv(all.b, 1, all.bills)) : QString()),
+                                << (all.bills > 0 ? debt(mulDiv(all.a, 1, all.bills), mulDiv(all.b, 1, all.bills),
+                                                         mulDiv(all.c, 1, all.bills))
+                                                  : QString()),
                   true);
     r.sections << totals;
 
@@ -1797,12 +1897,13 @@ Report ReportService::salesByRoom(const ReportOptions &o) const
     detail.columns << T("reports.period") << T("reports.room") << T("reports.bills") << T("reports.revenue");
     detail.numeric = numericColumns(detail.columns.size(), QList<int>() << 0 << 1);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = T("reports.revenue_by_room").arg(home.code);
+    r.chart.title = T("reports.revenue_by_room").arg(m_show.name);
     r.chart.seriesNames = shown;
     for (int i = 0; i < shown.size(); ++i)
         r.chart.series << QList<qint64>();
     r.chart.decimals = home.decimals;
     r.chart.unit = home.symbol;
+    r.chart.currency = home.code;
     for (QDate start = groupStart(o.period.from, o.grouping); start <= o.period.to;
          start = nextGroupStart(start, o.grouping)) {
         const QDate end = nextGroupStart(start, o.grouping).addDays(-1);
@@ -1814,6 +1915,7 @@ Report ReportService::salesByRoom(const ReportOptions &o) const
                 s.bills += room->bills;
                 s.a = checkedAdd(s.a, room->a);
                 s.b = checkedAdd(s.b, room->b);
+                s.c = checkedAdd(s.c, room->c);
             }
         }
         r.chart.labels << groupLabel(start, o.grouping);
@@ -1822,13 +1924,13 @@ Report ReportService::salesByRoom(const ReportOptions &o) const
             r.chart.series[i] << s.a;
             if (s.bills > 0)
                 detail.addRow(QStringList() << groupLabel(start, o.grouping) << shown.at(i) << QString::number(s.bills)
-                                            << native(s.a, s.b));
+                                            << debt(s.a, s.b, s.c));
         }
     }
     r.sections << detail;
     if (shown.isEmpty())
         r.chart.kind = ReportChart::None;
-    r.summary << T("reports.bills_in_period", all.bills).arg(native(all.a, all.b));
+    r.summary << T("reports.bills_in_period", all.bills).arg(debt(all.a, all.b, all.c));
     r.notes << T("reports.sales_by_room_note");
     return r;
 }
@@ -1840,12 +1942,14 @@ Report ReportService::moneyReceived(const ReportOptions &o) const
     const Currency home = m_currencies.home();
     struct Sum
     {
-        qint64 billA = 0, billB = 0, payA = 0, payB = 0;
+        qint64 billA = 0, billB = 0, billC = 0, payA = 0, payB = 0, payC = 0;
         qint64 a() const { return checkedAdd(billA, payA); }
         qint64 b() const { return checkedAdd(billB, payB); }
+        qint64 c() const { return checkedAdd(billC, payC); }
     };
     QMap<QDate, Sum> days;
-    Query bills(m_db, QStringLiteral("SELECT business_date, coalesce(sum(paid_a), 0), coalesce(sum(paid_b), 0) FROM bills "
+    Query bills(m_db, QStringLiteral("SELECT business_date, coalesce(sum(paid_a), 0), coalesce(sum(paid_b), 0), "
+                                     "coalesce(sum(paid_c), 0) FROM bills "
                                      "WHERE cancelled = 0 AND business_date >= :from AND business_date <= :to "
                                      "GROUP BY business_date"));
     bindPeriod(bills, o.period.from, o.period.to);
@@ -1854,9 +1958,10 @@ Report ReportService::moneyReceived(const ReportOptions &o) const
         Sum &s = days[fromDateText(bills.text(0))];
         s.billA = bills.int64(1);
         s.billB = bills.int64(2);
+        s.billC = bills.int64(3);
     }
-    Query payments(m_db, QStringLiteral("SELECT payment_date, coalesce(sum(amount_a), 0), coalesce(sum(amount_b), 0) "
-                                        "FROM customer_payments WHERE voided = 0 AND payment_date >= :from AND "
+    Query payments(m_db, QStringLiteral("SELECT payment_date, coalesce(sum(amount_a), 0), coalesce(sum(amount_b), 0), "
+                                        "coalesce(sum(amount_c), 0) FROM customer_payments WHERE voided = 0 AND payment_date >= :from AND "
                                         "payment_date <= :to GROUP BY payment_date"));
     bindPeriod(payments, o.period.from, o.period.to);
     payments.exec();
@@ -1864,6 +1969,7 @@ Report ReportService::moneyReceived(const ReportOptions &o) const
         Sum &s = days[fromDateText(payments.text(0))];
         s.payA = payments.int64(1);
         s.payB = payments.int64(2);
+        s.payC = payments.int64(3);
     }
 
     Report r;
@@ -1872,11 +1978,12 @@ Report ReportService::moneyReceived(const ReportOptions &o) const
               << T("reports.total_received");
     s.numeric = numericColumns(s.columns.size(), QList<int>() << 0);
     r.chart.kind = ReportChart::Bars;
-    r.chart.title = T("reports.received_in").arg(home.code);
+    r.chart.title = T("reports.received_in").arg(m_show.name);
     r.chart.seriesNames << T("reports.paid_with_bills") << T("reports.customer_payments");
     r.chart.series << QList<qint64>() << QList<qint64>();
-    r.chart.decimals = home.decimals;
-    r.chart.unit = home.symbol;
+    r.chart.decimals = m_show.decimals;
+    r.chart.unit = m_show.symbol;
+    r.chart.currency = m_show.code; // already in the chosen currency
     Sum total;
     for (QDate start = groupStart(o.period.from, o.grouping); start <= o.period.to;
          start = nextGroupStart(start, o.grouping)) {
@@ -1886,21 +1993,26 @@ Report ReportService::moneyReceived(const ReportOptions &o) const
              ++it) {
             sum.billA = checkedAdd(sum.billA, it->billA);
             sum.billB = checkedAdd(sum.billB, it->billB);
+            sum.billC = checkedAdd(sum.billC, it->billC);
             sum.payA = checkedAdd(sum.payA, it->payA);
             sum.payB = checkedAdd(sum.payB, it->payB);
+            sum.payC = checkedAdd(sum.payC, it->payC);
         }
-        s.addRow(QStringList() << groupLabel(start, o.grouping) << native(sum.billA, sum.billB)
-                               << native(sum.payA, sum.payB) << native(sum.a(), sum.b()));
+        s.addRow(QStringList() << groupLabel(start, o.grouping) << received(sum.billA, sum.billB, sum.billC)
+                               << received(sum.payA, sum.payB, sum.payC) << received(sum.a(), sum.b(), sum.c()));
         r.chart.labels << groupLabel(start, o.grouping);
-        r.chart.series[0] << sum.billA;
-        r.chart.series[1] << sum.payA;
+        qint64 value = 0;
+        r.chart.series[0] << (receivedValue(sum.billA, sum.billB, sum.billC, &value) ? value : ReportChart::kNoValue);
+        r.chart.series[1] << (receivedValue(sum.payA, sum.payB, sum.payC, &value) ? value : ReportChart::kNoValue);
         total.billA = checkedAdd(total.billA, sum.billA);
         total.billB = checkedAdd(total.billB, sum.billB);
+        total.billC = checkedAdd(total.billC, sum.billC);
         total.payA = checkedAdd(total.payA, sum.payA);
         total.payB = checkedAdd(total.payB, sum.payB);
+        total.payC = checkedAdd(total.payC, sum.payC);
     }
-    s.addRow(QStringList() << T("reports.total") << native(total.billA, total.billB) << native(total.payA, total.payB)
-                           << native(total.a(), total.b()),
+    s.addRow(QStringList() << T("reports.total") << received(total.billA, total.billB, total.billC)
+                           << received(total.payA, total.payB, total.payC) << received(total.a(), total.b(), total.c()),
              true);
     r.sections << s;
 
@@ -1909,18 +2021,19 @@ Report ReportService::moneyReceived(const ReportOptions &o) const
     methods.title = T("reports.customer_payments_by_method");
     methods.columns << T("reports.method") << T("reports.payments") << T("reports.amount");
     methods.numeric = numericColumns(methods.columns.size(), QList<int>() << 0);
-    Query byMethod(m_db, QStringLiteral("SELECT method, count(*), coalesce(sum(amount_a), 0), coalesce(sum(amount_b), 0) "
-                                        "FROM customer_payments WHERE voided = 0 AND payment_date >= :from AND "
+    Query byMethod(m_db, QStringLiteral("SELECT method, count(*), coalesce(sum(amount_a), 0), coalesce(sum(amount_b), 0), "
+                                        "coalesce(sum(amount_c), 0) FROM customer_payments WHERE voided = 0 AND payment_date >= :from AND "
                                         "payment_date <= :to GROUP BY method ORDER BY sum(amount_a) DESC"));
     bindPeriod(byMethod, o.period.from, o.period.to);
     byMethod.exec();
     while (byMethod.next())
         methods.addRow(QStringList() << paymentMethodName(paymentMethodFromCode(byMethod.text(0)))
-                                     << QString::number(byMethod.int64(1)) << native(byMethod.int64(2), byMethod.int64(3)));
+                                     << QString::number(byMethod.int64(1))
+                                     << received(byMethod.int64(2), byMethod.int64(3), byMethod.int64(4)));
     if (!methods.rows.isEmpty())
         r.sections << methods;
 
-    r.summary << T("reports.received_total").arg(native(total.a(), total.b()));
+    r.summary << T("reports.received_total").arg(received(total.a(), total.b(), total.c()));
     r.notes << T("reports.money_received_note");
     return r;
 }
@@ -1933,7 +2046,8 @@ Report ReportService::customerBalances(const ReportOptions &o) const
     struct Row
     {
         CustomerBalance now;
-        qint64 chargedA = 0, chargedB = 0, paidA = 0, paidB = 0, owedA = 0, owedB = 0, creditA = 0, creditB = 0;
+        qint64 chargedA = 0, chargedB = 0, chargedC = 0, paidA = 0, paidB = 0, paidC = 0, owedA = 0, owedB = 0, owedC = 0,
+               creditA = 0, creditB = 0, creditC = 0;
     };
     QList<Row> rows;
     for (const Customer &c : m_customers.customers(true)) {
@@ -1948,16 +2062,20 @@ Report ReportService::customerBalances(const ReportOptions &o) const
             if (line.kind == CustomerStatementLine::Bill) {
                 row.chargedA = checkedAdd(row.chargedA, line.chargedA);
                 row.chargedB = checkedAdd(row.chargedB, line.chargedB);
+                row.chargedC = checkedAdd(row.chargedC, line.chargedC);
             }
             row.paidA = checkedAdd(row.paidA, line.paidA);
             row.paidB = checkedAdd(row.paidB, line.paidB);
+            row.paidC = checkedAdd(row.paidC, line.paidC);
         }
         row.owedA = end.owedA;
         row.owedB = end.owedB;
+        row.owedC = end.owedC;
         row.creditA = end.creditA;
         row.creditB = end.creditB;
-        const bool active = !st.lines.isEmpty() || row.owedA != 0 || row.owedB != 0 || row.creditA != 0
-            || row.creditB != 0 || row.now.owes();
+        row.creditC = end.creditC;
+        const bool active = !st.lines.isEmpty() || row.owedA != 0 || row.owedB != 0 || row.owedC != 0 || row.creditA != 0
+            || row.creditB != 0 || row.creditC != 0 || row.now.owes();
         if (active)
             rows << row;
     }
@@ -1980,31 +2098,37 @@ Report ReportService::customerBalances(const ReportOptions &o) const
     for (const Row &row : rows) {
         const QDate oldest = row.now.oldestUnpaid;
         const qint64 age = oldest.isValid() ? oldest.daysTo(today) : 0;
-        if (row.owedA != 0 || row.owedB != 0)
+        if (row.owedA != 0 || row.owedB != 0 || row.owedC != 0)
             ++owing;
         if (oldest.isValid() && age > 30)
             ++overdue;
         s.addRow(QStringList() << (row.now.customer.active ? row.now.customer.name
                                                            : T("reports.inactive_customer").arg(row.now.customer.name))
-                               << row.now.customer.phone << native(row.chargedA, row.chargedB)
-                               << native(row.paidA, row.paidB) << native(row.owedA, row.owedB)
-                               << native(row.creditA, row.creditB) << (oldest.isValid() ? toDateText(oldest) : QString())
+                               << row.now.customer.phone << debt(row.chargedA, row.chargedB, row.chargedC)
+                               << received(row.paidA, row.paidB, row.paidC) << debt(row.owedA, row.owedB, row.owedC)
+                               << received(row.creditA, row.creditB, row.creditC)
+                               << (oldest.isValid() ? toDateText(oldest) : QString())
                                << (oldest.isValid() ? QString::number(age) : QString()));
         total.chargedA = checkedAdd(total.chargedA, row.chargedA);
         total.chargedB = checkedAdd(total.chargedB, row.chargedB);
+        total.chargedC = checkedAdd(total.chargedC, row.chargedC);
         total.paidA = checkedAdd(total.paidA, row.paidA);
         total.paidB = checkedAdd(total.paidB, row.paidB);
+        total.paidC = checkedAdd(total.paidC, row.paidC);
         total.owedA = checkedAdd(total.owedA, row.owedA);
         total.owedB = checkedAdd(total.owedB, row.owedB);
+        total.owedC = checkedAdd(total.owedC, row.owedC);
         total.creditA = checkedAdd(total.creditA, row.creditA);
         total.creditB = checkedAdd(total.creditB, row.creditB);
+        total.creditC = checkedAdd(total.creditC, row.creditC);
     }
-    s.addRow(QStringList() << T("reports.total") << QString() << native(total.chargedA, total.chargedB)
-                           << native(total.paidA, total.paidB) << native(total.owedA, total.owedB)
-                           << native(total.creditA, total.creditB) << QString() << QString(),
+    s.addRow(QStringList() << T("reports.total") << QString() << debt(total.chargedA, total.chargedB, total.chargedC)
+                           << received(total.paidA, total.paidB, total.paidC)
+                           << debt(total.owedA, total.owedB, total.owedC)
+                           << received(total.creditA, total.creditB, total.creditC) << QString() << QString(),
              true);
     r.sections << s;
-    r.summary << T("reports.customers_owing", owing).arg(native(total.owedA, total.owedB))
+    r.summary << T("reports.customers_owing", owing).arg(debt(total.owedA, total.owedB, total.owedC))
               << T("reports.customers_overdue", overdue);
     r.notes << T("reports.customer_balances_note");
     return r;
@@ -2050,6 +2174,7 @@ Dashboard ReportService::dashboard() const
     auto current = [](RevenueComparison *c, const SalesFigures &f) {
         c->current = f.revenue();
         c->currentB = f.revenueB;
+        c->currentC = f.revenueC;
         c->currentHasB = f.hasRevenueB();
     };
     current(&d.today, salesFigures(today, today));

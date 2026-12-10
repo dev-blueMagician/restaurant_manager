@@ -30,6 +30,14 @@ qint64 CustomerPayment::usedA() const
     return sum;
 }
 
+qint64 CustomerPayment::usedC() const
+{
+    qint64 sum = 0;
+    for (const CustomerAllocation &a : allocations)
+        sum = checkedAdd(sum, a.amountC);
+    return sum;
+}
+
 qint64 CustomerPayment::usedB() const
 {
     qint64 sum = 0;
@@ -171,6 +179,7 @@ CustomerBalance CustomerService::balance(qint64 customerId) const
         const BillDue due = b.due();
         balance.owedA = checkedAdd(balance.owedA, due.a);
         balance.owedB = checkedAdd(balance.owedB, due.b);
+        balance.owedC = checkedAdd(balance.owedC, due.c);
         if (balance.unpaidBills++ == 0)
             balance.oldestUnpaid = b.date;
     }
@@ -178,15 +187,20 @@ CustomerBalance CustomerService::balance(qint64 customerId) const
                                  "customer_allocations a JOIN customer_payments x ON x.id = a.payment_id WHERE "
                                  "x.customer_id = :id1 AND x.voided = 0), 0), COALESCE(SUM(p.amount_b), 0) - "
                                  "COALESCE((SELECT SUM(a.amount_b) FROM customer_allocations a JOIN customer_payments x "
-                                 "ON x.id = a.payment_id WHERE x.customer_id = :id2 AND x.voided = 0), 0) "
+                                 "ON x.id = a.payment_id WHERE x.customer_id = :id2 AND x.voided = 0), 0), "
+                                 "COALESCE(SUM(p.amount_c), 0) - COALESCE((SELECT SUM(a.amount_c) FROM customer_allocations a "
+                                 "JOIN customer_payments x ON x.id = a.payment_id WHERE x.customer_id = :id4 AND "
+                                 "x.voided = 0), 0) "
                                  "FROM customer_payments p WHERE p.customer_id = :id3 AND p.voided = 0"));
     q.bind(QStringLiteral(":id1"), customerId);
     q.bind(QStringLiteral(":id2"), customerId);
     q.bind(QStringLiteral(":id3"), customerId);
+    q.bind(QStringLiteral(":id4"), customerId);
     q.exec();
     if (q.next()) {
         balance.creditA = q.int64(0);
         balance.creditB = q.int64(1);
+        balance.creditC = q.int64(2);
     }
     return balance;
 }
@@ -202,7 +216,8 @@ QList<CustomerBalance> CustomerService::balances(bool includeInactive) const
 // --- Payments (FR-K3) ---
 
 QList<CustomerAllocation> CustomerService::planFor(const QList<qint64> &billIds, qint64 customerId, qint64 amountA,
-                                                   qint64 amountB, qint64 *leftA, qint64 *leftB) const
+                                                   qint64 amountB, qint64 amountC, qint64 *leftA, qint64 *leftB,
+                                                   qint64 *leftC) const
 {
     QList<Bill> bills;
     if (billIds.isEmpty()) {
@@ -216,11 +231,12 @@ QList<CustomerAllocation> CustomerService::planFor(const QList<qint64> &billIds,
         }
     }
     QList<CustomerAllocation> plan;
-    qint64 a = amountA, b = amountB;
+    qint64 a = amountA, b = amountB, c = amountC;
     for (const Bill &bill : bills) {
-        qint64 takeA = 0, takeB = 0;
-        payTowards(bill.totalA, bill.totalB, bill.paidA(), bill.paidB(), a, b, &takeA, &takeB);
-        if (takeA == 0 && takeB == 0)
+        qint64 takeA = 0, takeB = 0, takeC = 0;
+        payTowards(bill.totalA, bill.totalB, bill.totalC, bill.paidA(), bill.paidB(), bill.paidC(), a, b, c, &takeA,
+                   &takeB, &takeC);
+        if (takeA == 0 && takeB == 0 && takeC == 0)
             continue;
         CustomerAllocation allocation;
         allocation.billId = bill.id;
@@ -228,21 +244,26 @@ QList<CustomerAllocation> CustomerService::planFor(const QList<qint64> &billIds,
         allocation.billNumber = bill.number;
         allocation.amountA = takeA;
         allocation.amountB = takeB;
+        allocation.amountC = takeC;
         plan << allocation;
         a -= takeA;
         b -= takeB;
+        c -= takeC;
     }
     if (leftA)
         *leftA = a;
     if (leftB)
         *leftB = b;
+    if (leftC)
+        *leftC = c;
     return plan;
 }
 
-QList<CustomerAllocation> CustomerService::plan(const CustomerPaymentInput &input, qint64 *leftA, qint64 *leftB) const
+QList<CustomerAllocation> CustomerService::plan(const CustomerPaymentInput &input, qint64 *leftA, qint64 *leftB,
+                                                qint64 *leftC) const
 {
-    return planFor(input.billIds, input.customerId, qMax<qint64>(0, input.amountA), qMax<qint64>(0, input.amountB), leftA,
-                   leftB);
+    return planFor(input.billIds, input.customerId, qMax<qint64>(0, input.amountA), qMax<qint64>(0, input.amountB),
+                   qMax<qint64>(0, input.amountC), leftA, leftB, leftC);
 }
 
 qint64 CustomerService::takePayment(const CustomerPaymentInput &input)
@@ -252,25 +273,28 @@ qint64 CustomerService::takePayment(const CustomerPaymentInput &input)
         throw Error(T("customers.choose_date"));
     if (input.date > localToday(m_clock))
         throw Error(T("customers.payment_future"));
-    if (input.amountA < 0 || input.amountB < 0)
+    if (input.amountA < 0 || input.amountB < 0 || input.amountC < 0)
         throw Error(T("customers.amount_below_zero"));
-    if (input.amountA == 0 && input.amountB == 0)
+    if (input.amountA == 0 && input.amountB == 0 && input.amountC == 0)
         throw Error(T("customers.enter_amount"));
     const Currency home = m_currencies.home();
     const Currency second = m_currencies.second();
-    if (input.amountB > 0 && !second.isValid())
+    const Currency third = m_currencies.third();
+    if ((input.amountB > 0 && !second.isValid()) || (input.amountC > 0 && !third.isValid()))
         throw Error(T("bills.no_second_currency"));
     const QString note = input.note.simplified();
     if (note.size() > 500)
         throw Error(T("customers.note_too_long"));
 
     Transaction transaction(m_db);
-    Query q(m_db, QStringLiteral("INSERT INTO customer_payments (customer_id, payment_date, amount_a, amount_b, method, note, "
-                                 "created_by, created_at) VALUES (:customer, :date, :a, :b, :method, :note, :user, :now)"));
+    Query q(m_db, QStringLiteral("INSERT INTO customer_payments (customer_id, payment_date, amount_a, amount_b, amount_c, method, "
+                                 "note, created_by, created_at) VALUES (:customer, :date, :a, :b, :c, :method, :note, :user, "
+                                 ":now)"));
     q.bind(QStringLiteral(":customer"), c.id);
     q.bind(QStringLiteral(":date"), toDateText(input.date));
     q.bind(QStringLiteral(":a"), input.amountA);
     q.bind(QStringLiteral(":b"), input.amountB);
+    q.bind(QStringLiteral(":c"), input.amountC);
     q.bind(QStringLiteral(":method"), paymentMethodCode(input.method));
     q.bind(QStringLiteral(":note"), note);
     q.bind(QStringLiteral(":user"), m_account.username());
@@ -281,13 +305,15 @@ qint64 CustomerService::takePayment(const CustomerPaymentInput &input)
         // The oldest bills first; any other unused credit of the customer is used too.
         m_bills.settle(c.id);
     } else {
-        for (const CustomerAllocation &a : planFor(input.billIds, c.id, input.amountA, input.amountB, nullptr, nullptr)) {
+        for (const CustomerAllocation &a : planFor(input.billIds, c.id, input.amountA, input.amountB, input.amountC,
+                                                   nullptr, nullptr, nullptr)) {
             Query insert(m_db, QStringLiteral("INSERT INTO customer_allocations (payment_id, bill_id, amount_a, amount_b, "
-                                              "created_at) VALUES (:payment, :bill, :a, :b, :now)"));
+                                              "amount_c, created_at) VALUES (:payment, :bill, :a, :b, :c, :now)"));
             insert.bind(QStringLiteral(":payment"), id);
             insert.bind(QStringLiteral(":bill"), a.billId);
             insert.bind(QStringLiteral(":a"), a.amountA);
             insert.bind(QStringLiteral(":b"), a.amountB);
+            insert.bind(QStringLiteral(":c"), a.amountC);
             insert.bind(QStringLiteral(":now"), toIsoUtc(m_clock.nowUtc()));
             insert.exec();
         }
@@ -295,6 +321,8 @@ qint64 CustomerService::takePayment(const CustomerPaymentInput &input)
     QString amount = formatMoney(input.amountA, home, MoneyLabel::Code);
     if (second.isValid())
         amount += QStringLiteral(" | ") + formatMoney(input.amountB, second, MoneyLabel::Code);
+    if (third.isValid())
+        amount += QStringLiteral(" | ") + formatMoney(input.amountC, third, MoneyLabel::Code);
     m_audit.record(audit::CustomerPaymentRecorded,
                    QStringLiteral("%1 from %2 on %3 by %4.")
                        .arg(amount, c.label(), toDateText(input.date), paymentMethodCode(input.method)),
@@ -334,7 +362,7 @@ QList<CustomerPayment> CustomerService::readPayments(const QString &where, qint6
                                                      const QDate &to) const
 {
     Query q(m_db, QStringLiteral("SELECT p.id, p.customer_id, c.name, p.payment_date, p.amount_a, p.amount_b, p.method, "
-                                 "p.note, p.voided, p.void_reason, p.created_by FROM customer_payments p JOIN customers c "
+                                 "p.note, p.voided, p.void_reason, p.created_by, p.amount_c FROM customer_payments p JOIN customers c "
                                  "ON c.id = p.customer_id WHERE ")
                       + where + QStringLiteral(" ORDER BY p.payment_date, p.id"));
     if (where.contains(QLatin1String(":id")))
@@ -358,10 +386,11 @@ QList<CustomerPayment> CustomerService::readPayments(const QString &where, qint6
         p.voided = q.int64(8) != 0;
         p.voidReason = q.text(9);
         p.createdBy = q.text(10);
+        p.amountC = q.int64(11);
         list << p;
     }
     for (CustomerPayment &p : list) {
-        Query a(m_db, QStringLiteral("SELECT a.bill_id, b.business_date, b.number, a.amount_a, a.amount_b FROM "
+        Query a(m_db, QStringLiteral("SELECT a.bill_id, b.business_date, b.number, a.amount_a, a.amount_b, a.amount_c FROM "
                                      "customer_allocations a JOIN bills b ON b.id = a.bill_id WHERE a.payment_id = :id "
                                      "ORDER BY a.id"));
         a.bind(QStringLiteral(":id"), p.id);
@@ -373,6 +402,7 @@ QList<CustomerPayment> CustomerService::readPayments(const QString &where, qint6
             allocation.billNumber = int(a.int64(2));
             allocation.amountA = a.int64(3);
             allocation.amountB = a.int64(4);
+            allocation.amountC = a.int64(5);
             p.allocations << allocation;
         }
     }
@@ -432,8 +462,12 @@ CustomerStatement CustomerService::statement(qint64 customerId, const QDate &fro
 
     // Bills seen so far, with what had been paid on them by then; payments for bills not seen yet are credit.
     QMap<qint64, Bill> seen;
-    QMap<qint64, QPair<qint64, qint64>> pending;
-    qint64 creditA = 0, creditB = 0;
+    struct Three
+    {
+        qint64 a = 0, b = 0, c = 0;
+    };
+    QMap<qint64, Three> pending;
+    qint64 creditA = 0, creditB = 0, creditC = 0;
     for (const Event &e : events) {
         CustomerStatementLine line;
         line.date = e.date;
@@ -446,19 +480,24 @@ CustomerStatement CustomerService::statement(qint64 customerId, const QDate &fro
                 line.description += QStringLiteral(", ") + b.place();
             line.chargedA = b.totalA;
             line.chargedB = b.totalB;
+            line.chargedC = b.totalC;
             line.paidA = b.paidNowA;
             line.paidB = b.paidNowB;
+            line.paidC = b.paidNowC;
             line.counts = !b.cancelled;
             if (b.cancelled) {
                 line.description += QStringLiteral(" ") + T("customers.cancelled_because").arg(b.cancelReason);
             } else {
                 b.paidLaterA = 0;
                 b.paidLaterB = 0;
-                const QPair<qint64, qint64> early = pending.take(b.id);
-                b.paidLaterA += early.first;
-                b.paidLaterB += early.second;
-                creditA -= early.first;
-                creditB -= early.second;
+                b.paidLaterC = 0;
+                const Three early = pending.take(b.id);
+                b.paidLaterA += early.a;
+                b.paidLaterB += early.b;
+                b.paidLaterC += early.c;
+                creditA -= early.a;
+                creditB -= early.b;
+                creditC -= early.c;
                 seen.insert(b.id, b);
             }
         } else {
@@ -470,21 +509,26 @@ CustomerStatement CustomerService::statement(qint64 customerId, const QDate &fro
                 line.description += QStringLiteral(": ") + p.note;
             line.paidA = p.amountA;
             line.paidB = p.amountB;
+            line.paidC = p.amountC;
             line.counts = !p.voided;
             if (p.voided) {
                 line.description += QStringLiteral(" ") + T("customers.voided_because").arg(p.voidReason);
             } else {
                 creditA += p.amountA;
                 creditB += p.amountB;
+                creditC += p.amountC;
                 for (const CustomerAllocation &a : p.allocations) {
                     if (seen.contains(a.billId)) {
                         seen[a.billId].paidLaterA += a.amountA;
                         seen[a.billId].paidLaterB += a.amountB;
+                        seen[a.billId].paidLaterC += a.amountC;
                         creditA -= a.amountA;
                         creditB -= a.amountB;
+                        creditC -= a.amountC;
                     } else {
-                        pending[a.billId].first += a.amountA;
-                        pending[a.billId].second += a.amountB;
+                        pending[a.billId].a += a.amountA;
+                        pending[a.billId].b += a.amountB;
+                        pending[a.billId].c += a.amountC;
                     }
                 }
             }
@@ -493,14 +537,18 @@ CustomerStatement CustomerService::statement(qint64 customerId, const QDate &fro
             const BillDue due = b.due();
             line.owedA = checkedAdd(line.owedA, due.a);
             line.owedB = checkedAdd(line.owedB, due.b);
+            line.owedC = checkedAdd(line.owedC, due.c);
         }
         line.creditA = creditA;
         line.creditB = creditB;
+        line.creditC = creditC;
         if (e.date < from) {
             st.opening.owedA = line.owedA;
             st.opening.owedB = line.owedB;
+            st.opening.owedC = line.owedC;
             st.opening.creditA = line.creditA;
             st.opening.creditB = line.creditB;
+            st.opening.creditC = line.creditC;
         } else if (e.date <= to) {
             st.lines << line;
         }

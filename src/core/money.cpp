@@ -58,6 +58,9 @@ QString formatAmount(qint64 minor, const Currency &currency)
 QString formatMoney(qint64 minor, const Currency &currency, MoneyLabel label)
 {
     const QString prefix = label == MoneyLabel::Code ? currency.code : currency.symbol;
+    // A symbol in Chinese, such as 元, follows the amount, as it is written: "450元".
+    if (label == MoneyLabel::Symbol && !prefix.isEmpty() && prefix.at(0).unicode() >= 0x2E80)
+        return formatAmount(minor, currency) + prefix;
     return prefix + QLatin1Char(' ') + formatAmount(minor, currency);
 }
 

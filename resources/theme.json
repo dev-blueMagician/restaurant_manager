@@ -37,7 +37,10 @@
     "info": "#1971C2",
     "infoTint": "#E7F5FF",
     "teal": "#0C8599",
-    "violet": "#7048E8"
+    "violet": "#7048E8",
+    "currencyA": "#1971C2",
+    "currencyB": "#C92A2A",
+    "currencyC": "#2B8A3E"
   },
   "chart": ["#E8590C", "#0C8599", "#1971C2", "#7048E8", "#F59F00", "#2B8A3E", "#C2255C", "#868E96"]
 }

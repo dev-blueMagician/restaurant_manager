@@ -3,6 +3,7 @@
 
 #include "clock.h"
 #include "currencies.h"
+#include "currencyui.h"
 #include "customers.h"
 #include "customerspage.h"
 #include "decimal.h"
@@ -36,7 +37,7 @@ namespace rm {
 
 namespace {
 
-enum LineColumn { ColItem, ColQuantity, ColPriceA, ColPriceB, ColAmount, LineColumnCount };
+enum LineColumn { ColItem, ColQuantity, ColPriceA, ColPriceB, ColPriceC, ColAmount, LineColumnCount };
 enum ListColumn { ListNumber, ListPlace, ListCustomer, ListTotal, ListPaid, ListOwed, ListStatus, ListColumnCount };
 
 const QColor kInvalid(255, 200, 200);
@@ -102,6 +103,7 @@ BillsTab::BillsTab(Services &services, QWidget *parent)
                                                      << T("billstab.total") << T("billstab.paid") << T("billstab.still_owed")
                                                      << T("billstab.status"));
     m_list->setModel(m_model);
+    ui::colorMoney(m_list, services.currencies());
     left->addWidget(m_list, 1);
     m_dayTotal = ui::titleLabel(QString());
     m_dayTotal->setObjectName(QStringLiteral("dayTotal"));
@@ -148,6 +150,7 @@ BillsTab::BillsTab(Services &services, QWidget *parent)
     m_linesTable->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
                                   | QAbstractItemView::AnyKeyPressed);
     m_linesTable->installEventFilter(this);
+    ui::colorMoney(m_linesTable, services.currencies());
     right->addWidget(m_linesTable, 1);
 
     QHBoxLayout *addRow = new QHBoxLayout;
@@ -170,25 +173,25 @@ BillsTab::BillsTab(Services &services, QWidget *parent)
     m_total = ui::figureLabel();
     m_total->setObjectName(QStringLiteral("billTotal"));
     money->addRow(T("billstab.total"), m_total);
+    // Paid now, in any mix of the three currencies.
     QHBoxLayout *paidRow = new QHBoxLayout;
-    m_paidA = new QLineEdit;
-    m_paidA->setObjectName(QStringLiteral("paidA"));
-    m_paidA->setPlaceholderText(QStringLiteral("0"));
-    m_paidB = new QLineEdit;
-    m_paidB->setObjectName(QStringLiteral("paidB"));
-    m_paidB->setPlaceholderText(QStringLiteral("0"));
-    QLabel *codeA = ui::plainLabel();
-    codeA->setObjectName(QStringLiteral("codeA"));
-    m_codeB = ui::plainLabel();
-    m_allA = button(T("billstab.all"), "allA");
-    m_allB = button(T("billstab.all"), "allB");
-    paidRow->addWidget(codeA);
-    paidRow->addWidget(m_paidA, 1);
-    paidRow->addWidget(m_allA);
-    paidRow->addSpacing(12);
-    paidRow->addWidget(m_codeB);
-    paidRow->addWidget(m_paidB, 1);
-    paidRow->addWidget(m_allB);
+    static const char *const paidNames[3] = { "paidA", "paidB", "paidC" };
+    static const char *const allNames[3] = { "allA", "allB", "allC" };
+    static const char *const codeNames[3] = { "codeA", "codeB", "codeC" };
+    for (int i = 0; i < 3; ++i) {
+        m_code[i] = ui::currencyLabel(i);
+        m_code[i]->setObjectName(QLatin1String(codeNames[i]));
+        m_paid[i] = new QLineEdit;
+        m_paid[i]->setObjectName(QLatin1String(paidNames[i]));
+        m_paid[i]->setPlaceholderText(QStringLiteral("0"));
+        m_paid[i]->setMinimumWidth(60);
+        m_all[i] = button(T("billstab.all"), allNames[i]);
+        if (i > 0)
+            paidRow->addSpacing(10);
+        paidRow->addWidget(m_code[i]);
+        paidRow->addWidget(m_paid[i], 1);
+        paidRow->addWidget(m_all[i]);
+    }
     money->addRow(T("billstab.paid_now"), paidRow);
     m_owed = ui::figureLabel();
     m_owed->setObjectName(QStringLiteral("stillOwed"));
@@ -235,21 +238,11 @@ BillsTab::BillsTab(Services &services, QWidget *parent)
     connect(m_linesTable, &QTableWidget::itemChanged, this, &BillsTab::lineEdited);
     connect(m_addLine, &QPushButton::clicked, this, &BillsTab::addLine);
     connect(m_removeLine, &QPushButton::clicked, this, &BillsTab::removeLine);
-    connect(m_paidA, &QLineEdit::textEdited, this, &BillsTab::edited);
-    connect(m_paidB, &QLineEdit::textEdited, this, &BillsTab::edited);
+    for (int i = 0; i < 3; ++i) {
+        connect(m_paid[i], &QLineEdit::textEdited, this, &BillsTab::edited);
+        connect(m_all[i], &QPushButton::clicked, this, [this, i]() { payAllIn(i); });
+    }
     connect(m_note, &QLineEdit::textEdited, this, &BillsTab::edited);
-    connect(m_allA, &QPushButton::clicked, this, [this]() {
-        const BillDue due = billDue(totalOf(m_lines, true), totalOf(m_lines, false), 0, 0);
-        m_paidA->setText(formatAmount(due.a, m_services.currencies().home()));
-        m_paidB->clear();
-        edited();
-    });
-    connect(m_allB, &QPushButton::clicked, this, [this]() {
-        const BillDue due = billDue(totalOf(m_lines, true), totalOf(m_lines, false), 0, 0);
-        m_paidB->setText(formatAmount(due.b, m_services.currencies().second()));
-        m_paidA->clear();
-        edited();
-    });
     connect(m_save, &QPushButton::clicked, this, &BillsTab::save);
     connect(m_saveNext, &QPushButton::clicked, this, &BillsTab::saveNext);
     connect(m_cancel, &QPushButton::clicked, this, &BillsTab::cancelBill);
@@ -259,12 +252,35 @@ BillsTab::BillsTab(Services &services, QWidget *parent)
     newBill();
 }
 
-qint64 BillsTab::totalOf(const QList<BillLine> &lines, bool inA)
+qint64 BillsTab::totalOf(const QList<BillLine> &lines, int place)
 {
     qint64 sum = 0;
     for (const BillLine &line : lines)
-        sum = checkedAdd(sum, inA ? line.amountA() : line.amountB());
+        sum = checkedAdd(sum, place == 0 ? line.amountA() : place == 1 ? line.amountB() : line.amountC());
     return sum;
+}
+
+void BillsTab::payAllIn(int place)
+{
+    try {
+        // What customer payments have paid of a saved bill already counts.
+        qint64 later[3] = { 0, 0, 0 };
+        if (m_billId != 0) {
+            const Bill saved = m_services.bills().bill(m_billId);
+            later[0] = saved.paidLaterA;
+            later[1] = saved.paidLaterB;
+            later[2] = saved.paidLaterC;
+        }
+        const BillDue due = billDue(totalOf(m_lines, 0), totalOf(m_lines, 1), totalOf(m_lines, 2), later[0], later[1],
+                                    later[2]);
+        const qint64 owed[3] = { due.a, due.b, due.c };
+        for (int i = 0; i < 3; ++i)
+            m_paid[i]->clear();
+        m_paid[place]->setText(formatAmount(owed[place], m_services.currencies().atPlace(place)));
+    } catch (const Error &e) {
+        ui::setMessage(m_message, e.message());
+    }
+    edited();
 }
 
 void BillsTab::showEvent(QShowEvent *event)
@@ -276,12 +292,12 @@ void BillsTab::showEvent(QShowEvent *event)
 
 QString BillsTab::totalText() const
 {
-    return m_total->text();
+    return ui::moneyText(m_total);
 }
 
 QString BillsTab::owedText() const
 {
-    return m_owed->text();
+    return ui::moneyText(m_owed);
 }
 
 QString BillsTab::messageText() const
@@ -307,20 +323,23 @@ void BillsTab::refresh()
     m_next->setEnabled(admin && m_date < today);
     m_today->setEnabled(admin);
     try {
-        const Currency home = m_services.currencies().home();
-        const Currency second = m_services.currencies().second();
-        findChild<QLabel *>(QStringLiteral("codeA"))->setText(home.code);
-        m_codeB->setText(second.code);
-        m_codeB->setVisible(second.isValid());
-        m_paidB->setVisible(second.isValid());
-        m_allB->setVisible(second.isValid());
-        m_allA->setText(T("billstab.all_in").arg(home.code));
-        m_allB->setText(T("billstab.all_in").arg(second.code));
+        Currency currencies[3];
+        for (int i = 0; i < 3; ++i) {
+            currencies[i] = m_services.currencies().atPlace(i);
+            const bool shown = currencies[i].isValid();
+            m_code[i]->setText(currencies[i].name);
+            m_code[i]->setVisible(shown);
+            m_paid[i]->setVisible(shown);
+            m_all[i]->setVisible(shown);
+            m_all[i]->setToolTip(T("billstab.all_in").arg(currencies[i].name));
+        }
         m_linesTable->setHorizontalHeaderLabels(QStringList() << T("billstab.item") << T("billstab.quantity")
-                                                              << T("billstab.price_in").arg(home.code)
-                                                              << T("billstab.price_in").arg(second.code)
+                                                              << T("billstab.price_in").arg(currencies[0].name)
+                                                              << T("billstab.price_in").arg(currencies[1].name)
+                                                              << T("billstab.price_in").arg(currencies[2].name)
                                                               << T("billstab.amount"));
-        m_linesTable->setColumnHidden(ColPriceB, !second.isValid());
+        m_linesTable->setColumnHidden(ColPriceB, !currencies[1].isValid());
+        m_linesTable->setColumnHidden(ColPriceC, !currencies[2].isValid());
         const QString locked = m_services.bills().whyLocked(m_date);
         m_dayStatus->setText(locked);
         m_dayStatus->setVisible(!locked.isEmpty());
@@ -341,7 +360,7 @@ void BillsTab::fillList()
     const qint64 keep = m_billId;
     m_model->removeRows(0, m_model->rowCount());
     try {
-        qint64 totalA = 0, totalB = 0;
+        qint64 totalA = 0, totalB = 0, totalC = 0;
         int count = 0;
         const QColor grey = palette().color(QPalette::Disabled, QPalette::Text);
         for (const Bill &b : m_services.bills().bills(m_date)) {
@@ -349,24 +368,24 @@ void BillsTab::fillList()
             QString status = b.cancelled ? T("billstab.cancelled") : due.settled ? T("billstab.paid_status") : T("billstab.owes");
             QList<QStandardItem *> row;
             row << ui::cell(QString::number(b.number), true, b.id) << ui::cell(b.place()) << ui::cell(b.customerName)
-                << ui::cell(m_services.currencies().bothNative(b.totalA, b.totalB), true)
-                << ui::cell(m_services.currencies().bothNative(b.paidA(), b.paidB()), true)
-                << ui::cell(due.settled || b.cancelled ? QString() : m_services.currencies().bothNative(due.a, due.b), true)
+                << ui::cell(m_services.currencies().bothNative(b.totalA, b.totalB, b.totalC), true)
+                << ui::cell(m_services.currencies().bothNative(b.paidA(), b.paidB(), b.paidC()), true)
+                << ui::cell(due.settled || b.cancelled ? QString() : m_services.currencies().bothNative(due.a, due.b, due.c), true)
                 << ui::cell(status);
             row.at(ListStatus)->setForeground(
                 ui::themeColor(due.settled ? QStringLiteral("success") : QStringLiteral("warning")));
-            row.at(ListOwed)->setForeground(ui::themeColor(QStringLiteral("danger")));
             if (b.cancelled) {
                 for (QStandardItem *item : row)
                     item->setForeground(grey);
             } else {
                 totalA = checkedAdd(totalA, b.totalA);
                 totalB = checkedAdd(totalB, b.totalB);
+                totalC = checkedAdd(totalC, b.totalC);
                 ++count;
             }
             m_model->appendRow(row);
         }
-        m_dayTotal->setText(T("billstab.day_total", count).arg(m_services.currencies().bothNative(totalA, totalB)));
+        m_dayTotal->setText(T("billstab.day_total", count).arg(m_services.currencies().bothNative(totalA, totalB, totalC)));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -474,8 +493,11 @@ void BillsTab::load(const Bill &b)
     else
         m_title->setText(T("billstab.bill_number").arg(b.number));
     try {
-        m_paidA->setText(b.paidNowA != 0 ? formatAmount(b.paidNowA, m_services.currencies().home()) : QString());
-        m_paidB->setText(b.paidNowB != 0 ? formatAmount(b.paidNowB, m_services.currencies().second()) : QString());
+        const qint64 paidNow[3] = { b.paidNowA, b.paidNowB, b.paidNowC };
+        for (int i = 0; i < 3; ++i) {
+            const Currency c = m_services.currencies().atPlace(i);
+            m_paid[i]->setText(paidNow[i] != 0 && c.isValid() ? formatAmount(paidNow[i], c) : QString());
+        }
     } catch (const Error &) {
     }
     m_note->setText(b.note);
@@ -492,11 +514,14 @@ void BillsTab::load(const Bill &b)
 void BillsTab::setEditable(bool editable)
 {
     m_editable = editable;
-    QWidget *const widgets[] = { m_room,    m_table,      m_customer, m_addCustomer, m_dish,
-                                 m_quantity, m_addLine,   m_removeLine, m_paidA,     m_paidB,
-                                 m_allA,     m_allB,      m_note,       m_save,      m_saveNext };
+    QWidget *const widgets[] = { m_room,    m_table,     m_customer, m_addCustomer, m_dish,     m_quantity,
+                                 m_addLine, m_removeLine, m_note,    m_save,        m_saveNext };
     for (QWidget *w : widgets)
         w->setEnabled(editable);
+    for (int i = 0; i < 3; ++i) {
+        m_paid[i]->setEnabled(editable);
+        m_all[i]->setEnabled(editable);
+    }
 }
 
 void BillsTab::fillRooms(qint64 roomId, qint64 tableId)
@@ -562,7 +587,7 @@ void BillsTab::fillDishes()
     m_dish->clear();
     m_dish->addItem(T("billstab.choose_dish"), 0);
     for (const Dish &d : m_services.menu().dishes(false))
-        m_dish->addItem(T("billstab.dish_and_price").arg(d.name, m_services.currencies().bothNative(d.price, d.priceB)), d.id);
+        m_dish->addItem(T("billstab.dish_and_price").arg(d.name, m_services.currencies().bothNative(d.price, d.priceB, d.priceC)), d.id);
     m_dish->addItem(T("billstab.extra_charge_item"), kExtraCharge);
     ui::selectData(m_dish, keep);
 }
@@ -587,6 +612,7 @@ void BillsTab::showLines()
     try {
         const Currency home = m_services.currencies().home();
         const Currency second = m_services.currencies().second();
+        const Currency third = m_services.currencies().third();
         const bool prices = m_services.bills().canChangePrices();
         for (const BillLine &line : m_lines) {
             const int row = m_linesTable->rowCount();
@@ -597,8 +623,10 @@ void BillsTab::showLines()
             m_linesTable->setItem(row, ColPriceA, lineItem(formatAmount(line.priceA, home), priceEditable, true));
             m_linesTable->setItem(row, ColPriceB,
                                   lineItem(second.isValid() ? formatAmount(line.priceB, second) : QString(), priceEditable, true));
+            m_linesTable->setItem(row, ColPriceC,
+                                  lineItem(third.isValid() ? formatAmount(line.priceC, third) : QString(), priceEditable, true));
             m_linesTable->setItem(row, ColAmount,
-                                  lineItem(m_services.currencies().bothNative(line.amountA(), line.amountB()), false, true));
+                                  lineItem(m_services.currencies().bothNative(line.amountA(), line.amountB(), line.amountC()), false, true));
         }
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -634,7 +662,8 @@ void BillsTab::addLine()
             // The same dish at the same prices goes on one line.
             for (int i = 0; i < m_lines.size(); ++i) {
                 const BillLine &other = m_lines.at(i);
-                if (other.dishId == line.dishId && other.priceA == line.priceA && other.priceB == line.priceB) {
+                if (other.dishId == line.dishId && other.priceA == line.priceA && other.priceB == line.priceB
+                    && other.priceC == line.priceC) {
                     m_lines[i].quantity += quantity;
                     row = i;
                 }
@@ -734,6 +763,13 @@ void BillsTab::lineEdited(QTableWidgetItem *item)
                 line.priceB = price;
             break;
         }
+        case ColPriceC: {
+            qint64 price = 0;
+            ok = parseMoney(text, m_services.currencies().third(), &price) && price >= 0;
+            if (ok)
+                line.priceC = price;
+            break;
+        }
         default:
             return;
         }
@@ -742,7 +778,7 @@ void BillsTab::lineEdited(QTableWidgetItem *item)
     }
     m_loading = true;
     item->setBackground(ok ? QBrush() : QBrush(kInvalid));
-    m_linesTable->item(row, ColAmount)->setText(m_services.currencies().bothNative(line.amountA(), line.amountB()));
+    m_linesTable->item(row, ColAmount)->setText(m_services.currencies().bothNative(line.amountA(), line.amountB(), line.amountC()));
     m_loading = false;
     int invalid = 0;
     for (int r = 0; r < m_linesTable->rowCount(); ++r) {
@@ -795,17 +831,15 @@ bool BillsTab::eventFilter(QObject *watched, QEvent *event)
 
 // --- Totals and saving ---
 
-bool BillsTab::readPaid(qint64 *a, qint64 *b) const
+bool BillsTab::readPaid(qint64 paid[3]) const
 {
-    *a = 0;
-    *b = 0;
-    const QString textA = m_paidA->text().trimmed();
-    const QString textB = m_paidB->text().trimmed();
-    if (!textA.isEmpty() && (!parseMoney(textA, m_services.currencies().home(), a) || *a < 0))
-        return false;
-    if (!textB.isEmpty()) {
-        const Currency second = m_services.currencies().second();
-        if (!second.isValid() || !parseMoney(textB, second, b) || *b < 0)
+    for (int i = 0; i < 3; ++i) {
+        paid[i] = 0;
+        const QString text = m_paid[i]->text().trimmed();
+        if (text.isEmpty())
+            continue;
+        const Currency c = m_services.currencies().atPlace(i);
+        if (!c.isValid() || !parseMoney(text, c, &paid[i]) || paid[i] < 0)
             return false;
     }
     return true;
@@ -814,27 +848,27 @@ bool BillsTab::readPaid(qint64 *a, qint64 *b) const
 void BillsTab::updateTotals()
 {
     try {
-        const qint64 totalA = totalOf(m_lines, true);
-        const qint64 totalB = totalOf(m_lines, false);
-        m_total->setText(m_services.currencies().bothNative(totalA, totalB));
-        qint64 paidA = 0, paidB = 0;
-        if (!readPaid(&paidA, &paidB)) {
+        const qint64 total[3] = { totalOf(m_lines, 0), totalOf(m_lines, 1), totalOf(m_lines, 2) };
+        ui::setMoneyText(m_total, m_services.currencies().bothNative(total[0], total[1], total[2]), m_services.currencies());
+        qint64 paid[3];
+        if (!readPaid(paid)) {
             setOwed(T("billstab.check_paid"), "owing");
             return;
         }
         // A saved bill may also have been paid by customer payments since.
         if (m_billId != 0) {
             const Bill saved = m_services.bills().bill(m_billId);
-            paidA = checkedAdd(paidA, saved.paidLaterA);
-            paidB = checkedAdd(paidB, saved.paidLaterB);
+            paid[0] = checkedAdd(paid[0], saved.paidLaterA);
+            paid[1] = checkedAdd(paid[1], saved.paidLaterB);
+            paid[2] = checkedAdd(paid[2], saved.paidLaterC);
         }
-        const BillDue due = billDue(totalA, totalB, paidA, paidB);
+        const BillDue due = billDue(total[0], total[1], total[2], paid[0], paid[1], paid[2]);
         if (due.overpaid)
             setOwed(T("billstab.paid_too_much"), "owing");
         else if (due.settled)
             setOwed(T("billstab.nothing_owed"), "settled");
         else
-            setOwed(m_services.currencies().bothNative(due.a, due.b), "owing");
+            setOwed(m_services.currencies().bothNative(due.a, due.b, due.c), "owing");
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }
@@ -842,7 +876,7 @@ void BillsTab::updateTotals()
 
 void BillsTab::setOwed(const QString &text, const char *state)
 {
-    m_owed->setText(text);
+    ui::setMoneyText(m_owed, text, m_services.currencies());
     if (m_owed->property("state").toString() != QLatin1String(state)) {
         m_owed->setProperty("state", QLatin1String(state));
         ui::repolish(m_owed);
@@ -878,11 +912,15 @@ bool BillsTab::save()
     in.customerId = m_customer->currentData().toLongLong();
     in.lines = m_lines;
     in.note = m_note->text();
-    if (!readPaid(&in.paidNowA, &in.paidNowB)) {
+    qint64 paid[3];
+    if (!readPaid(paid)) {
         ui::setMessage(m_message, T("billstab.check_paid"));
-        m_paidA->setFocus();
+        m_paid[0]->setFocus();
         return false;
     }
+    in.paidNowA = paid[0];
+    in.paidNowB = paid[1];
+    in.paidNowC = paid[2];
     if (m_lines.isEmpty()) {
         ui::setMessage(m_message, T("bills.no_lines"));
         m_dish->setFocus();
@@ -890,14 +928,17 @@ bool BillsTab::save()
     }
     try {
         // FR-B4: an unpaid bill names who owes it; the cursor goes there.
-        qint64 laterA = 0, laterB = 0;
+        qint64 laterA = 0, laterB = 0, laterC = 0;
         if (m_billId != 0) {
             const Bill saved = m_services.bills().bill(m_billId);
-            laterA = saved.customerId == in.customerId ? saved.paidLaterA : 0;
-            laterB = saved.customerId == in.customerId ? saved.paidLaterB : 0;
+            const bool same = saved.customerId == in.customerId;
+            laterA = same ? saved.paidLaterA : 0;
+            laterB = same ? saved.paidLaterB : 0;
+            laterC = same ? saved.paidLaterC : 0;
         }
-        const BillDue due = billDue(totalOf(m_lines, true), totalOf(m_lines, false), checkedAdd(in.paidNowA, laterA),
-                                    checkedAdd(in.paidNowB, laterB));
+        const BillDue due = billDue(totalOf(m_lines, 0), totalOf(m_lines, 1), totalOf(m_lines, 2),
+                                    checkedAdd(in.paidNowA, laterA), checkedAdd(in.paidNowB, laterB),
+                                    checkedAdd(in.paidNowC, laterC));
         if (!due.settled && in.customerId == 0) {
             ui::setMessage(m_message, T("bills.unpaid_needs_customer"));
             m_customer->setFocus();

@@ -17,24 +17,30 @@ class RoomService;
 class SalesService;
 class StockService;
 
-// --- Paying a bill in two currencies (FR-M3) ---
+// --- Paying a bill in the three currencies (FR-M3) ---
 
-// What is left to pay on a bill. A bill's total in A and its total in B are the same debt, so `a` and `b` are
-// alternatives: paying either settles it. A bill counts as paid when less than one minor unit is left in either
-// currency.
+// What is left to pay on a bill. A bill's totals in A, B and C (内货, 外货1 and 外货2) are the same debt, so `a`, `b`
+// and `c` are alternatives: paying any one settles it. A bill counts as paid when less than one minor unit is left
+// in any of its currencies.
 struct BillDue
 {
     qint64 a = 0;
     qint64 b = 0;
+    qint64 c = 0;
     bool settled = true;
-    bool overpaid = false; // by one minor unit or more in both currencies
+    bool overpaid = false; // by one minor unit or more in every currency
 };
 
-// The part paid in B counts at the bill's own price ratio, totalB / totalA. A currency the bill has no total in
-// can't pay it.
+// What is paid in each currency counts at the bill's own price ratios, such as totalB / totalA. A currency the bill
+// has no total in can't pay it.
+BillDue billDue(qint64 totalA, qint64 totalB, qint64 totalC, qint64 paidA, qint64 paidB, qint64 paidC);
+// The same for a bill in two currencies.
 BillDue billDue(qint64 totalA, qint64 totalB, qint64 paidA, qint64 paidB);
 
-// How much of the money available goes to a bill: A first, then B, no more than settles it.
+// How much of the money available goes to a bill: A first, then B, then C, no more than settles it.
+void payTowards(qint64 totalA, qint64 totalB, qint64 totalC, qint64 paidA, qint64 paidB, qint64 paidC,
+                qint64 availableA, qint64 availableB, qint64 availableC, qint64 *takeA, qint64 *takeB, qint64 *takeC);
+// The same for a bill in two currencies.
 void payTowards(qint64 totalA, qint64 totalB, qint64 paidA, qint64 paidB, qint64 availableA, qint64 availableB,
                 qint64 *takeA, qint64 *takeB);
 
@@ -46,12 +52,14 @@ struct BillLine
     qint64 dishId = 0; // 0 for an extra charge
     QString description; // the dish's name, or what the extra charge is for
     qint64 quantity = 1;
-    qint64 priceA = 0; // home minor units
-    qint64 priceB = 0; // second currency minor units
+    qint64 priceA = 0; // home (内货) minor units
+    qint64 priceB = 0; // second currency (外货1) minor units
+    qint64 priceC = 0; // third currency (外货2) minor units
 
     bool isExtra() const { return dishId == 0; }
     qint64 amountA() const;
     qint64 amountB() const;
+    qint64 amountC() const;
 };
 
 struct Bill
@@ -68,10 +76,13 @@ struct Bill
     QList<BillLine> lines;
     qint64 totalA = 0;
     qint64 totalB = 0;
+    qint64 totalC = 0;
     qint64 paidNowA = 0; // paid with the bill
     qint64 paidNowB = 0;
+    qint64 paidNowC = 0;
     qint64 paidLaterA = 0; // by customer payments (FR-K3)
     qint64 paidLaterB = 0;
+    qint64 paidLaterC = 0;
     QString note;
     bool cancelled = false;
     QString cancelReason;
@@ -79,6 +90,7 @@ struct Bill
 
     qint64 paidA() const { return paidNowA + paidLaterA; }
     qint64 paidB() const { return paidNowB + paidLaterB; }
+    qint64 paidC() const { return paidNowC + paidLaterC; }
     BillDue due() const;
     // "Main hall, table 5", "Main hall", or "".
     QString place() const;
@@ -94,6 +106,7 @@ struct BillInput
     QList<BillLine> lines;
     qint64 paidNowA = 0;
     qint64 paidNowB = 0;
+    qint64 paidNowC = 0;
     QString note;
 };
 

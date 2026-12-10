@@ -1438,6 +1438,107 @@ const char *const kMigration9[] = {
     )SQL",
 };
 
+// Runs with foreign keys off, because it rebuilds the customer payment tables (see migrate()).
+const char *const kMigration10[] = {
+    // A third currency (外货2), asked for on 2026-12-10: dish prices, bills, customer payments and sales in three
+    // currencies. The third currency is the 'third_currency' setting. The trigger that names the payments table goes
+    // first, so rebuilding that table doesn't trip over it; it is made again at the end.
+    "DROP TRIGGER currencies_decimals_fixed",
+    "ALTER TABLE dishes ADD COLUMN price_c INTEGER NOT NULL DEFAULT 0 CHECK (typeof(price_c) = 'integer' AND price_c >= 0)",
+    "ALTER TABLE bills ADD COLUMN total_c INTEGER NOT NULL DEFAULT 0 CHECK (typeof(total_c) = 'integer' AND total_c >= 0)",
+    "ALTER TABLE bills ADD COLUMN paid_c INTEGER NOT NULL DEFAULT 0 CHECK (typeof(paid_c) = 'integer' AND paid_c >= 0)",
+    "ALTER TABLE bill_lines ADD COLUMN price_c INTEGER NOT NULL DEFAULT 0 "
+    "CHECK (typeof(price_c) = 'integer' AND price_c >= 0)",
+    "ALTER TABLE bill_lines ADD COLUMN amount_c INTEGER NOT NULL DEFAULT 0 CHECK (amount_c = quantity * price_c)",
+    "ALTER TABLE sales_lines ADD COLUMN revenue_c INTEGER NOT NULL DEFAULT 0 "
+    "CHECK (typeof(revenue_c) = 'integer' AND revenue_c >= 0)",
+    "ALTER TABLE sales_days ADD COLUMN other_revenue_c INTEGER NOT NULL DEFAULT 0 "
+    "CHECK (typeof(other_revenue_c) = 'integer' AND other_revenue_c >= 0)",
+
+    // A payment may be in the third currency alone, which the old tables' checks refuse.
+    R"SQL(
+    CREATE TABLE customer_payments_v10 (
+        id           INTEGER PRIMARY KEY,
+        customer_id  INTEGER NOT NULL REFERENCES customers (id),
+        payment_date TEXT NOT NULL )SQL" RM_DATE_CHECK("payment_date") R"SQL(,
+        amount_a     INTEGER NOT NULL CHECK (typeof(amount_a) = 'integer' AND amount_a >= 0),
+        amount_b     INTEGER NOT NULL CHECK (typeof(amount_b) = 'integer' AND amount_b >= 0),
+        amount_c     INTEGER NOT NULL DEFAULT 0 CHECK (typeof(amount_c) = 'integer' AND amount_c >= 0),
+        method       TEXT NOT NULL,
+        note         TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+        voided       INTEGER NOT NULL DEFAULT 0 CHECK (voided IN (0, 1)),
+        void_reason  TEXT NOT NULL DEFAULT '',
+        voided_at    TEXT,
+        created_by   TEXT NOT NULL DEFAULT '',
+        created_at   TEXT NOT NULL,
+        CHECK (amount_a > 0 OR amount_b > 0 OR amount_c > 0),
+        CHECK (voided = 0 OR length(void_reason) > 0)
+    )
+    )SQL",
+    "INSERT INTO customer_payments_v10 (id, customer_id, payment_date, amount_a, amount_b, amount_c, method, note, "
+    "voided, void_reason, voided_at, created_by, created_at) SELECT id, customer_id, payment_date, amount_a, amount_b, "
+    "0, method, note, voided, void_reason, voided_at, created_by, created_at FROM customer_payments",
+    "DROP TABLE customer_payments",
+    "ALTER TABLE customer_payments_v10 RENAME TO customer_payments",
+    "CREATE INDEX customer_payments_by_customer ON customer_payments (customer_id, payment_date)",
+    R"SQL(
+    CREATE TRIGGER customer_payments_kept BEFORE DELETE ON customer_payments
+    BEGIN
+        SELECT RAISE(ABORT, 'A payment can''t be deleted. Void it instead.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TRIGGER customer_payments_fixed BEFORE UPDATE ON customer_payments
+    WHEN OLD.voided = 1 OR NEW.customer_id <> OLD.customer_id OR NEW.payment_date <> OLD.payment_date
+      OR NEW.amount_a <> OLD.amount_a OR NEW.amount_b <> OLD.amount_b OR NEW.amount_c <> OLD.amount_c
+    BEGIN
+        SELECT RAISE(ABORT, 'A payment can''t be changed. Void it and enter it again.');
+    END
+    )SQL",
+    R"SQL(
+    CREATE TABLE customer_allocations_v10 (
+        id         INTEGER PRIMARY KEY,
+        payment_id INTEGER NOT NULL REFERENCES customer_payments (id),
+        bill_id    INTEGER NOT NULL REFERENCES bills (id),
+        amount_a   INTEGER NOT NULL CHECK (typeof(amount_a) = 'integer' AND amount_a >= 0),
+        amount_b   INTEGER NOT NULL CHECK (typeof(amount_b) = 'integer' AND amount_b >= 0),
+        amount_c   INTEGER NOT NULL DEFAULT 0 CHECK (typeof(amount_c) = 'integer' AND amount_c >= 0),
+        created_at TEXT NOT NULL,
+        CHECK (amount_a > 0 OR amount_b > 0 OR amount_c > 0)
+    )
+    )SQL",
+    "INSERT INTO customer_allocations_v10 (id, payment_id, bill_id, amount_a, amount_b, amount_c, created_at) "
+    "SELECT id, payment_id, bill_id, amount_a, amount_b, 0, created_at FROM customer_allocations",
+    "DROP TABLE customer_allocations",
+    "ALTER TABLE customer_allocations_v10 RENAME TO customer_allocations",
+    "CREATE INDEX customer_allocations_by_bill ON customer_allocations (bill_id)",
+    "CREATE INDEX customer_allocations_by_payment ON customer_allocations (payment_id)",
+
+    // Money recorded in a currency fixes its decimal places: now the third currency too.
+    R"SQL(
+    CREATE TRIGGER currencies_decimals_fixed BEFORE UPDATE OF decimals ON currencies
+    WHEN NEW.decimals <> OLD.decimals
+     AND ((OLD.is_home = 1 AND (EXISTS (SELECT 1 FROM stock_movements) OR EXISTS (SELECT 1 FROM receipts)
+                                OR EXISTS (SELECT 1 FROM dishes) OR EXISTS (SELECT 1 FROM sales_days)
+                                OR EXISTS (SELECT 1 FROM payments) OR EXISTS (SELECT 1 FROM expenses)
+                                OR EXISTS (SELECT 1 FROM bills) OR EXISTS (SELECT 1 FROM customer_payments)))
+          OR EXISTS (SELECT 1 FROM receipts WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM purchase_orders WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM supplier_items WHERE last_currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM payments WHERE currency = OLD.code)
+          OR EXISTS (SELECT 1 FROM expenses WHERE currency = OLD.code)
+          OR (OLD.code = (SELECT value FROM settings WHERE key = 'second_currency')
+              AND (EXISTS (SELECT 1 FROM dishes WHERE price_b > 0) OR EXISTS (SELECT 1 FROM bills WHERE total_b > 0)
+                   OR EXISTS (SELECT 1 FROM customer_payments WHERE amount_b > 0)))
+          OR (OLD.code = (SELECT value FROM settings WHERE key = 'third_currency')
+              AND (EXISTS (SELECT 1 FROM dishes WHERE price_c > 0) OR EXISTS (SELECT 1 FROM bills WHERE total_c > 0)
+                   OR EXISTS (SELECT 1 FROM customer_payments WHERE amount_c > 0))))
+    BEGIN
+        SELECT RAISE(ABORT, 'The decimal places of a currency can''t be changed once money has been recorded in it.');
+    END
+    )SQL",
+};
+
 #undef RM_DATE_CHECK
 #undef RM_NOW
 
@@ -1462,6 +1563,7 @@ QList<QStringList> allMigrations()
     migrations << statements(kMigration7);
     migrations << statements(kMigration8);
     migrations << statements(kMigration9);
+    migrations << statements(kMigration10);
     return migrations;
 }
 
@@ -1469,7 +1571,7 @@ QList<QStringList> allMigrations()
 // off, which can only be changed outside a transaction; foreign_key_check confirms nothing was broken.
 bool needsForeignKeysOff(int version)
 {
-    return version == 9;
+    return version == 9 || version == 10;
 }
 
 } // namespace

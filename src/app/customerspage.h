@@ -61,15 +61,15 @@ public slots:
     void updatePreview();
 
 private:
-    bool readAmounts(qint64 *a, qint64 *b) const;
+    // The amounts paid in the three currencies; false if one can't be read.
+    bool readAmounts(CustomerPaymentInput *in) const;
     QList<qint64> chosenBills() const;
 
     Services &m_services;
     qint64 m_customerId;
     qint64 m_paymentId;
     QDateEdit *m_date;
-    QLineEdit *m_amountA;
-    QLineEdit *m_amountB;
+    QLineEdit *m_amount[3];
     QComboBox *m_method;
     QLineEdit *m_note;
     QTableWidget *m_bills;

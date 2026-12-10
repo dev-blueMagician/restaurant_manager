@@ -2,6 +2,7 @@
 #define RM_REPORTS_H
 
 #include "customers.h"
+#include "money.h"
 #include "payments.h"
 #include "receipts.h"
 #include "stock.h"
@@ -90,6 +91,7 @@ struct ReportChart
     QList<QList<qint64>> series; // one value per label; kNoValue where there is none
     int decimals = 0;
     QString unit; // shown with the values, such as "NT$" or "%"
+    QString currency; // the code of the currency the values are in, when they are money
 
     bool isEmpty() const;
 };
@@ -156,6 +158,9 @@ struct ReportOptions
     qint64 supplierId = 0;
     bool byLocation = false; // stock on hand by location instead of category
     qint64 customerId = 0;
+    // The currency every amount is shown in: 0 for the home currency, 1 for the second and 2 for the third. Other
+    // amounts are converted at the rate of the period's last day (2026-12-10).
+    int currency = 0;
 };
 
 // --- Menu engineering (RP-2) ---
@@ -183,6 +188,7 @@ struct SalesFigures
     int days = 0;    // days with sales saved
     int sheetDays = 0; // of those, days entered on the version 1 sheet
     qint64 revenueB = 0; // in the second currency, as charged on the bills of the other days
+    qint64 revenueC = 0; // and in the third
 
     qint64 revenue() const { return dishRevenue + otherRevenue; }
     // Revenue was charged in both currencies on every day (FR-M4).
@@ -224,6 +230,7 @@ struct RevenueComparison
     qint64 current = 0;
     qint64 previous = 0;
     qint64 currentB = 0;       // as charged, when every day of the current period is from bills
+    qint64 currentC = 0;
     bool currentHasB = false;
 };
 
@@ -302,12 +309,18 @@ private:
     Report salesByRoom(const ReportOptions &o) const;
     Report moneyReceived(const ReportOptions &o) const;
     Report customerBalances(const ReportOptions &o) const;
-    // Revenue as charged in both currencies when it was (FR-M4), otherwise converted.
-    QString revenueText(qint64 a, qint64 b, bool hasB) const;
+    // Revenue in the chosen currency: as charged in it when it was (FR-M4), otherwise converted.
+    QString revenueText(qint64 a, qint64 b, qint64 c, bool asCharged) const;
 
-    QString money(qint64 minor) const;
-    // Amounts kept in both currencies, as they were recorded (FR-M4).
-    QString native(qint64 a, qint64 b) const;
+    // A home amount in the chosen currency, at the rate of the period's last day.
+    QString money(qint64 homeMinor) const;
+    // One debt kept in each currency, such as a bill's total or what is still owed: as kept in the chosen currency,
+    // or converted from the home amount when there is nothing in it.
+    QString debt(qint64 a, qint64 b, qint64 c) const;
+    // Money received in the three currencies, each converted into the chosen one and added up.
+    QString received(qint64 a, qint64 b, qint64 c) const;
+    bool receivedValue(qint64 a, qint64 b, qint64 c, qint64 *value) const;
+    QString noRate() const;
     QString tierFor(qint64 share, const QList<SupplierTier> &tiers) const;
 
     Database &m_db;
@@ -331,6 +344,8 @@ private:
     const Clock &m_clock;
     // The day whose rate shows home amounts in the second currency (FR-M4): the period's last day, or today.
     mutable QDate m_asOf;
+    // The currency amounts are shown in (ReportOptions::currency).
+    mutable Currency m_show;
 };
 
 } // namespace rm

@@ -39,7 +39,7 @@ QString formatAmount(qint64 minor, const Currency &currency);
 
 enum class MoneyLabel { Symbol, Code };
 
-// "NT$ 3,900" (with the symbol) or "USD 120.00" (with the code).
+// "NT$ 3,900" (with the symbol) or "USD 120.00" (with the code). A symbol in Chinese follows the amount: "450元".
 QString formatMoney(qint64 minor, const Currency &currency, MoneyLabel label = MoneyLabel::Symbol);
 
 // Parses an amount typed in major units, such as "1,234.50". Returns false if it isn't a number or has more
