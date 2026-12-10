@@ -1758,6 +1758,14 @@ void TestScreens::billsTab()
     QCOMPARE(tab->billId(), 0LL);
     QCOMPARE(find<QLabel>(tab, "billTitle")->text(), QStringLiteral("New bill 3"));
 
+    // Clicking a bill in the list opens that bill, not the one chosen before.
+    const qint64 second = m_services->bills().bills(today).at(1).id;
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, list->visualRect(list->model()->index(0, 1)).center());
+    QCOMPARE(tab->billId(), first);
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, list->visualRect(list->model()->index(1, 1)).center());
+    QCOMPARE(tab->billId(), second);
+    QCOMPARE(find<QLabel>(tab, "billTitle")->text(), QStringLiteral("Bill 2"));
+
     // Changing a bill: Delete takes off the line the cursor is on.
     QVERIFY(tab->openBill(first));
     QCOMPARE(tab->lines().size(), 2);
@@ -3008,6 +3016,20 @@ void TestScreens::customersPage()
     QCOMPARE(rowCount(table), 0);
     find<QCheckBox>(&page, "showInactive")->setChecked(true);
     QCOMPARE(rowCount(table), 1);
+
+    // Clicking a customer shows that customer, not the one chosen before.
+    Customer lin;
+    lin.name = QStringLiteral("Mrs Lin");
+    const qint64 linId = m_services->customers().add(lin);
+    page.refresh();
+    QCOMPARE(rowCount(table), 2); // Mr Chen, Mrs Lin
+    QTest::mouseClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, table->visualRect(table->model()->index(1, 0)).center());
+    QCOMPARE(page.selectedCustomer(), linId);
+    QCOMPARE(find<QLabel>(&page, "detailTitle")->text(), QStringLiteral("Mrs Lin"));
+    QCOMPARE(rowCount(find<QTableView>(&page, "unpaidBills")), 0);
+    QTest::mouseClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, table->visualRect(table->model()->index(0, 0)).center());
+    QCOMPARE(find<QLabel>(&page, "detailTitle")->text(), QStringLiteral("Mr Chen, 0912 345 678"));
+    QCOMPARE(rowCount(find<QTableView>(&page, "unpaidBills")), 1);
 
     // The same statement on the Reports page (RC-2).
     ReportsPage reports(*m_services);

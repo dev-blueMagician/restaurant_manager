@@ -529,7 +529,8 @@ CustomersPage::CustomersPage(Services &services, QWidget *parent)
 
     connect(m_filter, &QLineEdit::textChanged, this, &CustomersPage::filterChanged);
     connect(m_showInactive, &QCheckBox::toggled, this, &CustomersPage::refresh);
-    connect(m_table->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &CustomersPage::customerChosen);
+    // The selection, not the current row (see BillsTab).
+    connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged, this, &CustomersPage::customerChosen);
     connect(m_table, &QTableView::doubleClicked, this, &CustomersPage::editCustomer);
     connect(newButton, &QPushButton::clicked, this, &CustomersPage::newCustomer);
     connect(editButton, &QPushButton::clicked, this, &CustomersPage::editCustomer);

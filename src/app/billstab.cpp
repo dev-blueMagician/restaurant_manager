@@ -224,7 +224,9 @@ BillsTab::BillsTab(Services &services, QWidget *parent)
         if (!m_loading)
             goToDate(d);
     });
-    connect(m_list->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &BillsTab::billChosen);
+    // The selection, not the current row: a click moves the current row before it selects, so reading the
+    // selection then would give the bill chosen before.
+    connect(m_list->selectionModel(), &QItemSelectionModel::selectionChanged, this, &BillsTab::billChosen);
     connect(m_newBill, &QPushButton::clicked, this, &BillsTab::newBill);
     connect(m_room, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &BillsTab::roomChanged);
     connect(m_table, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &BillsTab::edited);
