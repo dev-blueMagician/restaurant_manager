@@ -62,6 +62,23 @@ public:
     // The signed-in user's username, or an empty string.
     QString username() const { return m_current.username; }
 
+    // --- What clerks may use (FR-U4), chosen by an admin ---
+
+    // The pages a clerk can be given, in the order of the navigation: "home", "sales", "customers", "stock",
+    // "recipes", "suppliers", "purchasing", "finance" and "reports". Settings is for admins only.
+    static QStringList clerkPages();
+    // What else a clerk can be allowed: "day_summary" (the day summary of Daily sales), "change_prices" (change the
+    // prices on a bill), "earlier_days" (enter and change bills of earlier days) and "void_payments" (void customer
+    // payments and deactivate customers).
+    static QStringList clerkAbilities();
+    // What clerks may use. Until an admin chooses, the bills and customers pages and nothing else.
+    QStringList clerkAccess() const;
+    // Admins only. Unknown codes are left out; at least one page is needed. Throws Error.
+    void setClerkAccess(const QStringList &access);
+    // Whether the signed-in user may use a page or do a thing, by its code: an admin everything, a clerk what
+    // clerkAccess() gives, and no one who isn't signed in.
+    bool may(const QString &what) const;
+
     // --- Signing in (FR-A2, FR-U3) and unlocking (FR-A3) ---
 
     enum class Result { Ok, Wrong, MustWait };

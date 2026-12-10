@@ -125,7 +125,7 @@ public:
     Customer customer(qint64 id) const; // throws Error if there is none
     qint64 add(const Customer &customer);
     void update(const Customer &customer);
-    // Admins only.
+    // Admins, and clerks allowed to void payments.
     void setActive(qint64 id, bool active);
 
     // FR-K2. Customers with nothing owed and no credit are listed too.
@@ -135,7 +135,7 @@ public:
     // FR-K3: what a payment would pay, bill by bill, and what it would leave as credit.
     QList<CustomerAllocation> plan(const CustomerPaymentInput &input, qint64 *leftA, qint64 *leftB) const;
     qint64 takePayment(const CustomerPaymentInput &input);
-    // Admins only. What it paid is owed again, unless the customer's other credit pays it.
+    // Admins, and clerks allowed to. What it paid is owed again, unless the customer's other credit pays it.
     void voidPayment(qint64 id, const QString &reason);
     // Newest first.
     QList<CustomerPayment> payments(qint64 customerId) const;

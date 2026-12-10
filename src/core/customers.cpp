@@ -145,7 +145,7 @@ void CustomerService::update(const Customer &customer)
 
 void CustomerService::setActive(qint64 id, bool active)
 {
-    if (!m_account.isAdmin())
+    if (!m_account.may(QStringLiteral("void_payments")))
         throw Error(T("customers.admins_only"));
     const Customer c = customer(id);
     Transaction transaction(m_db);
@@ -305,7 +305,7 @@ qint64 CustomerService::takePayment(const CustomerPaymentInput &input)
 
 void CustomerService::voidPayment(qint64 id, const QString &reason)
 {
-    if (!m_account.isAdmin())
+    if (!m_account.may(QStringLiteral("void_payments")))
         throw Error(T("customers.admins_only"));
     const CustomerPayment p = payment(id);
     if (p.voided)

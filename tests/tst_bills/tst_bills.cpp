@@ -499,6 +499,23 @@ void TestBills::clerkRules()
     const qint64 payment = s().customers().takePayment(pay);
     QVERIFY_EXCEPTION_THROWN(s().customers().voidPayment(payment, QStringLiteral("Mistake")), Error);
     QVERIFY_EXCEPTION_THROWN(s().customers().setActive(chen, false), Error);
+
+    // FR-U4: an admin can allow clerks more.
+    s().account().signOut();
+    QCOMPARE(s().account().signIn(QStringLiteral("manager"), QStringLiteral("dumplings 42"), &wait),
+             AccountService::Result::Ok);
+    s().account().setClerkAccess(QStringList() << QStringLiteral("sales") << QStringLiteral("customers")
+                                               << QStringLiteral("change_prices") << QStringLiteral("earlier_days")
+                                               << QStringLiteral("void_payments"));
+    s().account().signOut();
+    QCOMPARE(s().account().signIn(QStringLiteral("mary"), QStringLiteral("noodles 123"), &wait),
+             AccountService::Result::Ok);
+    QVERIFY(s().bills().canChangePrices());
+    s().bills().save(bill(QList<BillLine>() << cheap, 100));
+    QVERIFY(s().bills().whyLocked(today().addDays(-1)).isEmpty());
+    s().bills().cancel(old, QStringLiteral("Mistake"));
+    s().customers().voidPayment(payment, QStringLiteral("Mistake"));
+    s().customers().setActive(chen, false);
 }
 
 void TestBills::statement()

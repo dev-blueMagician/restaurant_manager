@@ -290,8 +290,8 @@ SalesPage::SalesPage(Services &services, QWidget *parent)
     m_tabs->setObjectName(QStringLiteral("salesTabs"));
     m_bills = new BillsTab(services);
     m_tabs->addTab(m_bills, T("salespage.bills_tab"));
-    // FR-B5, FR-U4: the day summary is for admins; a clerk's page doesn't even build it.
-    if (services.account().isAdmin()) {
+    // FR-B5, FR-U4: the day summary is for admins and clerks allowed it; otherwise it isn't even built.
+    if (services.account().may(QStringLiteral("day_summary"))) {
         m_summary = new DaySummaryTab(services);
         m_tabs->addTab(m_summary, T("salespage.day_summary_tab"));
     }

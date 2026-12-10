@@ -26,8 +26,10 @@ past decisions, and none of its code is reused.
   `bothNative(a, b)` for amounts kept in both. Without a second currency both show A only, as in version 1.
   Dishes have `priceB`; once any is set, the second currency and its decimals are fixed (a trigger checks it).
 - Users: `AccountService` knows who is signed in (`currentUser()`, `isAdmin()`), and `AuditLog` writes their
-  username with every entry. `MainWindow::canSee()` decides which pages a role gets; pages a clerk may not see
-  aren't built. Managing users needs an admin, which the service checks itself. Sign out leaves `app.exec()`
+  username with every entry. What clerks may use is chosen by an admin (`clerkAccess()`, setting `clerk_access`;
+  default `sales,customers`): check it with `account().may("reports")` or `may("change_prices")`, never with
+  `isAdmin()` for something a clerk could be given. `MainWindow::canSee()` decides the pages; pages a clerk may not
+  see aren't built. Managing users needs an admin, which the service checks itself. Sign out leaves `app.exec()`
   with `MainWindow::kSignOutExitCode`, and `runApplication()` goes back to signing in.
 - Bills (`BillService`) drive the day's sales: after every save or cancel, `SalesService::updateFromBills()`
   rewrites the day's sales lines and stock. A day is either from bills or from the version 1 sheet
@@ -107,9 +109,12 @@ for Windows, and bring the repository with its `.git` folder or as a `git bundle
 - Crypto comes only from Monocypher, vendored in `3rdparty/monocypher`.
 - Money, quantities and rates are integers, never floating point (see NFR-3).
 - No display text in the code (FR-T1).
-  - Add each text to `resources/texts/en.json` under the file's section, and show it with `T("section.key")`, or
-    `T("section.key", n)` for a text with `one` and `other` forms, from `texts.h`.
-  - `tst_texts` fails on a key the file lacks, on a text no code uses, and on any `tr(`.
+  - Add each text under the file's section, and show it with `T("section.key")`, or `T("section.key", n)` for a
+    text with `one` and `other` forms, from `texts.h`.
+  - **New texts go in `resources/texts/en.additions.json`, not `en.json`** (the user's wish, 2026-12-10): the texts
+    of every change after version 2 are kept apart. `en.json` only loses texts that are no longer used. Both are
+    built in and both can be replaced beside the program; a key is in one file or the other, never both.
+  - `tst_texts` fails on a key the files lack, on a text no code uses, on a key in both files, and on any `tr(`.
 - The hotkeys (FR-X3) find widgets by object name. `ui::InputHelper` (`inputhelper.h`), installed on the
   application, does this, and also makes every `QComboBox` searchable. Name widgets so it can find them:
   - `new<Thing>` for a button that starts something new (Ctrl+N)

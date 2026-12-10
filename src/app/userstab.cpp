@@ -6,9 +6,12 @@
 #include "texts.h"
 #include "uihelpers.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QGridLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QItemSelectionModel>
 #include <QLabel>
@@ -90,7 +93,7 @@ UsersTab::UsersTab(Services &services, QWidget *parent)
     , m_services(services)
 {
     setObjectName(QStringLiteral("usersTab"));
-    QVBoxLayout *layout = new QVBoxLayout(this);
+    QVBoxLayout *layout = new QVBoxLayout(ui::scrollingContent(this));
     layout->addWidget(ui::hintLabel(T("userstab.intro")));
     m_table = ui::tableView();
     m_table->setObjectName(QStringLiteral("usersTable"));
@@ -114,6 +117,46 @@ UsersTab::UsersTab(Services &services, QWidget *parent)
     buttons->addWidget(m_toggle);
     buttons->addStretch(1);
     layout->addLayout(buttons);
+    // FR-U4: what clerks may use, chosen here for this restaurant.
+    QGroupBox *access = new QGroupBox(T("userstab.clerk_access"));
+    access->setObjectName(QStringLiteral("clerkAccess"));
+    QVBoxLayout *accessLayout = new QVBoxLayout(access);
+    accessLayout->addWidget(ui::hintLabel(T("userstab.clerk_access_hint")));
+    QGridLayout *grid = new QGridLayout;
+    grid->addWidget(ui::titleLabel(T("userstab.clerk_pages")), 0, 0);
+    grid->addWidget(ui::titleLabel(T("userstab.clerk_abilities")), 0, 1);
+    const QStringList pageNames = QStringList()
+        << T("mainwindow.home") << T("mainwindow.daily_sales") << T("mainwindow.customers")
+        << T("mainwindow.ingredients_stock") << T("mainwindow.recipes_menu") << T("mainwindow.suppliers")
+        << T("mainwindow.purchasing") << T("mainwindow.finance") << T("mainwindow.reports");
+    const QStringList abilityNames = QStringList()
+        << T("userstab.may_day_summary") << T("userstab.may_change_prices") << T("userstab.may_earlier_days")
+        << T("userstab.may_void_payments");
+    const QStringList pages = AccountService::clerkPages();
+    const QStringList abilities = AccountService::clerkAbilities();
+    for (int i = 0; i < pages.size(); ++i) {
+        QCheckBox *box = new QCheckBox(pageNames.value(i));
+        box->setObjectName(QStringLiteral("access_") + pages.at(i));
+        m_access.insert(pages.at(i), box);
+        grid->addWidget(box, i + 1, 0);
+    }
+    for (int i = 0; i < abilities.size(); ++i) {
+        QCheckBox *box = new QCheckBox(abilityNames.value(i));
+        box->setObjectName(QStringLiteral("access_") + abilities.at(i));
+        m_access.insert(abilities.at(i), box);
+        grid->addWidget(box, i + 1, 1);
+    }
+    grid->setColumnStretch(1, 1);
+    accessLayout->addLayout(grid);
+    QHBoxLayout *accessButtons = new QHBoxLayout;
+    QPushButton *saveAccess = new QPushButton(T("userstab.save_clerk_access"));
+    saveAccess->setObjectName(QStringLiteral("saveClerkAccess"));
+    accessButtons->addWidget(saveAccess);
+    accessButtons->addStretch(1);
+    accessLayout->addLayout(accessButtons);
+    layout->addWidget(access);
+    connect(saveAccess, &QPushButton::clicked, this, &UsersTab::saveClerkAccess);
+
     m_message = ui::messageLabel();
     layout->addWidget(m_message);
 
@@ -125,8 +168,31 @@ UsersTab::UsersTab(Services &services, QWidget *parent)
     refresh();
 }
 
+void UsersTab::saveClerkAccess()
+{
+    QStringList access;
+    for (auto it = m_access.constBegin(); it != m_access.constEnd(); ++it) {
+        if (it.value()->isChecked())
+            access << it.key();
+    }
+    try {
+        m_services.account().setClerkAccess(access);
+        ui::setMessage(m_message, T("userstab.clerk_access_saved"), false);
+    } catch (const Error &e) {
+        ui::setMessage(m_message, e.message());
+    }
+    refresh();
+}
+
 void UsersTab::refresh()
 {
+    try {
+        const QStringList access = m_services.account().clerkAccess();
+        for (auto it = m_access.constBegin(); it != m_access.constEnd(); ++it)
+            it.value()->setChecked(access.contains(it.key()));
+    } catch (const Error &e) {
+        ui::setMessage(m_message, e.message());
+    }
     const qint64 keep = ui::selectedId(m_table);
     m_model->removeRows(0, m_model->rowCount());
     try {

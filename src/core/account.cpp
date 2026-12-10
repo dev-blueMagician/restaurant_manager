@@ -11,6 +11,13 @@
 
 namespace rm {
 
+namespace {
+
+// The setting holding what clerks may use, as codes separated by commas.
+const char kClerkAccess[] = "clerk_access";
+
+} // namespace
+
 const int AccountService::kMinPasswordLength;
 const int AccountService::kMaxPasswordLength;
 const int AccountService::kFailuresBeforeWait;
@@ -552,6 +559,60 @@ void AccountService::resetPassword(const QString &username, const QString &machi
     query.exec();
     m_audit.record(audit::PasswordReset, QStringLiteral("For %1.").arg(row.username));
     transaction.commit();
+}
+
+// --- What clerks may use (FR-U4) ---
+
+QStringList AccountService::clerkPages()
+{
+    return QStringList() << QStringLiteral("home") << QStringLiteral("sales") << QStringLiteral("customers")
+                         << QStringLiteral("stock") << QStringLiteral("recipes") << QStringLiteral("suppliers")
+                         << QStringLiteral("purchasing") << QStringLiteral("finance") << QStringLiteral("reports");
+}
+
+QStringList AccountService::clerkAbilities()
+{
+    return QStringList() << QStringLiteral("day_summary") << QStringLiteral("change_prices")
+                         << QStringLiteral("earlier_days") << QStringLiteral("void_payments");
+}
+
+QStringList AccountService::clerkAccess() const
+{
+    const QStringList stored =
+        m_settings.value(kClerkAccess, QStringLiteral("sales,customers")).split(QLatin1Char(','), QString::SkipEmptyParts);
+    QStringList access;
+    for (const QString &code : clerkPages() + clerkAbilities()) {
+        if (stored.contains(code))
+            access << code;
+    }
+    return access;
+}
+
+void AccountService::setClerkAccess(const QStringList &wanted)
+{
+    if (!isAdmin())
+        throw Error(T("account.only_admin"));
+    QStringList access;
+    bool hasPage = false;
+    for (const QString &code : clerkPages() + clerkAbilities()) {
+        if (wanted.contains(code)) {
+            access << code;
+            hasPage = hasPage || clerkPages().contains(code);
+        }
+    }
+    if (!hasPage)
+        throw Error(T("account.clerk_needs_a_page"));
+    Transaction transaction(m_db);
+    m_settings.setValue(kClerkAccess, access.join(QLatin1Char(',')));
+    m_audit.record(audit::UserChanged, QStringLiteral("Clerks may now use: %1.").arg(access.join(QStringLiteral(", "))));
+    transaction.commit();
+}
+
+bool AccountService::may(const QString &what) const
+{
+    if (!isSignedIn())
+        return false;
+    return isAdmin() || clerkAccess().contains(what);
 }
 
 } // namespace rm

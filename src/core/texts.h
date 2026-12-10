@@ -9,6 +9,10 @@
 // only keys, such as T("bills.save"). The English file is built into the program; a file of the same name in a
 // texts folder beside the program takes its place, key by key.
 //
+// Each language has a second file, texts/<language>.additions.json, read after the first in the same way. It holds
+// the texts of the changes asked for after version 2 (from 2026-12-10), kept apart at the user's request; a key is
+// in one file or the other, never both.
+//
 // The file is JSON. Keys are paths through nested objects: "bills": { "save": "Save" } is the key "bills.save".
 // A text that depends on a number is an object with a form for one and a form for more:
 //   "dishes_sold": { "one": "%n dish sold", "other": "%n dishes sold" }
@@ -23,8 +27,9 @@ QString T(const char *key, qint64 n);
 
 namespace texts {
 
-// Loads the texts: the built-in English, then the built-in file for `language` if there is one, then
-// texts/<language>.json in `overrideFolder`, each replacing what is already loaded key by key. The program calls this
+// Loads the texts: the built-in English, then the built-in files for `language` if there are any, then
+// texts/<language>.json and texts/<language>.additions.json in `overrideFolder`, each replacing what is already
+// loaded key by key. The program calls this
 // at start; without it, the built-in English is loaded on first use. Returns problems found, for the log.
 QStringList load(const QString &language, const QString &overrideFolder);
 

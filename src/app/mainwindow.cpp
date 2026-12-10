@@ -211,7 +211,11 @@ MainWindow::MainWindow(Services &services, QWidget *parent)
         connect(settingsPage, &SettingsPage::accountChanged, this, &MainWindow::refreshHeader);
     }
 
-    showPage(canSee(PageHome) ? PageHome : PageDailySales);
+    // The first page the user may see.
+    int first = PageHome;
+    while (first < PageCount - 1 && !canSee(first))
+        ++first;
+    showPage(first);
     refreshHeader();
     restoreWindowState();
 }
@@ -222,9 +226,14 @@ MainWindow::~MainWindow()
 
 bool MainWindow::canSee(int page) const
 {
+    if (page < 0 || page >= PageCount)
+        return false;
     if (m_services.account().isAdmin())
         return true;
-    return page == PageDailySales || page == PageCustomers;
+    // The codes AccountService uses for the pages, in the order of the Page enum. Settings has none: admins only.
+    const char *const codes[PageCount] = { "home",      "sales",      "customers", "stock",   "recipes",
+                                           "suppliers", "purchasing", "finance",   "reports", nullptr };
+    return codes[page] && m_services.account().may(QLatin1String(codes[page]));
 }
 
 void MainWindow::changePassword()

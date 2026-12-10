@@ -56,6 +56,7 @@ Copy-Item (Join-Path $root "docs\GLOSSARY.md") (Join-Path $folder "GLOSSARY.txt"
 $texts = Join-Path $folder "texts"
 New-Item -ItemType Directory -Force $texts | Out-Null
 Copy-Item (Join-Path $root "resources\texts\en.json") $texts
+Copy-Item (Join-Path $root "resources\texts\en.additions.json") $texts
 Copy-Item (Join-Path $root "resources\theme.json") $folder
 
 # Nothing that belongs to the vendor or to a restaurant.

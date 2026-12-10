@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QJsonParseError>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -129,19 +130,29 @@ void TestTexts::everyTextInTheFileIsUsed()
     QString all;
     for (const QString &path : sourceFiles())
         all += readAll(path);
-    QFile file(QDir(QStringLiteral(RM_SOURCE_ROOT)).filePath(QStringLiteral("resources/texts/en.json")));
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    QStringList unused;
-    for (auto section = root.constBegin(); section != root.constEnd(); ++section) {
-        const QJsonObject texts = section.value().toObject();
-        for (auto it = texts.constBegin(); it != texts.constEnd(); ++it) {
-            const QString key = section.key() + QLatin1Char('.') + it.key();
-            if (!all.contains(QLatin1Char('"') + key + QLatin1Char('"')))
-                unused << key;
+    QStringList unused, twice;
+    QSet<QString> seen;
+    for (const char *name : { "resources/texts/en.json", "resources/texts/en.additions.json" }) {
+        QFile file(QDir(QStringLiteral(RM_SOURCE_ROOT)).filePath(QLatin1String(name)));
+        QVERIFY2(file.open(QIODevice::ReadOnly), name);
+        QJsonParseError error;
+        const QJsonObject root = QJsonDocument::fromJson(file.readAll(), &error).object();
+        QVERIFY2(error.error == QJsonParseError::NoError, name);
+        for (auto section = root.constBegin(); section != root.constEnd(); ++section) {
+            const QJsonObject texts = section.value().toObject();
+            for (auto it = texts.constBegin(); it != texts.constEnd(); ++it) {
+                const QString key = section.key() + QLatin1Char('.') + it.key();
+                if (!all.contains(QLatin1Char('"') + key + QLatin1Char('"')))
+                    unused << key;
+                if (seen.contains(key))
+                    twice << key;
+                seen.insert(key);
+            }
         }
     }
     QVERIFY2(unused.isEmpty(), qPrintable(QStringLiteral("Not used: ") + unused.join(QStringLiteral(", "))));
+    // The additions are kept apart from the first file: a key is in one or the other.
+    QVERIFY2(twice.isEmpty(), qPrintable(QStringLiteral("In both files: ") + twice.join(QStringLiteral(", "))));
 }
 
 void TestTexts::noTextLeftInTheCode()

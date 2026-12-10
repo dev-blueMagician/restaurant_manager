@@ -116,10 +116,10 @@ public:
     BillLine dishLine(qint64 dishId, qint64 quantity = 1) const;
 
     // Why the signed-in user can't enter or change bills of that day, or an empty string if they can (FR-B3):
-    // a future day, a day from the version 1 sheet, a day closed by a stock count, or for a clerk, any day but
-    // today.
+    // a future day, a day from the version 1 sheet, a day closed by a stock count, or for a clerk not allowed
+    // earlier days, any day but today.
     QString whyLocked(const QDate &date) const;
-    // Whether the signed-in user may change prices on a bill. Clerks can't.
+    // Whether the signed-in user may change prices on a bill: admins, and clerks allowed to.
     bool canChangePrices() const;
 
     // Adds or changes a bill and returns its id. Throws Error.

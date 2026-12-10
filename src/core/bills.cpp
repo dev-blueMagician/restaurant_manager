@@ -282,7 +282,7 @@ QString BillService::whyLocked(const QDate &date) const
         return T("bills.choose_date");
     if (date > today)
         return T("bills.future");
-    if (!m_account.isAdmin() && date != today)
+    if (date != today && !m_account.may(QStringLiteral("earlier_days")))
         return T("bills.clerk_today_only");
     if (m_sales.isSheetDay(date))
         return T("sales.sheet_day_has_no_bills").arg(toDateText(date));
@@ -294,7 +294,7 @@ QString BillService::whyLocked(const QDate &date) const
 
 bool BillService::canChangePrices() const
 {
-    return m_account.isAdmin();
+    return m_account.may(QStringLiteral("change_prices"));
 }
 
 qint64 BillService::save(const BillInput &input)

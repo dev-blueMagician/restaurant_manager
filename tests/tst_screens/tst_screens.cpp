@@ -253,6 +253,7 @@ private slots:
     // Step 10
     void usersTab();
     void clerkWindow();
+    void clerkAccessChosen();
 
     // Step 11
     void secondCurrency();
@@ -2804,6 +2805,24 @@ void TestScreens::usersTab()
     find<QLineEdit>(&password, "passwordAgain")->setText(QStringLiteral("rice bowl 1"));
     find<QPushButton>(&password, "save")->click();
     QCOMPARE(password.result(), int(QDialog::Accepted));
+
+    // What clerks can use: the default is ticked, and an admin changes it.
+    QVERIFY(find<QCheckBox>(&tab, "access_sales")->isChecked());
+    QVERIFY(find<QCheckBox>(&tab, "access_customers")->isChecked());
+    QVERIFY(!find<QCheckBox>(&tab, "access_reports")->isChecked());
+    QVERIFY(!find<QCheckBox>(&tab, "access_change_prices")->isChecked());
+    find<QCheckBox>(&tab, "access_customers")->setChecked(false);
+    find<QCheckBox>(&tab, "access_reports")->setChecked(true);
+    find<QCheckBox>(&tab, "access_change_prices")->setChecked(true);
+    find<QPushButton>(&tab, "saveClerkAccess")->click();
+    QCOMPARE(m_services->account().clerkAccess(), QStringList() << QStringLiteral("sales") << QStringLiteral("reports")
+                                                                << QStringLiteral("change_prices"));
+    // Not without a page.
+    for (const QString &page : AccountService::clerkPages())
+        find<QCheckBox>(&tab, qPrintable(QStringLiteral("access_") + page))->setChecked(false);
+    find<QPushButton>(&tab, "saveClerkAccess")->click();
+    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("at least one page")));
+    QVERIFY(find<QCheckBox>(&tab, "access_reports")->isChecked()); // as saved
 }
 
 void TestScreens::clerkWindow()
@@ -2837,6 +2856,28 @@ void TestScreens::clerkWindow()
     QCOMPARE(sales->tabs()->count(), 1);
     QVERIFY(sales->summary() == nullptr);
     QVERIFY(!isShown(find<QPushButton>(window.page(MainWindow::PageCustomers), "voidPayment")));
+}
+
+void TestScreens::clerkAccessChosen()
+{
+    createAccount();
+    m_services->account().addUser(QStringLiteral("mary"), Role::Clerk, QStringLiteral("noodles 123"),
+                                  QStringLiteral("noodles 123"));
+    m_services->account().setClerkAccess(QStringList() << QStringLiteral("customers") << QStringLiteral("reports")
+                                                       << QStringLiteral("void_payments"));
+    m_services->account().signOut();
+    int wait = 0;
+    QCOMPARE(m_services->account().signIn(QStringLiteral("mary"), QStringLiteral("noodles 123"), &wait),
+             AccountService::Result::Ok);
+    MainWindow window(*m_services);
+    window.show();
+    // The pages the admin chose, starting at the first of them; never Settings.
+    QCOMPARE(window.currentPage(), int(MainWindow::PageCustomers));
+    for (int page = 0; page < MainWindow::PageCount; ++page)
+        QCOMPARE(window.canSee(page), page == MainWindow::PageCustomers || page == MainWindow::PageReports);
+    QVERIFY(window.findChild<ReportsPage *>() != nullptr);
+    QVERIFY(window.findChild<SalesPage *>() == nullptr);
+    QVERIFY(isShown(find<QPushButton>(window.page(MainWindow::PageCustomers), "voidPayment")));
 
     QSignalSpy signOut(&window, &MainWindow::signOutRequested);
     find<QPushButton>(&window, "signOutButton")->click();

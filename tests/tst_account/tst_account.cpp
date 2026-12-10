@@ -65,6 +65,7 @@ private slots:
     void users();
     void throttlePerUser();
     void upgradeMakesManagerAnAdmin();
+    void clerkAccess();
 
 private:
     AccountService &account() { return m_services->account(); }
@@ -467,6 +468,36 @@ void TestAccount::throttlePerUser()
     // Mary's mistakes don't lock out anyone else.
     QCOMPARE(account().secondsToWait(kUser), 0);
     QCOMPARE(account().signIn(kUser, kPassword, &wait), AccountService::Result::Ok);
+}
+
+void TestAccount::clerkAccess()
+{
+    createAccount();
+    // Until an admin chooses, clerks have the bills and customers pages and nothing else.
+    QCOMPARE(account().clerkAccess(), QStringList() << QStringLiteral("sales") << QStringLiteral("customers"));
+    QVERIFY(account().may(QStringLiteral("reports"))); // an admin may use everything
+    account().addUser(QStringLiteral("mary"), Role::Clerk, QStringLiteral("noodles 123"), QStringLiteral("noodles 123"));
+
+    // An admin chooses; unknown codes are left out, and the order is the navigation's.
+    account().setClerkAccess(QStringList() << QStringLiteral("change_prices") << QStringLiteral("reports")
+                                           << QStringLiteral("sales") << QStringLiteral("settings"));
+    QCOMPARE(account().clerkAccess(), QStringList() << QStringLiteral("sales") << QStringLiteral("reports")
+                                                    << QStringLiteral("change_prices"));
+    QCOMPARE(m_services->audit().recent(1).first().action, QString::fromLatin1(audit::UserChanged));
+    // At least one page.
+    QVERIFY_EXCEPTION_THROWN(account().setClerkAccess(QStringList() << QStringLiteral("change_prices")), Error);
+
+    account().signOut();
+    int wait = 0;
+    QCOMPARE(account().signIn(QStringLiteral("mary"), QStringLiteral("noodles 123"), &wait), AccountService::Result::Ok);
+    QVERIFY(account().may(QStringLiteral("reports")));
+    QVERIFY(account().may(QStringLiteral("change_prices")));
+    QVERIFY(!account().may(QStringLiteral("customers")));
+    QVERIFY(!account().may(QStringLiteral("finance")));
+    // Only an admin chooses.
+    QVERIFY_EXCEPTION_THROWN(account().setClerkAccess(QStringList() << QStringLiteral("finance")), Error);
+    account().signOut();
+    QVERIFY(!account().may(QStringLiteral("sales"))); // no one signed in
 }
 
 void TestAccount::upgradeMakesManagerAnAdmin()

@@ -2,8 +2,10 @@
 #define RM_USERSTAB_H
 
 #include <QDialog>
+#include <QMap>
 #include <QWidget>
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -56,9 +58,11 @@ private slots:
     void setPassword();
     void toggleActive();
     void selectionChanged();
+    void saveClerkAccess();
 
 private:
     Services &m_services;
+    QMap<QString, QCheckBox *> m_access; // what clerks may use, by AccountService's codes
     QTableView *m_table;
     QStandardItemModel *m_model;
     QPushButton *m_role;

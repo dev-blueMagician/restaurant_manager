@@ -668,13 +668,18 @@ This replaces "one manager account" (section 1, section 3) and moves "staff acco
   user can sign in on the same PC.
 - **FR-U4** **What each role can do:**
   - An **admin** can do everything.
-  - A **clerk** can:
+  - A **clerk** can, by default:
     - enter and change bills (section 15.4) on the current business day
     - add customers, and take customer payments (section 15.5)
     - change their own password.
 
-    A clerk never sees the home dashboard figures, the day summary, reports, finance, costs, stock, suppliers,
-    purchasing, recipes or settings.
+    By default a clerk never sees the home dashboard figures, the day summary, reports, finance, costs, stock,
+    suppliers, purchasing or recipes.
+  - **An admin chooses what clerks can use** (asked for 2026-12-10), in Settings > Users > What clerks can use,
+    since that differs from one restaurant to another. It lists every page but Settings, which is for admins only,
+    and four permissions: see the day summary, change the prices on a bill, enter and change bills of earlier days,
+    and void customer payments and deactivate customers. At least one page stays ticked. Clerks see a change when
+    they next sign in.
 - **FR-U5** **The audit log** (FR-A6) records which user did each thing.
 - **FR-U6** **A forgotten password:**
   - A clerk asks an admin to set a new one.

@@ -1,0 +1,17 @@
+{
+  "account": {
+    "clerk_needs_a_page": "Clerks need at least one page. Tick a page they may use."
+  },
+  "userstab": {
+    "clerk_access": "What clerks can use",
+    "clerk_access_hint": "Admins can use everything, and only admins can use Settings. Clerks see a change when they next sign in.",
+    "clerk_pages": "Pages",
+    "clerk_abilities": "Also allowed",
+    "may_day_summary": "See the day summary of Daily sales",
+    "may_change_prices": "Change the prices on a bill",
+    "may_earlier_days": "Enter and change bills of earlier days",
+    "may_void_payments": "Void customer payments and deactivate customers",
+    "save_clerk_access": "&Save what clerks can use",
+    "clerk_access_saved": "Saved. Clerks see the change when they next sign in."
+  }
+}

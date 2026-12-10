@@ -294,8 +294,8 @@ QString BillsTab::messageText() const
 void BillsTab::refresh()
 {
     const QDate today = localToday(m_services.clock());
-    const bool admin = m_services.account().isAdmin();
-    // FR-B3: clerks work on today's bills only.
+    // FR-B3: clerks work on today's bills only, unless an admin has allowed them earlier days.
+    const bool admin = m_services.account().may(QStringLiteral("earlier_days"));
     if (!admin)
         m_date = today;
     m_loading = true;
@@ -385,7 +385,7 @@ bool BillsTab::askToLeave()
 bool BillsTab::goToDate(const QDate &date)
 {
     const QDate today = localToday(m_services.clock());
-    if (!date.isValid() || date > today || date == m_date || !m_services.account().isAdmin()) {
+    if (!date.isValid() || date > today || date == m_date || !m_services.account().may(QStringLiteral("earlier_days"))) {
         m_loading = true;
         m_dateEdit->setDate(m_date);
         m_loading = false;

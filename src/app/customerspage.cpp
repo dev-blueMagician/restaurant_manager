@@ -476,7 +476,7 @@ CustomersPage::CustomersPage(Services &services, QWidget *parent)
     QPushButton *payButton = button(T("customerspage.take_payment"), "takePayment");
     QPushButton *statementButton = button(T("customerspage.statement"), "statement");
     m_toggle = button(T("customerspage.deactivate"), "toggleCustomer");
-    m_toggle->setVisible(services.account().isAdmin());
+    m_toggle->setVisible(services.account().may(QStringLiteral("void_payments")));
     buttons->addWidget(newButton);
     buttons->addWidget(editButton);
     buttons->addWidget(payButton);
@@ -518,9 +518,9 @@ CustomersPage::CustomersPage(Services &services, QWidget *parent)
     m_void = button(T("customerspage.void_payment"), "voidPayment");
     voidRow->addWidget(m_voidReason, 1);
     voidRow->addWidget(m_void);
-    const bool admin = services.account().isAdmin();
-    m_voidReason->setVisible(admin);
-    m_void->setVisible(admin);
+    const bool mayVoid = services.account().may(QStringLiteral("void_payments"));
+    m_voidReason->setVisible(mayVoid);
+    m_void->setVisible(mayVoid);
     paymentsColumn->addLayout(voidRow);
     details->addLayout(paymentsColumn, 1);
     outer->addLayout(details, 2);

@@ -89,6 +89,7 @@ Store &store()
         registerTextResources();
         QStringList ignored;
         loadFile(QStringLiteral(":/texts/en.json"), &s, &ignored);
+        loadFile(QStringLiteral(":/texts/en.additions.json"), &s, &ignored);
     }
     return s;
 }
@@ -131,10 +132,14 @@ QStringList load(const QString &language, const QString &overrideFolder)
     Store &s = store(); // the built-in English
     QStringList problems;
     const QString lang = language.trimmed().isEmpty() ? QStringLiteral("en") : language.trimmed();
-    if (lang != QLatin1String("en"))
+    if (lang != QLatin1String("en")) {
         loadFile(QStringLiteral(":/texts/%1.json").arg(lang), &s, &problems);
-    if (!overrideFolder.isEmpty())
+        loadFile(QStringLiteral(":/texts/%1.additions.json").arg(lang), &s, &problems);
+    }
+    if (!overrideFolder.isEmpty()) {
         loadFile(QDir(overrideFolder).filePath(QStringLiteral("%1.json").arg(lang)), &s, &problems);
+        loadFile(QDir(overrideFolder).filePath(QStringLiteral("%1.additions.json").arg(lang)), &s, &problems);
+    }
     return problems;
 }
 
