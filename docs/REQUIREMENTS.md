@@ -82,7 +82,8 @@ less essential ones, and are built last within each step if time is short. Secti
 
 - **FR-A1** **First run.** With no account yet, the app asks for the restaurant's name, the home currency and
   the manager's username and password, entered twice. There is no default password. A password has at least
-  8 characters and isn't the same as the username.
+  8 characters and isn't the same as the username. Since 2026-12-10 the currencies are fixed (section 15.3), so
+  first run no longer asks for one.
 - **FR-A2** **Sign in** with username and password. After 5 failed tries in a row, the app makes you wait
   30 seconds, and the wait doubles after each further failure, up to 15 minutes. The count survives restarting
   the app.
@@ -110,6 +111,10 @@ less essential ones, and are built last within each step if time is short. Secti
   code, symbol and decimal places from 0 to 3. Its code and decimal places can be corrected until any money or
   exchange rate has been recorded, and are fixed after that. Its name and symbol can always be changed.
 - **FR-C2** The manager adds **other currencies** (code, name, symbol, decimal places) and can deactivate them.
+
+FR-C1 and FR-C2 were replaced on 2026-12-10 by three fixed currencies, of which only the names and symbols can
+change (FR-M1). Rates (FR-C3) are now described by name: "1 外货1 = 32.45 内货".
+
 - **FR-C3** **Exchange rates** are entered by hand, by date: "1 USD = 32.45 TWD on 2026-11-15". Rates have up to
   10 decimal places. The rate list keeps its history, and the app never fetches rates from the internet. There is
   one rate per currency per day: saving another for the same day replaces it. A rate entered by mistake can be
@@ -611,6 +616,11 @@ Version 2 (section 15), in this order:
 14. **Documentation and demo data.** The glossary and setup guide, demo data with bills, customers, rooms and two
     currencies, and the release.
 
+Asked for on 2026-12-10, after version 2:
+
+15. **Three currencies.** 内货, 外货1 and 外货2 in blue, red and green; Settings > Currencies with names and symbols
+    only; prices, bills, payments and balances in all three; every report in any one of them (section 15.3).
+
 ## 15. Version 2 (requested 2026-12-01)
 
 These additions were asked for after version 1 was built. Where they change an earlier requirement, that
@@ -618,7 +628,7 @@ requirement says so. The words used here are explained in [GLOSSARY.md](GLOSSARY
 
 Decisions confirmed by the user on 2026-12-01:
 
-- Dish prices are set in **both** currencies, separately.
+- Dish prices are set in **both** currencies, separately. Since 2026-12-10 there are three currencies (section 15.3).
 - **Bills replace the daily sales sheet.** The day's sales are added up from its bills.
 - A **room** is a dining room or area of the restaurant, and each table belongs to one room.
 - A **clerk** may enter bills and take customer payments, and nothing else.
@@ -685,30 +695,43 @@ This replaces "one manager account" (section 1, section 3) and moves "staff acco
   - A clerk asks an admin to set a new one.
   - An admin asks another admin. If there is none, the reset code process of FR-A5 is used.
 
-### 15.3 Two currencies
+### 15.3 Three currencies (changed 2026-12-10)
 
-This extends section 4.
+This extends section 4. Version 2 had a main currency and an optional second one. On 2026-12-10 the user asked
+for three fixed currencies instead, each with its own colour.
 
-- **FR-M1** **The main currency** (A) is the home currency chosen at first run, such as USD. The accounts are kept
-  in it: stock value, costs, supplier balances, expenses and profit.
-  - **The second currency** (B), such as Chinese yuan (RMB, code CNY), is chosen in Settings > Currencies from the
-    active currencies.
-  - The rate between them is the one in the rate list (FR-C3), one rate a day.
-- **FR-M2** **Dish prices** (and the prices of extra charges on bills) are set in both currencies, separately:
-  for example USD 3.50 and ¥ 25.00.
-- **FR-M3** **Customers pay in either currency, or both.** Every payment has two boxes, one for each currency.
-  - The part paid in B is converted at the bill's own price ratio: its B total divided by its A total. So paying
-    the whole bill in either currency settles it exactly, and no daily rate is needed.
-  - A bill counts as fully paid when what is left is less than one cent (one minor unit) in either currency.
-- **FR-M4** **Every amount of money is shown in both currencies.**
-  - Amounts that exist in both have their own two figures: prices, bills, customer balances, revenue and money
+- **FR-M1** **There are always three currencies**, in this order:
+
+  | Place | Name | Symbol | Colour | Made from |
+  | --- | --- | --- | --- | --- |
+  | A | 内货 (home goods) | 元 | blue | the home currency: New Taiwan dollars on a new install |
+  | B | 外货1 (foreign 1) | $ | red | US dollars |
+  | C | 外货2 (foreign 2) | RMB | green | Chinese yuan |
+
+  - The accounts are kept in A: stock value, costs, supplier balances, expenses and profit.
+  - Settings > Currencies shows only the name and symbol of each, which can be changed. Codes and decimal places
+    aren't shown; B and C have two decimals.
+  - First run no longer asks for a currency: A is New Taiwan dollars, in whole units (a mock choice; the user
+    asked for mock settings).
+  - Opening older data keeps its home currency as A, and a second currency chosen in version 2 as B. The names and
+    symbols become those above.
+  - B and C each have a list of rates (FR-C3), one rate a day, entered in Settings > Currencies.
+- **FR-M2** **Dish prices** (and the prices of extra charges on bills) are set in all three currencies, separately:
+  for example 180元, $ 5.50 and RMB 40.50.
+- **FR-M3** **Customers pay in any of the three currencies, or several.** Every payment has three boxes, one for each.
+  - What is paid in B or C counts at the bill's own price ratio: its B or C total divided by its A total. So paying
+    the whole bill in any one currency settles it exactly, and no daily rate is needed.
+  - A bill counts as fully paid when what is left is less than one minor unit in any of its currencies.
+- **FR-M4** **Every amount of money is shown in all three currencies**, each in its colour.
+  - Amounts that exist in all three have their own figures: prices, bills, customer balances, revenue and money
     received.
-  - Amounts kept only in A (costs, stock value, supplier amounts, expenses, profit) are shown in B at the rate of
-    their own date. A report uses the rate on the last day of its period, and "now" figures use today's rate.
-    The rate used is always the latest one on or before that day. With no rate, B shows "no rate".
-  - Amounts in a third currency, such as a supplier's invoice, show that currency as well.
-  - Everywhere, including table cells, reports, CSV and PDF, an amount shows as "US$ 25.00 | CN¥ 180.00": A
-    first, then B, each with its symbol. Without a second currency only A is shown.
+  - Amounts kept only in A (costs, stock value, supplier amounts, expenses, profit) are shown in B and C at the rate
+    of their own date. "Now" figures use today's rate. The rate used is always the latest one on or before that
+    day. With no rate, the currency shows "no rate".
+  - An amount shows as "180元 | $ 5.50 | RMB 40.50": A, B, then C, each with its symbol. A symbol in Chinese, such
+    as 元, follows the amount.
+  - The home screen asks for today's rate of any foreign currency that has none.
+- **FR-M5** **Reports are shown in one currency at a time** (section 15.7).
 
 ### 15.4 Bills
 
@@ -721,11 +744,11 @@ These replace the daily sales sheet (FR-S1 to FR-S3) as the way sales are entere
   - the **customer**, optional, chosen from Customers or typed in new with a name and phone number
   - the **lines**, each with:
     - a dish and its **quantity**
-    - its price in A and in B, from the menu. Admins can change the prices on a bill; clerks can't.
-  - optional **extra charge** lines, such as a room fee, with a description and prices in A and B
-  - the **total** in A and in B, which is what the customer is charged
-  - **paid now** in A and in B
-  - **still owed** in A and in B (FR-M3), which is the total less what was paid
+    - its price in A, B and C, from the menu. Admins can change the prices on a bill; clerks can't.
+  - optional **extra charge** lines, such as a room fee, with a description and prices in A, B and C
+  - the **total** in A, B and C, which is what the customer is charged
+  - **paid now** in A, B and C
+  - **still owed** in A, B and C (FR-M3), which is the total less what was paid
   - an optional note.
 - **FR-B2** **Saving a bill updates the day's sales and stock.** The day's quantity of each dish is the sum of its
   bills, and the stock the recipes use follows:
@@ -757,19 +780,19 @@ supplier balances (section 8), the other way round.
 - **FR-K1** **Customers** have a name, a phone number, other contact details, a note and an active flag. They can
   be added from a bill as it is entered.
 - **FR-K2** **A customer's balance** is what their bills still owe, less any payment not yet used. It is shown in
-  both currencies.
+  all three currencies.
 - **FR-K3** **A customer payment** records:
-  - the date, and the amounts in A and in B (either or both)
+  - the date, and the amounts in A, B and C (any of them)
   - the method, such as cash, card or transfer
   - a note.
 
   How it is used:
   - It pays the customer's oldest unpaid bills first, or the ones chosen.
-  - Each bill takes the B part at its own price ratio (FR-M3).
+  - Each bill takes the B and C parts at its own price ratios (FR-M3).
   - Anything left over is kept as credit in its own currency, and used on the customer's next bills.
   - Payments are voided with a reason, never deleted (FR-F6).
 - **FR-K4** **A customer statement** lists one customer's bills and payments for a period, with a running balance
-  in both currencies. It can be printed, saved as PDF or exported to CSV.
+  in the currency chosen. It can be printed, saved as PDF or exported to CSV.
 
 ### 15.6 Rooms and tables
 
@@ -780,11 +803,20 @@ supplier balances (section 8), the other way round.
 
 ### 15.7 Statistics
 
-These are added to section 9. All reports show money in both currencies (FR-M4).
+These are added to section 9.
 
-- **RP-5 Sales by room.** For each day of the period and each room: the number of bills, and revenue in A and B,
-  with totals and a chart.
-- **RP-6 Money received.** For each day: what was paid on bills and by customer payments, in A and in B.
+- **Every report has three buttons, 内货, 外货1 and 外货2**, in the currencies' colours (changed 2026-12-10). The
+  chosen one shows every amount of the report in that currency, and so do its chart, CSV, PDF and printout.
+  - An amount kept in that currency is shown as it is, such as what a bill charged in 外货1.
+  - Any other amount is converted at the rate on the last day of the period (or today, for "now" reports). Money
+    received in several currencies is converted and added up.
+  - Choosing a currency never leaves anything out: every customer and every bill is counted, whatever currency
+    they paid in.
+  - A note under the report says which rate was used, or that there is none.
+
+- **RP-5 Sales by room.** For each day of the period and each room: the number of bills, and revenue, with totals
+  and a chart.
+- **RP-6 Money received.** For each day: what was paid on bills and by customer payments.
 - **RC-1 Customer balances.** For each customer:
   - what was charged and paid in the period
   - their balance

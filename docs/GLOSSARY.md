@@ -1,8 +1,8 @@
 # Glossary
 
 This explains the words Restaurant Manager uses, in plain language, for people who don't work in accounting or
-restaurant management. Words in *italics* have their own entry. The examples use NT$ as the main currency and
-Chinese yuan (CN¥) as the second, at 1 CN¥ = NT$ 4.50.
+restaurant management. Words in *italics* have their own entry. The examples use 内货, the home currency, written 元
+(such as 300元), and 外货2, Chinese yuan, written RMB, at 1 RMB = 4.50元.
 
 If a word you know isn't here, look under **Words you may have used** at the end: the app may call it something
 else.
@@ -36,11 +36,11 @@ between the restaurant and one other party.
 - **A supplier's balance** is what the restaurant still owes that supplier. It is their deliveries that aren't
   fully paid yet, less any returns and less any credit the restaurant has with them.
 
-Example: Mr Chen eats twice without paying, bills of NT$ 300 and NT$ 200. Later he pays NT$ 400. His balance is
-NT$ 100, which he still owes.
+Example: Mr Chen eats twice without paying, bills of 300元 and 200.元 Later he pays 400.元 His balance is
+100,元 which he still owes.
 
-- In two currencies, a customer's balance shows as "NT$ 100 | CN¥ 22.22". These are **the same debt shown in each
-  currency**, not two debts. The customer pays one or the other, or part in each.
+- In the three currencies, a customer's balance shows as "100元 | $ 3.13 | RMB 22.22". These are **the same debt
+  shown in each currency**, not three debts. The customer pays in any one of them, or part in several.
 - A supplier's balance is kept separately for each currency. An invoice in US dollars is owed and paid in US
   dollars.
 - On a *statement*, the *opening balance* (or *brought forward*) is the balance before the period starts, and the
@@ -54,8 +54,8 @@ the base unit so that sums are exact. You see a *display unit* such as kg or L.
 - a **number**, which starts at 1 each day and is never used twice
 - a *room* and *table*, both optional (a takeaway has neither)
 - a *customer*, optional, but needed when the bill isn't fully paid
-- its **lines**: the dishes, how many of each, and their prices in both currencies, plus any *extra charges*
-- the **total**, **paid now** and **still owed**, in both currencies.
+- its **lines**: the dishes, how many of each, and their prices in all three currencies, plus any *extra charges*
+- the **total**, **paid now** and **still owed**, in all three currencies.
 
 Saving a bill adds its dishes to the day's sales and takes the ingredients their recipes use out of stock. In
 other places this is called a check, a ticket, a receipt or a *voucher*.
@@ -69,7 +69,7 @@ mistake. It needs a reason. A cancelled bill stays on the day's list, greyed and
 number. Clerks can cancel bills of today; admins can cancel older ones until a *stock count* closes the day.
 
 **Catalogue.** The items a supplier sells, each with its pack size and last price, such as "Rice, bag of 25 kg,
-NT$ 900". Purchase orders and deliveries are made from it.
+900元". Purchase orders and deliveries are made from it.
 
 **Category.** A group, for sorting. Ingredients have categories (Meat, Vegetables...), dishes have menu categories
 (Starters, Mains...), and expenses have expense categories (Rent, Wages...). They are edited in Settings > Lists
@@ -106,25 +106,27 @@ its day and every day before it: their sales, bills and stock can no longer chan
 
    Credit is kept in the currency it was paid in.
 
-Example: Mr Chen owes nothing and leaves NT$ 1,000 at the counter for future meals. His credit is NT$ 1,000. His
-next bill, NT$ 350, is paid from it, so his credit drops to NT$ 650.
+Example: Mr Chen owes nothing and leaves 1,000元 at the counter for future meals. His credit is 1,000.元 His
+next bill, 350,元 is paid from it, so his credit drops to 650.元
 
 In short, *a balance* is what someone owes, and *credit* is money of theirs the restaurant is holding.
 
-**Currency.** The money something is in, such as New Taiwan dollars (TWD) or Chinese yuan (CNY).
+**Currency.** The money something is in. The app always has three, each shown in its own colour:
 
-- The **main currency** (also called the home currency, or A) is chosen when the app is set up, and can't change
-  once money is recorded. The accounts are kept in it: costs, stock value, supplier balances, expenses and
-  profit.
-- The **second currency** (B) is the other one customers can pay in. It is chosen in Settings > Currencies. Dishes
-  then have a price in each currency, and every amount is also shown in it.
-- A supplier can also be paid in a third currency, such as US dollars, at that day's *exchange rate*.
+- **内货** (A, blue, written 元) is the home currency: New Taiwan dollars on a new install. The accounts are kept
+  in it: costs, stock value, supplier balances, expenses and profit.
+- **外货1** (B, red, written $) is US dollars.
+- **外货2** (C, green, written RMB) is Chinese yuan.
+
+Customers can pay in any of them, dishes have a price in each, and every amount is shown in all three. Only the
+names and symbols can be changed, in Settings > Currencies. A supplier's invoice is in the supplier's own currency,
+converted at that day's *exchange rate*.
 
 **Customer.** Someone who eats on account: a regular, a company, a hotel. Customers are only needed for bills that
 aren't paid in full. They are on the Customers page, with their phone number and other contact details.
 
 **Customer payment.** Money a customer pays towards what they owe, taken on the Customers page with **Take
-payment**. It can be in either currency, or both. It pays their oldest unpaid bills first, unless you tick the
+payment**. It can be in any of the three currencies, or several. It pays their oldest unpaid bills first, unless you tick the
 bills to pay. Anything left over is their *credit*.
 
 ## D
@@ -141,8 +143,9 @@ goods received.
 ## E
 
 **Exchange rate.** How much of the main currency one unit of another currency is worth on a given day, such as
-"1 CNY = 4.50 TWD". Rates are entered in Settings > Currencies, one a day at most. An amount kept only in the main
-currency is shown in the second at the rate of its own day; the latest rate on or before that day is used.
+"1 外货2 = 4.50 内货". Rates for 外货1 and 外货2 are entered in Settings > Currencies, one a day at most. An amount
+kept only in 内货 is shown in the others at the rate of its own day; the latest rate on or before that day is used.
+A report shown in another currency converts at the rate on the last day of its period.
 
 **Expense.** Money spent on something other than ingredients: rent, wages, electricity, repairs. Entered on the
 Finance page.
@@ -153,7 +156,7 @@ and prices typed in. Extra charges count as the day's other revenue.
 ## F
 
 **Food cost.** What the ingredients of the food sold cost. As a percentage, it is that cost divided by the sales
-of the dishes: 30% means NT$ 30 of ingredients for every NT$ 100 of dishes sold. The *target* food cost is set in
+of the dishes: 30% means 30元 of ingredients for every 100元 of dishes sold. The *target* food cost is set in
 Settings > General, and dishes above it are flagged.
 
 ## G
@@ -228,7 +231,7 @@ delivery comes in, it is entered against the order.
 **Return.** Goods sent back to a supplier, for example because they were spoiled. It takes them out of stock and
 reduces what is owed, or becomes *credit* with the supplier if the delivery was already paid.
 
-**Revenue.** What was charged for sales. Bills record it in both currencies as charged.
+**Revenue.** What was charged for sales. Bills record it in all three currencies as charged.
 
 **Reverse.** To undo a posted delivery, return or stock entry with an exactly opposite entry, so the original
 stays visible. Compare *void* and *cancel*.
@@ -238,14 +241,14 @@ to one room. They are set up in Settings > Rooms and tables.
 
 ## S
 
-**Second currency.** See *currency*.
+**Second currency.** 外货1 or 外货2. See *currency*.
 
 **Statement.** A list of everything between the restaurant and one supplier or one customer over a period, with a
 running *balance*. It can be printed, saved as PDF or exported to a spreadsheet (CSV).
 
-**Still owed.** What is left to pay on a bill: its total less what was paid, in each currency. The two figures are
-the same amount, so paying either one settles it. A bill counts as paid when less than one cent (one minor unit)
-is left in either currency.
+**Still owed.** What is left to pay on a bill: its total less what was paid, in each currency. The three figures are
+the same amount, so paying any one of them settles it. A bill counts as paid when less than one cent (one minor
+unit) is left in any of its currencies.
 
 **Stock ledger.** The full history of every ingredient going in and out. It can't be edited, so the stock on hand
 is always the sum of its lines.
@@ -309,7 +312,7 @@ the recipe takes out a little more than it uses. A prep recipe's yield is how mu
 | Purchased (on a voucher) | **Paid now** | What the customer paid when the bill was made. |
 | Outstanding amount | **Still owed** | The total less what was paid. |
 | Credit management (with customers) | **Customer accounts** on the **Customers** page | Customers who pay later, and their balances. |
-| Currency A and B | **Main currency** and **second currency** | |
+| Currency A, B and C; neihuo, waihuo | **内货**, **外货1** and **外货2** | The home currency and the two foreign ones, in blue, red and green. |
 | User (as opposed to admin) | **Clerk** | Everyone who signs in is a user; a clerk is the limited kind. |
 | Statistics | **Reports** | |
 | Room number, table number | **Room**, **table** | Rooms have names, such as Main hall, as well as numbers. |

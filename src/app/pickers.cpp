@@ -20,7 +20,7 @@ void fillCurrencies(QComboBox *combo, CurrencyService &currencies, const QString
     combo->clear();
     for (const CurrencyInfo &info : currencies.list(true)) {
         if (info.active || info.currency.code == select)
-            combo->addItem(QStringLiteral("%1 - %2").arg(info.currency.code, info.currency.name), info.currency.code);
+            combo->addItem(info.currency.name, info.currency.code); // by name: codes aren't shown (2026-12-10)
     }
     selectData(combo, select);
 }
@@ -61,7 +61,7 @@ QString moneyPair(const Currency &currency, qint64 amount, const Currency &home,
 {
     if (currency.code == home.code)
         return money(home, homeAmount);
-    return formatMoney(amount, currency, MoneyLabel::Code) + QStringLiteral(" | ") + money(home, homeAmount);
+    return formatMoney(amount, currency) + QStringLiteral(" | ") + money(home, homeAmount);
 }
 
 QString percentText(qint64 basisPoints)

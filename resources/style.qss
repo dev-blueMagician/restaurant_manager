@@ -200,6 +200,46 @@ QPushButton[currency="c"], QRadioButton[currency="c"], QCheckBox[currency="c"] {
     color: @currencyC;
     font-weight: bold;
 }
+QLineEdit[currency="a"] {
+    color: @currencyA;
+    font-weight: bold;
+}
+QLineEdit[currency="b"] {
+    color: @currencyB;
+    font-weight: bold;
+}
+QLineEdit[currency="c"] {
+    color: @currencyC;
+    font-weight: bold;
+}
+QLabel[swatch="a"], QLabel[swatch="b"], QLabel[swatch="c"] {
+    min-width: 12px;
+    max-width: 12px;
+    min-height: 12px;
+    max-height: 12px;
+    border-radius: 6px;
+}
+QLabel[swatch="a"] {
+    background: @currencyA;
+}
+QLabel[swatch="b"] {
+    background: @currencyB;
+}
+QLabel[swatch="c"] {
+    background: @currencyC;
+}
+QGroupBox[currency="b"] {
+    border-top: 4px solid @currencyB;
+}
+QGroupBox[currency="b"]::title {
+    color: @currencyB;
+}
+QGroupBox[currency="c"] {
+    border-top: 4px solid @currencyC;
+}
+QGroupBox[currency="c"]::title {
+    color: @currencyC;
+}
 QPushButton[currency="a"]:checked {
     background: @currencyA;
     border-color: @currencyA;

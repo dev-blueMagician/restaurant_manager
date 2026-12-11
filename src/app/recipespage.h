@@ -43,7 +43,8 @@ private:
     QLineEdit *m_name;
     QComboBox *m_category;
     QLineEdit *m_price;
-    QLineEdit *m_priceB; // in the second currency (FR-M2); null when there is none
+    QLineEdit *m_priceB;
+    QLineEdit *m_priceC; // in the second currency (FR-M2); null when there is none
     QPlainTextEdit *m_notes;
     QCheckBox *m_active;
     RecipeEditor *m_editor;

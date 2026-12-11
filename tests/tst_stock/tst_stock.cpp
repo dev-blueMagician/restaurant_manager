@@ -190,7 +190,7 @@ void TestStock::exchangeRates()
     QCOMPARE(found.date, d1);
     QVERIFY(c.rateOn(QStringLiteral("USD"), QDate(2026, 12, 1), &found));
     QCOMPARE(found.rate, rate("32.5"));
-    QCOMPARE(c.describeRate(QStringLiteral("USD"), found.rate), QStringLiteral("1 USD = 32.5 TWD"));
+    QCOMPARE(c.describeRate(QStringLiteral("USD"), found.rate), QStringLiteral("1 US dollar = 32.5 New Taiwan dollar"));
     QCOMPARE(c.list().at(1).latestRate.rate, rate("32.5"));
 
     c.deleteRate(found.id);

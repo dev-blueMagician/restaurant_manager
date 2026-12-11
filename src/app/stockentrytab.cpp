@@ -212,7 +212,7 @@ void StockEntryTab::record()
             qint64 unitCost = 0;
             if (!m_unitCost->text().trimmed().isEmpty() && !parseMoney(m_unitCost->text(), home, &unitCost)) {
                 ui::setMessage(m_message, T("stockentrytab.enter_cost_per_as_amount")
-                                              .arg(unit.symbol, home.code));
+                                              .arg(unit.symbol, home.name));
                 m_unitCost->setFocus();
                 return;
             }

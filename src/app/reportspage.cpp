@@ -3,6 +3,8 @@
 
 #include "chartview.h"
 #include "clock.h"
+#include "currencies.h"
+#include "currencyui.h"
 #include "error.h"
 #include "customers.h"
 #include "pickers.h"
@@ -12,6 +14,7 @@
 #include "theme.h"
 #include "uihelpers.h"
 
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateEdit>
@@ -110,6 +113,22 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
     right->addWidget(m_periodRow);
 
     QHBoxLayout *options = new QHBoxLayout;
+    // Every amount in one of the three currencies, converted at the rate; no customer is left out.
+    m_currency = new QButtonGroup(this);
+    m_currency->setExclusive(true);
+    options->addWidget(ui::plainLabel(T("reportspage.amounts_in")));
+    static const char *const currencyNames[3] = { "currencyA", "currencyB", "currencyC" };
+    for (int i = 0; i < 3; ++i) {
+        m_currencyButtons[i] = new QPushButton;
+        m_currencyButtons[i]->setObjectName(QLatin1String(currencyNames[i]));
+        m_currencyButtons[i]->setCheckable(true);
+        m_currencyButtons[i]->setAutoDefault(false);
+        ui::setCurrencyPlace(m_currencyButtons[i], i);
+        m_currency->addButton(m_currencyButtons[i], i);
+        options->addWidget(m_currencyButtons[i]);
+    }
+    m_currencyButtons[0]->setChecked(true);
+    options->addSpacing(16);
     m_ingredientLabel = ui::plainLabel(T("reportspage.ingredient"));
     m_ingredient = new QComboBox;
     m_ingredient->setObjectName(QStringLiteral("ingredient"));
@@ -182,6 +201,8 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
     connect(m_customer, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
             &ReportsPage::runReport);
     connect(m_byLocation, &QCheckBox::toggled, this, &ReportsPage::runReport);
+    connect(m_currency, static_cast<void (QButtonGroup::*)(int)>(&QButtonGroup::buttonClicked), this,
+            [this](int) { runReport(); });
     connect(printButton, &QPushButton::clicked, this, &ReportsPage::print);
     connect(pdfButton, &QPushButton::clicked, this, &ReportsPage::savePdf);
     connect(csvButton, &QPushButton::clicked, this, &ReportsPage::saveCsv);
@@ -195,6 +216,13 @@ ReportsPage::ReportsPage(Services &services, QWidget *parent)
 void ReportsPage::fillPickers()
 {
     try {
+        for (int i = 0; i < 3; ++i) {
+            const Currency c = m_services.currencies().atPlace(i);
+            m_currencyButtons[i]->setText(c.name);
+            m_currencyButtons[i]->setVisible(c.isValid());
+        }
+        if (!m_currency->checkedButton() || !m_currency->checkedButton()->isVisibleTo(this))
+            m_currencyButtons[0]->setChecked(true);
         ui::fillIngredients(m_ingredient, m_services.ingredients(), m_ingredient->currentData().toLongLong(),
                             T("reportspage.choose"));
         ui::fillSuppliers(m_supplier, m_services.suppliers(), m_supplier->currentData().toLongLong(), T("reportspage.choose"));
@@ -295,6 +323,19 @@ void ReportsPage::setCustomer(qint64 id)
     runReport();
 }
 
+void ReportsPage::setCurrency(int place)
+{
+    if (place < 0 || place > 2)
+        return;
+    m_currencyButtons[place]->setChecked(true);
+    runReport();
+}
+
+int ReportsPage::currency() const
+{
+    return qMax(0, m_currency->checkedId());
+}
+
 void ReportsPage::reportChosen()
 {
     QListWidgetItem *item = m_list->currentItem();
@@ -344,6 +385,7 @@ void ReportsPage::runReport()
     o.supplierId = m_supplier->currentData().toLongLong();
     o.customerId = m_customer->currentData().toLongLong();
     o.byLocation = m_byLocation->isChecked();
+    o.currency = currency();
     ui::setMessage(m_message, QString());
     try {
         ui::BusyCursor busy;

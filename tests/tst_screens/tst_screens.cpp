@@ -7,6 +7,7 @@
 #include "countstab.h"
 #include "currencies.h"
 #include "currenciestab.h"
+#include "currencyui.h"
 #include "customers.h"
 #include "customerspage.h"
 #include "backup.h"
@@ -71,6 +72,7 @@
 #include <QDialog>
 #include <QFile>
 #include <QFileInfo>
+#include <QGroupBox>
 #include <QLabel>
 #include <QStandardItemModel>
 #include <QTabWidget>
@@ -186,7 +188,6 @@ private slots:
     void keygenWindow();
 
     // Step 2
-    void currencyDialog();
     void currenciesTab();
     void listsTab();
     void ingredientDialog();
@@ -438,14 +439,7 @@ void TestScreens::firstRun()
     FirstRunDialog dialog(*m_services);
     dialog.show();
     QVERIFY(QTest::qWaitForWindowExposed(&dialog));
-
-    QComboBox *currency = find<QComboBox>(&dialog, "currency");
-    QLineEdit *code = find<QLineEdit>(&dialog, "currencyCode");
-    currency->setCurrentIndex(currency->count() - 1); // "Other"
-    QVERIFY(code->text().isEmpty());
-    currency->setCurrentIndex(0);
-    QCOMPARE(code->text(), QStringLiteral("TWD"));
-    QCOMPARE(find<QSpinBox>(&dialog, "currencyDecimals")->value(), 0);
+    QVERIFY(dialog.findChildren<QComboBox *>().isEmpty()); // the three currencies are fixed: nothing to choose
 
     find<QLineEdit>(&dialog, "restaurantName")->setText(QStringLiteral("Golden Dragon"));
     find<QLineEdit>(&dialog, "username")->setText(kUser);
@@ -462,6 +456,9 @@ void TestScreens::firstRun()
     QCOMPARE(dialog.result(), int(QDialog::Accepted));
     QVERIFY(m_services->account().hasAccount());
     QCOMPARE(m_services->currencies().home().code, QStringLiteral("TWD"));
+    QCOMPARE(m_services->currencies().home().name, QStringLiteral("内货"));
+    QCOMPARE(m_services->currencies().second().name, QStringLiteral("外货1"));
+    QCOMPARE(m_services->currencies().third().name, QStringLiteral("外货2"));
     QCOMPARE(m_services->settings().restaurantName(), QStringLiteral("Golden Dragon"));
 }
 
@@ -786,80 +783,59 @@ void TestScreens::keygenWindow()
 
 // --- Step 2 ---
 
-void TestScreens::currencyDialog()
-{
-    createAccount();
-    CurrencyDialog add(*m_services, QString());
-    add.show();
-    find<QLineEdit>(&add, "code")->setText(QStringLiteral("usd"));
-    find<QLineEdit>(&add, "name")->setText(QStringLiteral("US dollar"));
-    find<QLineEdit>(&add, "symbol")->setText(QStringLiteral("$"));
-    find<QSpinBox>(&add, "decimals")->setValue(2);
-    find<QPushButton>(&add, "save")->click();
-    QCOMPARE(add.result(), int(QDialog::Accepted));
-    QCOMPARE(m_services->currencies().find(QStringLiteral("USD")).name, QStringLiteral("US dollar"));
-
-    // Adding the same code again is refused in the dialog.
-    CurrencyDialog again(*m_services, QString());
-    again.show();
-    find<QLineEdit>(&again, "code")->setText(QStringLiteral("USD"));
-    find<QLineEdit>(&again, "name")->setText(QStringLiteral("x"));
-    find<QLineEdit>(&again, "symbol")->setText(QStringLiteral("x"));
-    find<QPushButton>(&again, "save")->click();
-    QVERIFY(again.isVisible());
-    QVERIFY(isShown(find<QLabel>(&again, "message")));
-
-    // A foreign currency's code can't be edited; its name can.
-    CurrencyDialog edit(*m_services, QStringLiteral("USD"));
-    edit.show();
-    QVERIFY(find<QLineEdit>(&edit, "code")->isReadOnly());
-    find<QLineEdit>(&edit, "name")->setText(QStringLiteral("United States dollar"));
-    find<QPushButton>(&edit, "save")->click();
-    QCOMPARE(edit.result(), int(QDialog::Accepted));
-    QCOMPARE(m_services->currencies().find(QStringLiteral("USD")).name, QStringLiteral("United States dollar"));
-}
-
 void TestScreens::currenciesTab()
 {
     createAccount();
-    m_services->currencies().add(Currency(QStringLiteral("USD"), QStringLiteral("US dollar"), QStringLiteral("$"), 2));
+    m_services->currencies().ensureFixedCurrencies();
     CurrenciesTab tab(*m_services);
     tab.show();
-    QTableView *currencies = find<QTableView>(&tab, "currenciesTable");
-    QCOMPARE(rowCount(currencies), 2);
-    QCOMPARE(cellText(currencies, 0, 4), QStringLiteral("Home currency"));
 
-    // The home currency has no rates.
-    currencies->selectRow(0);
-    QVERIFY(!find<QPushButton>(&tab, "saveRate")->isEnabled());
-    QVERIFY(!find<QPushButton>(&tab, "toggleCurrency")->isEnabled());
+    // Only the names and symbols of the three currencies are shown (2026-12-10).
+    QCOMPARE(find<QLineEdit>(&tab, "nameA")->text(), QStringLiteral("内货"));
+    QCOMPARE(find<QLineEdit>(&tab, "symbolA")->text(), QStringLiteral("元"));
+    QCOMPARE(find<QLineEdit>(&tab, "nameB")->text(), QStringLiteral("外货1"));
+    QCOMPARE(find<QLineEdit>(&tab, "symbolB")->text(), QStringLiteral("$"));
+    QCOMPARE(find<QLineEdit>(&tab, "nameC")->text(), QStringLiteral("外货2"));
+    QCOMPARE(find<QLineEdit>(&tab, "symbolC")->text(), QStringLiteral("RMB"));
+    QVERIFY(tab.findChildren<QComboBox *>().isEmpty());
+    QVERIFY(tab.findChildren<QSpinBox *>().isEmpty());
 
-    QVERIFY(selectRowWithText(currencies, 0, QStringLiteral("USD")));
-    find<QDateEdit>(&tab, "rateDate")->setDate(QDate(2026, 11, 10));
-    find<QLineEdit>(&tab, "rate")->setText(QStringLiteral("not a rate"));
-    find<QPushButton>(&tab, "saveRate")->click();
-    QVERIFY(m_services->currencies().rates(QStringLiteral("USD")).isEmpty());
-    find<QLineEdit>(&tab, "rate")->setText(QStringLiteral("32.45"));
-    find<QPushButton>(&tab, "saveRate")->click();
-    QCOMPARE(m_services->currencies().rates(QStringLiteral("USD")).size(), 1);
-    QTableView *rates = find<QTableView>(&tab, "ratesTable");
+    // Each foreign currency has its own rates.
+    const QString usd = m_services->currencies().second().code;
+    find<QDateEdit>(&tab, "rateDateB")->setDate(QDate(2026, 11, 10));
+    find<QLineEdit>(&tab, "rateB")->setText(QStringLiteral("not a rate"));
+    find<QPushButton>(&tab, "saveRateB")->click();
+    QVERIFY(m_services->currencies().rates(usd).isEmpty());
+    QVERIFY(isShown(find<QLabel>(&tab, "message")));
+    find<QLineEdit>(&tab, "rateB")->setText(QStringLiteral("32.45"));
+    find<QPushButton>(&tab, "saveRateB")->click();
+    QCOMPARE(m_services->currencies().rates(usd).size(), 1);
+    QTableView *rates = find<QTableView>(&tab, "ratesTableB");
     QCOMPARE(rowCount(rates), 1);
-    QCOMPARE(cellText(rates, 0, 1), QStringLiteral("1 USD = 32.45 TWD"));
-    QVERIFY(cellText(currencies, 1, 5).startsWith(QStringLiteral("1 USD = 32.45 TWD on 2026-11-10")));
+    QCOMPARE(cellText(rates, 0, 1), QStringLiteral("1 外货1 = 32.45 内货"));
+    QCOMPARE(rowCount(find<QTableView>(&tab, "ratesTableC")), 0);
+    QVERIFY(!find<QPushButton>(&tab, "deleteRateC")->isEnabled());
 
     // Deleting asks first.
     rates->selectRow(0);
     m_answer = false;
-    find<QPushButton>(&tab, "deleteRate")->click();
-    QCOMPARE(m_services->currencies().rates(QStringLiteral("USD")).size(), 1);
+    find<QPushButton>(&tab, "deleteRateB")->click();
+    QCOMPARE(m_services->currencies().rates(usd).size(), 1);
     m_answer = true;
-    find<QPushButton>(&tab, "deleteRate")->click();
-    QVERIFY(m_services->currencies().rates(QStringLiteral("USD")).isEmpty());
+    find<QPushButton>(&tab, "deleteRateB")->click();
+    QVERIFY(m_services->currencies().rates(usd).isEmpty());
 
-    QVERIFY(selectRowWithText(currencies, 0, QStringLiteral("USD")));
-    find<QPushButton>(&tab, "toggleCurrency")->click();
-    QCOMPARE(m_services->currencies().list(false).size(), 1);
-    QCOMPARE(cellText(currencies, 1, 4), QStringLiteral("Inactive"));
+    // Names and symbols can change; a name can't be empty.
+    find<QLineEdit>(&tab, "nameB")->setText(QStringLiteral("Dollars"));
+    find<QLineEdit>(&tab, "symbolB")->setText(QStringLiteral("US$"));
+    find<QPushButton>(&tab, "saveCurrencies")->click();
+    QCOMPARE(m_services->currencies().second().name, QStringLiteral("Dollars"));
+    QCOMPARE(m_services->currencies().second().symbol, QStringLiteral("US$"));
+    QCOMPARE(m_services->currencies().second().code, usd);
+    QCOMPARE(find<QGroupBox>(&tab, "ratesB")->title(), QStringLiteral("Exchange rates of Dollars"));
+    find<QLineEdit>(&tab, "nameC")->clear();
+    find<QPushButton>(&tab, "saveCurrencies")->click();
+    QCOMPARE(m_services->currencies().third().name, QStringLiteral("外货2"));
 }
 
 void TestScreens::listsTab()
@@ -1264,7 +1240,7 @@ void TestScreens::foreignReceiptSavesRate()
     dialog.addLine(bag, QStringLiteral("1"), QStringLiteral("30.00"));
     QVERIFY(!find<QPushButton>(&dialog, "post")->isEnabled());
     find<QLineEdit>(&dialog, "rate")->setText(QStringLiteral("32.5"));
-    QVERIFY(find<QLabel>(&dialog, "totals")->text().contains(QStringLiteral("USD 30.00 | NT$ 975")));
+    QVERIFY(find<QLabel>(&dialog, "totals")->text().contains(QStringLiteral("$ 30.00 | NT$ 975")));
     find<QPushButton>(&dialog, "post")->click();
     QCOMPARE(dialog.result(), int(QDialog::Accepted));
     ExchangeRate saved;
@@ -1323,7 +1299,7 @@ void TestScreens::orderScreens()
     find<QLineEdit>(&dialog, "newPacks")->setText(QStringLiteral("1"));
     find<QPushButton>(&dialog, "addLine")->click(); // the same item again is refused
     QCOMPARE(dialog.lineCount(), 1);
-    QCOMPARE(find<QLabel>(&dialog, "total")->text(), QStringLiteral("Total TWD 3,600"));
+    QCOMPARE(find<QLabel>(&dialog, "total")->text(), QStringLiteral("Total NT$ 3,600"));
     find<QCheckBox>(&dialog, "hasExpected")->setChecked(true);
     find<QLineEdit>(&dialog, "note")->setText(QStringLiteral("Morning delivery"));
     find<QPushButton>(&dialog, "save")->click();
@@ -1932,13 +1908,13 @@ void TestScreens::paymentDialog()
     find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("1,000"));
     QCOMPARE(table->item(0, 5)->text(), QStringLiteral("900"));
     QCOMPARE(table->item(1, 5)->text(), QStringLiteral("100"));
-    QVERIFY2(dialog.summaryText().contains(QStringLiteral("Paid against deliveries: TWD 1,000.")),
+    QVERIFY2(dialog.summaryText().contains(QStringLiteral("Paid against deliveries: NT$ 1,000.")),
              qPrintable(dialog.summaryText()));
 
     // Chosen by hand: only the newer one, and the rest kept as credit.
     QVERIFY(dialog.setAllocation(older, QString()));
     QVERIFY(dialog.setAllocation(newer, QStringLiteral("600")));
-    QVERIFY(dialog.summaryText().contains(QStringLiteral("Left as credit with the supplier: TWD 400.")));
+    QVERIFY(dialog.summaryText().contains(QStringLiteral("Left as credit with the supplier: NT$ 400.")));
     find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("1,200")); // manual choices are kept
     QCOMPARE(table->item(1, 5)->text(), QStringLiteral("600"));
     find<QLineEdit>(&dialog, "amount")->setText(QStringLiteral("1,000"));
@@ -2042,14 +2018,14 @@ void TestScreens::payablesTab()
     QTableView *table = find<QTableView>(&tab, "payablesTable");
     QCOMPARE(rowCount(table), 2);
     QCOMPARE(cellText(table, 0, 0), ReceiptService::number(older));
-    QCOMPARE(cellText(table, 0, 8), QStringLiteral("TWD 900"));
+    QCOMPARE(cellText(table, 0, 8), QStringLiteral("NT$ 900"));
     QVERIFY(cellText(table, 0, 9).startsWith(QStringLiteral("Overdue 10 day")));
     QVERIFY(table->model()->index(0, 0).data(Qt::BackgroundRole).isValid());
     QTableView *balances = find<QTableView>(&tab, "balancesTable");
     QCOMPARE(rowCount(balances), 1);
     QCOMPARE(cellText(balances, 0, 2), QStringLiteral("1,500"));
     QCOMPARE(cellText(balances, 0, 4), QStringLiteral("300"));
-    QCOMPARE(cellText(balances, 0, 5), QStringLiteral("TWD 1,200"));
+    QCOMPARE(cellText(balances, 0, 5), QStringLiteral("NT$ 1,200"));
     QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("1 overdue")));
 
     // Use the credit against the newer delivery.
@@ -2057,7 +2033,7 @@ void TestScreens::payablesTab()
     find<QPushButton>(&tab, "useCredit")->click();
     QCOMPARE(m_services->payments().payable(newer).outstanding, 300LL);
     QCOMPARE(cellText(balances, 0, 4), QString());
-    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("TWD 300 of credit used")));
+    QVERIFY(find<QLabel>(&tab, "message")->text().contains(QStringLiteral("NT$ 300 of credit used")));
 }
 
 void TestScreens::paymentsTab()
@@ -2151,7 +2127,7 @@ void TestScreens::statementTab()
     QCOMPARE(rowCount(table), 2);
     QCOMPARE(cellText(table, 0, 6), QStringLiteral("900"));
     QCOMPARE(cellText(table, 1, 6), QStringLiteral("500"));
-    QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("Closing balance: TWD 500.")));
+    QVERIFY(find<QLabel>(&tab, "summary")->text().contains(QStringLiteral("Closing balance: NT$ 500.")));
 
     QString error;
     const QString csv = m_dir->filePath(QStringLiteral("statement.csv"));
@@ -2219,9 +2195,9 @@ void TestScreens::homePage()
     makeTradingDay();
     HomePage page(*m_services);
     page.show();
-    QVERIFY2(find<QLabel>(&page, "revenueWeek")->text().contains(QStringLiteral("NT$")),
-             qPrintable(find<QLabel>(&page, "revenueWeek")->text()));
-    QCOMPARE(find<QLabel>(&page, "revenueToday")->text(), QStringLiteral("NT$ 0"));
+    QVERIFY2(ui::moneyText(find<QLabel>(&page, "revenueWeek")).contains(QStringLiteral("NT$")),
+             qPrintable(ui::moneyText(find<QLabel>(&page, "revenueWeek"))));
+    QCOMPARE(ui::moneyText(find<QLabel>(&page, "revenueToday")), QStringLiteral("NT$ 0"));
     QVERIFY(find<QLabel>(&page, "revenueTodayDetail")->text().startsWith(QStringLiteral("against NT$ 500 yesterday")));
     QCOMPARE(find<QLabel>(&page, "foodCost")->text(), QStringLiteral("8%"));
     QVERIFY2(find<QLabel>(&page, "foodCostDetail")->text().startsWith(QStringLiteral("of dish sales, target 30%")),
@@ -2281,6 +2257,23 @@ void TestScreens::reportsPage()
     QVERIFY(page.report().summary.first().contains(QStringLiteral("Choose an ingredient")));
     page.setIngredient(m_services->ingredients().list().first().id);
     QCOMPARE(page.report().sections.first().rows.size(), 1);
+
+    // Every report can show its amounts in any of the three currencies, converted at the rate (2026-12-10).
+    m_services->currencies().ensureFixedCurrencies();
+    m_services->currencies().saveRate(m_services->currencies().second().code, localToday(m_clock).addDays(-30),
+                                      320000000000LL); // 1 USD = 32 TWD
+    page.refresh();
+    page.selectReport(ReportId::SalesSummary);
+    QPushButton *dollars = find<QPushButton>(&page, "currencyB");
+    QVERIFY(dollars->isVisibleTo(&page));
+    QCOMPARE(dollars->text(), QStringLiteral("外货1"));
+    QCOMPARE(find<QPushButton>(&page, "currencyC")->text(), QStringLiteral("外货2"));
+    QCOMPARE(page.report().sections.first().rows.last().at(5), QStringLiteral("1,000元"));
+    dollars->click();
+    QCOMPARE(page.currency(), 1);
+    QCOMPARE(page.report().sections.first().rows.last().at(5), QStringLiteral("$ 31.25"));
+    page.setCurrency(2); // 外货2 has no rate yet
+    QVERIFY(page.report().notes.join(QLatin1Char(' ')).contains(QStringLiteral("no rate")));
 }
 
 void TestScreens::chartRendering()
@@ -2889,45 +2882,45 @@ void TestScreens::clerkAccessChosen()
 void TestScreens::secondCurrency()
 {
     createAccount();
-    m_services->currencies().add(Currency(QStringLiteral("CNY"), QStringLiteral("Chinese yuan"), QStringLiteral("CN¥"), 2));
+    m_services->currencies().ensureFixedCurrencies();
+    const QString usd = m_services->currencies().second().code;
+    const QString cny = m_services->currencies().third().code;
 
-    // Settings > Currencies chooses the second currency (FR-M1).
-    CurrenciesTab tab(*m_services);
-    tab.show();
-    QComboBox *second = find<QComboBox>(&tab, "secondCurrency");
-    QCOMPARE(second->count(), 2); // none, and CNY; not the home currency
-    QVERIFY(second->isEnabled());
-    chooseData(second, QStringLiteral("CNY"));
-    find<QPushButton>(&tab, "saveSecond")->click();
-    QCOMPARE(m_services->currencies().second().code, QStringLiteral("CNY"));
-    QVERIFY(find<QLabel>(&tab, "secondInfo")->text().contains(QStringLiteral("CNY")));
-
-    // Without today's rate, the home screen asks for one (FR-M4).
+    // Without today's rates, the home screen asks for them (FR-M4).
     {
         HomePage home(*m_services);
         home.show();
-        QVERIFY(find<QLabel>(&home, "message")->text().contains(QStringLiteral("no CNY rate")));
+        QVERIFY(find<QLabel>(&home, "message")->text().contains(QStringLiteral("外货1 and 外货2")));
     }
 
-    // A dish has a price in each currency (FR-M2).
+    // A dish has a price in each of the three currencies (FR-M2).
     DishDialog dish(*m_services, 0);
     dish.show();
     find<QLineEdit>(&dish, "name")->setText(QStringLiteral("Fried rice"));
     chooseText(find<QComboBox>(&dish, "category"), QStringLiteral("Mains"));
     find<QLineEdit>(&dish, "price")->setText(QStringLiteral("150"));
     find<QPushButton>(&dish, "save")->click();
-    QVERIFY(dish.isVisible()); // no CNY price
-    QVERIFY(find<QLabel>(&dish, "message")->text().contains(QStringLiteral("CNY")));
-    find<QLineEdit>(&dish, "priceB")->setText(QStringLiteral("35.50"));
+    QVERIFY(dish.isVisible()); // no price in 外货1
+    QVERIFY(find<QLabel>(&dish, "message")->text().contains(QStringLiteral("外货1")));
+    find<QLineEdit>(&dish, "priceB")->setText(QStringLiteral("5.00"));
+    find<QLineEdit>(&dish, "priceC")->setText(QStringLiteral("x"));
+    find<QPushButton>(&dish, "save")->click();
+    QVERIFY(find<QLabel>(&dish, "message")->text().contains(QStringLiteral("外货2")));
+    find<QLineEdit>(&dish, "priceC")->setText(QStringLiteral("35.50"));
     find<QPushButton>(&dish, "save")->click();
     QCOMPARE(dish.result(), int(QDialog::Accepted));
-    QCOMPARE(m_services->menu().dish(dish.dishId()).priceB, 3550LL);
+    QCOMPARE(m_services->menu().dish(dish.dishId()).priceB, 500LL);
+    QCOMPARE(m_services->menu().dish(dish.dishId()).priceC, 3550LL);
 
-    // Once prices are set in it, the second currency is fixed.
-    tab.refresh();
-    QVERIFY(!second->isEnabled());
-
-    m_services->currencies().saveRate(QStringLiteral("CNY"), localToday(m_clock), 45000000000LL); // 1 CNY = 4.5 TWD
+    m_services->currencies().saveRate(usd, localToday(m_clock), 320000000000LL); // 1 USD = 32 TWD
+    {
+        HomePage home(*m_services);
+        home.show();
+        const QString message = find<QLabel>(&home, "message")->text();
+        QVERIFY(message.contains(QStringLiteral("外货2")));
+        QVERIFY(!message.contains(QStringLiteral("外货1")));
+    }
+    m_services->currencies().saveRate(cny, localToday(m_clock), 45000000000LL); // 1 CNY = 4.5 TWD
     HomePage home(*m_services);
     home.show();
     QVERIFY(!isShown(find<QLabel>(&home, "message")));

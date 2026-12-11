@@ -310,12 +310,14 @@ void ReceiptDialog::rateSourceChanged()
             if (m_services.currencies().rateOn(code, m_date->date(), &found)) {
                 m_rate->setText(formatRate(found.rate));
                 m_rateInfo->setText(T("receiptsui.1_from_rate_list_for")
-                                        .arg(code, formatRate(found.rate), home.code, toDateText(found.date)));
+                                        .arg(m_services.currencies().find(code).name, formatRate(found.rate), home.name,
+                                             toDateText(found.date)));
                 m_saveRate->setChecked(false);
             } else {
                 m_rate->clear();
                 m_rateInfo->setText(T("receiptsui.there_is_no_rate_on")
-                                        .arg(code, toDateText(m_date->date()), home.code));
+                                        .arg(m_services.currencies().find(code).name, toDateText(m_date->date()),
+                                             home.name));
                 m_saveRate->setChecked(true);
             }
         }
@@ -416,17 +418,17 @@ bool ReceiptDialog::buildInput(ReceiptInput *in, QString *error) const
     if (currency.code == home.code) {
         in->rate = kRateOne;
     } else if (!parseRate(m_rate->text(), &in->rate)) {
-        *error = T("receiptsui.enter_exchange_rate_how_many").arg(home.code, currency.code);
+        *error = T("receiptsui.enter_exchange_rate_how_many").arg(home.name, currency.name);
         return false;
     }
     in->discount = 0;
     in->charges = 0;
     if (!m_discount->text().trimmed().isEmpty() && !parseMoney(m_discount->text(), currency, &in->discount)) {
-        *error = T("receiptsui.discount_isn_t_amount_in").arg(currency.code);
+        *error = T("receiptsui.discount_isn_t_amount_in").arg(currency.name);
         return false;
     }
     if (!m_charges->text().trimmed().isEmpty() && !parseMoney(m_charges->text(), currency, &in->charges)) {
-        *error = T("receiptsui.charges_aren_t_amount_in").arg(currency.code);
+        *error = T("receiptsui.charges_aren_t_amount_in").arg(currency.name);
         return false;
     }
     in->lines.clear();
@@ -440,7 +442,7 @@ bool ReceiptDialog::buildInput(ReceiptInput *in, QString *error) const
             return false;
         }
         if (!parseMoney(m_lines->item(row, ColPrice)->text(), currency, &line.price)) {
-            *error = T("receiptsui.enter_price_per_pack_of").arg(name, currency.code);
+            *error = T("receiptsui.enter_price_per_pack_of").arg(name, currency.name);
             return false;
         }
         in->lines << line;
@@ -622,7 +624,7 @@ void ReceiptViewDialog::load()
                                   formatAmount(r.charges, currency),
                                   ui::moneyPair(currency, r.total, home, r.totalHome));
         if (r.credited > 0)
-            totals += QLatin1Char(' ') + T("receiptsui.returns_credited").arg(formatMoney(r.credited, currency, MoneyLabel::Code));
+            totals += QLatin1Char(' ') + T("receiptsui.returns_credited").arg(formatMoney(r.credited, currency));
         m_totals->setText(totals);
 
         QString why;
@@ -744,7 +746,7 @@ void ReceiptsTab::refresh()
             const Currency currency = m_services.currencies().find(r.currency);
             QString status = r.reversed ? T("receiptsui.reversed_2") : T("receiptsui.posted");
             if (!r.reversed && r.credited > 0)
-                status = T("receiptsui.posted_credited").arg(formatMoney(r.credited, currency, MoneyLabel::Code));
+                status = T("receiptsui.posted_credited").arg(formatMoney(r.credited, currency));
             m_model->appendRow(QList<QStandardItem *>()
                                << ui::cell(r.number(), false, r.id) << ui::cell(toDateText(r.date))
                                << ui::cell(r.supplierName) << ui::cell(r.invoiceNumber)

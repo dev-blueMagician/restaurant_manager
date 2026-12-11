@@ -2,9 +2,9 @@
 
 A back-office desktop app for one restaurant on one Windows PC. It covers:
 
-- bills for each table or customer, in two currencies, which make up the day's sales and take the stock the
+- bills for each table or customer, in three currencies, which make up the day's sales and take the stock the
   recipes use
-- customers who eat on account, their payments in either currency, balances and statements
+- customers who eat on account, their payments in any of the three currencies, balances and statements
 - rooms and tables
 - admins and clerks, each signing in with their own password
 - ingredients and stock, with a ledger that can't be edited and weighted average cost
@@ -96,7 +96,7 @@ RESTAURANT_DATA_DIR="$HOME/rm-demo" build/bin/RestaurantManager.exe
 Activate with a key from RMKeygen for the machine code shown (see
 [RMKeygen/README.md](RMKeygen/README.md)), complete the first run setup, then go to
 **Settings > Backup > Load demo data**. That fills an empty database with two months of example suppliers,
-deliveries, bills in two currencies, customers and their payments, rooms and tables, a stock count, supplier
+deliveries, bills in three currencies, customers and their payments, rooms and tables, a stock count, supplier
 payments and expenses. It also adds a clerk, username `clerk` and the mock password `noodles 2026`, to see what a
 clerk sees.
 

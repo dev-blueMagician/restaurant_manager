@@ -5,6 +5,7 @@
 #include "audit.h"
 #include "backup.h"
 #include "clock.h"
+#include "currencies.h"
 #include "datadir.h"
 #include "error.h"
 #include "firstrundialog.h"
@@ -215,6 +216,13 @@ int runApplication(QApplication &app)
             SignInDialog signIn(*services, machineCode, publicKey);
             if (signIn.exec() != QDialog::Accepted)
                 return 0;
+        }
+
+        // The three fixed currencies (2026-12-10), set up once on data from before them.
+        try {
+            services->currencies().ensureFixedCurrencies();
+        } catch (const Error &e) {
+            qWarning() << "The three currencies could not be set up:" << e.message();
         }
 
         MainWindow window(*services);

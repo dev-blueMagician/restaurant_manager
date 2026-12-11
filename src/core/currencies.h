@@ -87,7 +87,7 @@ public:
     // The latest rate on or before the date. Returns false if there is none (FR-C6).
     bool rateOn(const QString &code, const QDate &date, ExchangeRate *rate) const;
 
-    // "1 USD = 32.45 TWD"
+    // "1 US dollar = 32.45 New Taiwan dollar", by the currencies' names
     QString describeRate(const QString &code, qint64 rate) const;
 
     // --- The second currency (FR-M1, FR-M4) ---

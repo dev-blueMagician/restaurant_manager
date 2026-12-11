@@ -2,8 +2,10 @@
 
 #include "audit.h"
 #include "backup.h"
+#include "bills.h"
 #include "clock.h"
 #include "currencies.h"
+#include "customers.h"
 #include "db/database.h"
 #include "db/migrations.h"
 #include "demodata.h"
@@ -327,15 +329,34 @@ void TestBackup::demoData()
     QCOMPARE(s().menu().dishes().size(), 9);
     QCOMPARE(s().sales().daysWithSales(today.addDays(-59), today).size(), 57);
     QVERIFY(!s().sales().hasSales(today));
-    // Version 2: rooms, customers, a clerk, a second currency, and the days' sales from bills.
-    QCOMPARE(s().currencies().second().code, QStringLiteral("CNY"));
+    // Version 2: rooms, customers, a clerk, the three currencies, and the days' sales from bills.
+    QCOMPARE(s().currencies().second().code, QStringLiteral("USD"));
+    QCOMPARE(s().currencies().third().code, QStringLiteral("CNY"));
     QCOMPARE(s().rooms().rooms().size(), 3);
     QCOMPARE(s().customers().customers().size(), 4);
     QCOMPARE(s().account().users().size(), 2);
     QVERIFY(s().sales().day(today.addDays(-1)).fromBills);
     QVERIFY(s().bills().bills(today.addDays(-1)).size() > 10);
-    for (const Dish &dish : s().menu().dishes())
+    for (const Dish &dish : s().menu().dishes()) {
         QVERIFY(dish.priceB > 0);
+        QVERIFY(dish.priceC > 0);
+    }
+    // Bills and customer payments in each of the three currencies.
+    bool paid[3] = { false, false, false };
+    for (const Bill &b : s().bills().bills(today.addDays(-1))) {
+        paid[0] = paid[0] || b.paidNowA > 0;
+        paid[1] = paid[1] || b.paidNowB > 0;
+        paid[2] = paid[2] || b.paidNowC > 0;
+    }
+    QVERIFY(paid[0] && paid[1] && paid[2]);
+    bool inB = false, inC = false;
+    for (const Customer &c : s().customers().customers()) {
+        for (const CustomerPayment &p : s().customers().payments(c.id)) {
+            inB = inB || p.amountB > 0;
+            inC = inC || p.amountC > 0;
+        }
+    }
+    QVERIFY(inB && inC);
     QVERIFY(s().receipts().list().size() > 15);
     QVERIFY(s().payments().list().size() > 10);
     QVERIFY(s().expenses().list().size() >= 8);
@@ -388,6 +409,7 @@ void TestBackup::demoDataInAnotherCurrency()
     createAccount(euro, eur);
     DemoData::load(euro);
     QVERIFY(euro.currencies().find(QStringLiteral("USD")).isValid());
+    QCOMPARE(euro.currencies().home().name, QStringLiteral("内货"));
     // NT$ 180 for braised pork rice is about EUR 5.63.
     for (const Dish &d : euro.menu().dishes()) {
         if (d.name == QLatin1String("Braised pork rice"))

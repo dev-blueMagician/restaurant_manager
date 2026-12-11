@@ -5,6 +5,7 @@
 
 #include <QWidget>
 
+class QButtonGroup;
 class QCheckBox;
 class QComboBox;
 class QDateEdit;
@@ -37,6 +38,9 @@ public:
     void setIngredient(qint64 id);
     void setSupplier(qint64 id);
     void setCustomer(qint64 id);
+    // The currency every amount is shown in: 0 home, 1 second, 2 third (2026-12-10).
+    void setCurrency(int place);
+    int currency() const;
 
     bool exportCsv(const QString &path, QString *error) const;
     bool exportPdf(const QString &path, QString *error) const;
@@ -79,6 +83,8 @@ private:
     QComboBox *m_customer;
     QLabel *m_customerLabel;
     QCheckBox *m_byLocation;
+    QButtonGroup *m_currency;
+    QPushButton *m_currencyButtons[3];
     QLabel *m_summary;
     ChartView *m_chart;
     QWidget *m_sections;

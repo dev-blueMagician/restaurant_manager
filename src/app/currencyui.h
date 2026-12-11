@@ -29,9 +29,10 @@ void setCurrencyPlace(QWidget *widget, int place);
 // Which currency an amount is in, from its symbol or code ("450元", "$ 5.00", "RMB 35.00", "TWD 450"), or -1.
 int moneyPlace(const QString &amount, const CurrencyService &currencies);
 
-// Shows amounts such as "450元 | $ 5.00 | RMB 35.00" with each in its currency's colour. The text is escaped, so it
-// is never read as formatting (NFR-6); moneyText() gives it back as it was.
-void setMoneyText(QLabel *label, const QString &text, const CurrencyService &currencies);
+// Shows amounts such as "450元 | $ 5.00 | RMB 35.00" with each in its currency's colour, side by side or, when
+// stacked, one under another. The text is escaped, so it is never read as formatting (NFR-6); moneyText() gives it
+// back as it was.
+void setMoneyText(QLabel *label, const QString &text, const CurrencyService &currencies, bool stacked = false);
 QString moneyText(const QLabel *label);
 
 // Draws the amounts in a table's cells in their currencies' colours. Other cells are drawn as usual.

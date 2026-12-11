@@ -21,10 +21,21 @@ past decisions, and none of its code is reused.
   statistics, and the docs and demo data. It builds with no warnings and all 365 tests pass.
   `tools\package.ps1` makes `dist\RestaurantManager-2.0.0.zip`; the packaged program was smoke-started on its
   own DLLs. The plain guides are docs/SETUP.md and docs/GLOSSARY.md (which also goes in the zip).
-- Second currency: `CurrencyService::second()` (setting `second_currency`). Show money with
-  `currencies().both(homeMinor, date)` ("NT$ 450 | CN¥ 100.00", B at the latest rate on or before the date) or
-  `bothNative(a, b)` for amounts kept in both. Without a second currency both show A only, as in version 1.
-  Dishes have `priceB`; once any is set, the second currency and its decimals are fixed (a trigger checks it).
+- Changes asked for on 2026-12-10 (still version 2.0.0): clicking a bill or customer opens that one, an admin
+  chooses what clerks can use, and three fixed currencies (build step 15). All 372 tests pass.
+- **Three currencies** (REQUIREMENTS.md section 15.3, asked for on 2026-12-10): 内货 (A, home), 外货1 (B,
+  `CurrencyService::second()`, setting `second_currency`) and 外货2 (C, `third()`, setting `third_currency`);
+  `atPlace(0..2)` gives any of them. `ensureFixedCurrencies()` makes them (USD and CNY, named and given symbols by
+  place) and runs at every start and first run; first run no longer asks for a currency (TWD, a mock choice).
+  Settings > Currencies shows only names, symbols and the rates of B and C; codes stay inside. Show money with
+  `currencies().both(homeMinor, date)` ("450元 | $ 5.00 | RMB 35.00", at the latest rate on or before the date) or
+  `bothNative(a, b, c)` for amounts kept in all three. Dishes, bill lines, payments and sales lines have `...B` and
+  `...C` columns (migration 10). Bill arithmetic for three currencies is `billDue(totals, paids)` in `bills.h`.
+- Colour: `currencyui.h` colours amounts by currency (blue, red, green: theme `currencyA/B/C`). Use
+  `ui::setMoneyText(label, text, currencies)` for a label (read it back with `ui::moneyText()`, since the label then
+  holds HTML), `ui::colorMoney(view, currencies)` for a table, and `ui::setCurrencyPlace(widget, place)` or
+  `ui::currencyLabel(place, name)` for a currency's name. Reports take `ReportOptions::currency` (0 to 2) and show
+  every amount in it, converted at the rate on `m_asOf`.
 - Users: `AccountService` knows who is signed in (`currentUser()`, `isAdmin()`), and `AuditLog` writes their
   username with every entry. What clerks may use is chosen by an admin (`clerkAccess()`, setting `clerk_access`;
   default `sales,customers`): check it with `account().may("reports")` or `may("change_prices")`, never with

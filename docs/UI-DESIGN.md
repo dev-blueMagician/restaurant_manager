@@ -9,9 +9,11 @@ How the screens look and behave from version 2 on (FR-X4). The requirements are 
   click or one key, they never need the mouse, and they keep the cursor where the next thing goes.
 - **Type to find.** No one scrolls through a long list. Every choice list filters as you type (section 5).
 - **One look everywhere.**
-  - All texts come from `texts/en.json` and all fonts from `theme.json`.
+  - All texts come from `texts/en.json` (and `en.additions.json` for those added after version 2), and all fonts
+    from `theme.json`.
   - Every page has the same parts in the same places: heading, filters, table, details, buttons, message line.
-- **Show both currencies.** Every amount of money is shown in the main and the second currency (section 6).
+- **Show all three currencies.** Every amount of money is shown in 内货, 外货1 and 外货2, each in its colour
+  (section 6).
 - **Say what happened.** After every action, the message line under the buttons says what was done, or what is
   wrong and how to fix it. Mistakes are shown next to the box they are about.
 - **Show each role only its own pages.** A clerk only sees what a clerk may use (section 3).
@@ -220,13 +222,27 @@ A dialog listing every hotkey (FR-X3), grouped as: everywhere, lists and boxes, 
 
 ## 6. Money
 
-- Every amount is shown as "US$ 25.00 | CN¥ 180.00": the main currency first, then the second, each with its
-  symbol. Forms, labels, table cells, reports, CSV files and PDFs all use this one form, so a table keeps one
-  column per amount and lines up the same way with or without a second currency.
-- Without a second currency, only the main amount is shown, as in version 1.
-- An amount kept only in the main currency is converted for the second at the rate of its own day (a report: the
-  last day of its period). Without a rate it says "CN¥ no rate", and the home screen asks for today's rate.
-- Amounts recorded in both, such as dish prices, bills and customer payments, show both figures as recorded.
+There are three currencies (section 15.3 of the requirements), each with its own colour, from `theme.json`:
+
+| Currency | Colour | Theme name |
+| --- | --- | --- |
+| 内货 (A) | blue | `currencyA` |
+| 外货1 (B) | red | `currencyB` |
+| 外货2 (C) | green | `currencyC` |
+
+- Every amount is shown as "180元 | $ 5.50 | RMB 40.50": A, then B, then C, each with its symbol and in its colour.
+  A Chinese symbol, such as 元, follows the amount. Forms, labels and table cells colour each part (`currencyui.h`:
+  `setMoneyText()` for a label, `colorMoney()` for a table); CSV files and PDFs show the same text without colour.
+- The home screen's revenue cards put the three amounts one under another, as they are too wide side by side.
+- Boxes for an amount in one currency, such as the three "Paid now" boxes of a bill, have the currency's name
+  beside them in its colour, and type in its colour.
+- An amount kept only in A is converted for B and C at the rate of its own day. Without a rate it says "no rate",
+  and the home screen asks for today's rate.
+- Amounts recorded in all three, such as dish prices, bills and customer payments, show their figures as recorded.
+- **Reports** show one currency at a time. Three buttons, 内货, 外货1 and 外货2, in the currencies' colours, sit
+  under the period; the chosen one is filled with its colour.
+- **Settings > Currencies** shows a coloured dot, the name and the symbol of each currency, and beside them the rate
+  lists of 外货1 and 外货2, each in a box with a top edge in the currency's colour.
 
 ## 7. Messages
 

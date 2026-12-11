@@ -201,51 +201,33 @@ void DemoData::load(Services &s)
     if (s.settings().restaurantAddress().isEmpty())
         s.settings().setRestaurantDetails(s.settings().restaurantName(), QStringLiteral("No. 1, Demo Road\nTaipei"));
 
-    // A second currency with a rate every week.
-    const QString foreignCode = home.code == QLatin1String("USD") ? QStringLiteral("EUR") : QStringLiteral("USD");
-    if (!s.currencies().find(foreignCode).isValid()) {
-        for (const Currency &c : commonCurrencies()) {
-            if (c.code == foreignCode)
-                s.currencies().add(c);
-        }
-    }
-    const Currency foreign = s.currencies().find(foreignCode);
-    const char *const twdRates[] = { "32.10", "31.85", "32.40", "32.05", "31.70" };
-    const char *const eurRates[] = { "1.08", "1.09", "1.07", "1.10", "1.06" };
-    const char *const otherRates[] = { "0.92", "0.93", "0.91", "0.94", "0.90" };
-    const char *const *rates = homeIsTwd ? twdRates : (foreignCode == QLatin1String("EUR") ? eurRates : otherRates);
-    for (int week = 0; start.addDays(-7 + week * 7) <= today; ++week) {
-        qint64 rate = 0;
-        parseRate(QString::fromLatin1(rates[week % 5]), &rate);
-        s.currencies().saveRate(foreign.code, start.addDays(-7 + week * 7), rate);
-    }
-
-    // FR-M1: customers also pay in a second currency, Chinese yuan (or US dollars where the yuan is the main one).
-    const QString secondCode = home.code == QLatin1String("CNY") ? QStringLiteral("USD") : QStringLiteral("CNY");
-    if (!s.currencies().find(secondCode).isValid()) {
-        for (const Currency &c : commonCurrencies()) {
-            if (c.code == secondCode)
-                s.currencies().add(c);
-        }
-    }
+    // The three currencies (2026-12-10): 内货, 外货1 (US dollars) and 外货2 (Chinese yuan), each foreign one with a
+    // rate every week. Rates are written in New Taiwan dollars; a currency other than those two is taken as a dollar.
+    s.currencies().ensureFixedCurrencies();
+    const Currency foreign = s.currencies().second(); // the prawns from abroad are bought in it
+    const char *const usdInTwd[] = { "32.10", "31.85", "32.40", "32.05", "31.70" };
     const char *const cnyInTwd[] = { "4.45", "4.43", "4.47", "4.44", "4.46" };
-    const char *const usdInCny[] = { "7.20", "7.18", "7.23", "7.21", "7.19" };
-    for (int week = 0; start.addDays(-7 + week * 7) <= today; ++week) {
-        qint64 rate = 0;
-        if (secondCode == QLatin1String("CNY")) {
-            parseRate(QString::fromLatin1(cnyInTwd[week % 5]), &rate);
+    auto isYuan = [](const Currency &c) { return c.code == QLatin1String("CNY"); };
+    for (int place = 1; place < 3; ++place) {
+        const Currency c = s.currencies().atPlace(place);
+        if (!c.isValid())
+            continue;
+        for (int week = 0; start.addDays(-7 + week * 7) <= today; ++week) {
+            qint64 rate = 0;
+            parseRate(QString::fromLatin1(isYuan(c) ? cnyInTwd[week % 5] : usdInTwd[week % 5]), &rate);
             if (!homeIsTwd)
                 rate = mulDiv(rate, 1, 32);
-        } else {
-            parseRate(QString::fromLatin1(usdInCny[week % 5]), &rate);
+            s.currencies().saveRate(c.code, start.addDays(-7 + week * 7), rate);
         }
-        s.currencies().saveRate(secondCode, start.addDays(-7 + week * 7), rate);
     }
-    s.currencies().setSecond(secondCode);
-    // Prices in the second currency, from the New Taiwan dollar ones, rounded to half a unit (both have 2 decimals).
-    auto secondMoney = [&](qint64 twd) {
-        const qint64 cents = secondCode == QLatin1String("CNY") ? mulDiv(twd, 10000, 445) : mulDiv(twd, 100, 32);
-        return mulDiv(cents, 1, 50) * 50;
+    // Prices in a foreign currency, from the New Taiwan dollar ones, rounded to half a unit.
+    auto foreignMoney = [&](int place, qint64 twd) {
+        const Currency c = s.currencies().atPlace(place);
+        if (!c.isValid())
+            return qint64(0);
+        const qint64 minor = mulDiv(twd, powerOf10(c.decimals) * 100, isYuan(c) ? 445 : 3200);
+        const qint64 half = c.decimals > 0 ? powerOf10(c.decimals) / 2 : 1;
+        return qMax<qint64>(half, mulDiv(minor, 1, half) * half);
     };
 
     // Ingredients and suppliers.
@@ -332,7 +314,8 @@ void DemoData::load(Services &s)
         dish.name = QString::fromLatin1(spec.name);
         dish.categoryId = categories.at(qMin(spec.category, categories.size() - 1)).id;
         dish.price = homeMoney(spec.price);
-        dish.priceB = secondMoney(spec.price);
+        dish.priceB = foreignMoney(1, spec.price);
+        dish.priceC = foreignMoney(2, spec.price);
         for (const LineSpec &l : spec.lines) {
             if (!l.quantity)
                 break;
@@ -406,8 +389,8 @@ void DemoData::load(Services &s)
         s.account().addUser(QLatin1String(kClerkName), Role::Clerk, QLatin1String(kClerkPassword),
                             QLatin1String(kClerkPassword));
 
-    // A customer pays what they owe, in one currency.
-    auto payUp = [&](qint64 customerId, const QDate &date, bool inB, PaymentMethod method) {
+    // A customer pays what they owe, in one currency: 0 内货, 1 外货1, 2 外货2.
+    auto payUp = [&](qint64 customerId, const QDate &date, int place, PaymentMethod method) {
         const CustomerBalance b = s.customers().balance(customerId);
         if (!b.owes())
             return;
@@ -415,7 +398,9 @@ void DemoData::load(Services &s)
         in.customerId = customerId;
         in.date = date;
         in.method = method;
-        if (inB)
+        if (place == 2 && b.owedC > 0)
+            in.amountC = b.owedC;
+        else if (place == 1 && b.owedB > 0)
             in.amountB = b.owedB;
         else
             in.amountA = b.owedA;
@@ -553,6 +538,7 @@ void DemoData::load(Services &s)
                     if (it.key() == kDishCount - 2 && weekday == 2) { // tea at a happy-hour price on Tuesdays
                         line.priceA = mulDiv(line.priceA, 8000, 10000);
                         line.priceB = mulDiv(line.priceB, 8000, 10000);
+                        line.priceC = mulDiv(line.priceC, 8000, 10000);
                     }
                     bill.lines << line;
                 }
@@ -567,20 +553,26 @@ void DemoData::load(Services &s)
                     bill.roomId = terrace;
                     bill.tableId = terraceTables.at(random.between(0, terraceTables.size() - 1));
                 } // else a takeaway, with no room
-                qint64 totalA = 0, totalB = 0;
+                qint64 totalA = 0, totalB = 0, totalC = 0;
                 for (const BillLine &line : bill.lines) {
                     totalA += line.amountA();
                     totalB += line.amountB();
+                    totalC += line.amountC();
                 }
-                // FR-M3: most pay in the main currency, some in yuan, a few in both; some go on account.
+                // FR-M3: most pay in 内货, some in 外货1 or 外货2, a few in two of them; some go on account.
                 const int how = random.between(0, 99);
-                if (how < 60) {
+                if (how < 55) {
                     bill.paidNowA = totalA;
-                } else if (how < 80) {
+                } else if (how < 68) {
                     bill.paidNowB = totalB;
+                } else if (how < 80) {
+                    bill.paidNowC = totalC;
+                } else if (how < 84) {
+                    bill.paidNowA = totalA / 2;
+                    bill.paidNowB = billDue(totalA, totalB, totalC, bill.paidNowA, 0, 0).b;
                 } else if (how < 88) {
                     bill.paidNowA = totalA / 2;
-                    bill.paidNowB = billDue(totalA, totalB, bill.paidNowA, 0).b;
+                    bill.paidNowC = billDue(totalA, totalB, totalC, bill.paidNowA, 0, 0).c;
                 } else if (how < 94) {
                     bill.customerId = how % 2 == 0 ? chen : wang;
                 } else {
@@ -597,21 +589,22 @@ void DemoData::load(Services &s)
                 BillLine line;
                 line.description = T("demodata.catering_order");
                 line.priceA = homeMoney(1500);
-                line.priceB = secondMoney(1500);
+                line.priceB = foreignMoney(1, 1500);
+                line.priceC = foreignMoney(2, 1500);
                 catering.lines << line;
                 s.bills().save(catering);
             }
             s.bills().deferSales(false);
         }
 
-        // Customers settle up: the hotel every Sunday in yuan, Lin Trading a week after each order, Mr Chen at the
-        // start of each month. Mrs Wang never has, so she shows as overdue.
+        // Customers settle up: the hotel every Sunday, in 外货2 and 外货1 by turns, Lin Trading a week after each order,
+        // Mr Chen at the start of each month. Mrs Wang never has, so she shows as overdue.
         if (day.dayOfWeek() == 7)
-            payUp(sunrise, day, true, PaymentMethod::BankTransfer);
+            payUp(sunrise, day, dayIndex % 14 < 7 ? 2 : 1, PaymentMethod::BankTransfer);
         if (dayIndex % 14 == 13)
-            payUp(linTrading, day, false, PaymentMethod::BankTransfer);
+            payUp(linTrading, day, 0, PaymentMethod::BankTransfer);
         if (day.day() == 1)
-            payUp(chen, day, false, PaymentMethod::Cash);
+            payUp(chen, day, 0, PaymentMethod::Cash);
 
         // Waste and staff meals, while there is stock.
         auto takeOut = [&](int n, MovementKind kind, const char *quantity, qint64 reason) {

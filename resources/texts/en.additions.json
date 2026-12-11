@@ -30,5 +30,22 @@
     "sales_by_room_note": "Revenue is what the bills charged, extra charges included, in the currency shown: as the bills charged it, or converted from the home currency when a bill had no prices in it. Cancelled bills are left out. Days entered on the version 1 daily sheet have no bills, so they aren't in this report. The share is worked out from the home currency.",
     "money_received_note": "Money received in every currency is added up in the currency shown, converted at the rate. Paid with bills is what was paid when the bill was entered; customer payments pay bills later, or are kept as credit. Cancelled bills and voided payments are left out.",
     "customer_balances_note": "Charged and paid are within the period; still owed and credit are at its end, all in the currency shown. Money paid in another currency is converted at the rate. The oldest unpaid bill, and how many days old it is, are as of today. Every customer is listed, whatever currency they paid in."
+  },
+  "currenciestab": {
+    "currencies": "Currencies",
+    "fixed_hint": "There are always three currencies: the home currency and two foreign ones. Only their names and symbols can change. Every amount is shown in its currency's colour. A foreign amount uses the latest rate on or before its date.",
+    "save_currencies": "&Save names and symbols",
+    "currencies_saved": "Names and symbols saved.",
+    "rates_of": "Exchange rates of %1",
+    "save_this_rate": "Save rate",
+    "delete_this_rate": "Delete rate",
+    "how_many_one_is_worth": "How many %1 one %2 is worth, by date."
+  },
+  "reportspage": {
+    "amounts_in": "Amounts in:"
+  },
+  "homepage": {
+    "enter_todays_rate": "There is no exchange rate yet for %1. Enter today's rate in Settings > Currencies, so amounts can be shown in every currency.",
+    "and": " and "
   }
 }

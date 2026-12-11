@@ -51,8 +51,10 @@ QGroupBox *box(const QString &title, QWidget *content, QLabel **titleLabel = nul
 void showRevenue(QLabel *figure, QLabel *detail, const QString &previousName, const RevenueComparison &c,
                  const CurrencyService &currencies)
 {
-    // FR-M4: revenue from bills shows what was charged in each currency.
-    figure->setText(c.currentHasB ? currencies.bothNative(c.current, c.currentB, c.currentC) : currencies.both(c.current));
+    // FR-M4: revenue from bills shows what was charged in each currency, one under another, each in its colour.
+    ui::setMoneyText(figure,
+                     c.currentHasB ? currencies.bothNative(c.current, c.currentB, c.currentC) : currencies.both(c.current),
+                     currencies, true);
     QString text = T("homepage.compared").arg(currencies.both(c.previous), previousName);
     if (c.previous > 0)
         text += QStringLiteral(" (%1)").arg(ui::percentText(mulDiv(c.current - c.previous, 10000, c.previous)));
@@ -234,7 +236,7 @@ void HomePage::refresh()
             m_payablesModel->appendRow(
                 QList<QStandardItem *>()
                 << ui::cell(p.supplierName, false, p.receiptId) << ui::cell(p.number) << ui::cell(toDateText(p.dueDate))
-                << ui::cell(formatMoney(p.outstanding, currency, MoneyLabel::Code), true)
+                << ui::cell(formatMoney(p.outstanding, currency), true)
                 << ui::cell(days > 0 ? T("homepage.overdue_days", days) : T("homepage.due_soon")));
         }
         m_payablesTitle->setText(d.payablesDue.isEmpty()
@@ -276,13 +278,17 @@ void HomePage::refresh()
                               .arg(d.draftCounts)
                               .arg(d.draftOrders)
                               .arg(d.openOrders));
-        // FR-M4: without today's rate, amounts can't be shown in the second currency.
-        const Currency second = m_services.currencies().second();
-        ExchangeRate rate;
-        if (second.isValid() && !m_services.currencies().rateOn(second.code, today, &rate))
-            ui::setMessage(m_message, T("homepage.enter_todays_rate").arg(second.code));
-        else
-            ui::setMessage(m_message, QString());
+        // FR-M4: without today's rates, amounts can't be shown in the other currencies.
+        QStringList missing;
+        for (int i = 1; i < 3; ++i) {
+            const Currency c = m_services.currencies().atPlace(i);
+            ExchangeRate rate;
+            if (c.isValid() && !m_services.currencies().rateOn(c.code, today, &rate))
+                missing << c.name;
+        }
+        ui::setMessage(m_message, missing.isEmpty() ? QString()
+                                                    : T("homepage.enter_todays_rate")
+                                                          .arg(missing.join(T("homepage.and"))));
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
     }

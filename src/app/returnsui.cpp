@@ -164,7 +164,7 @@ void ReturnDialog::lineChanged()
             m_unit->setText(l.unit.symbol);
             m_info->setText(T("returnsui.arrived_on_at_per_pack")
                                 .arg(formatQuantity(l.quantity, l.unit), toDateText(r.date),
-                                     formatMoney(l.price, m_services.currencies().find(r.currency), MoneyLabel::Code)));
+                                     formatMoney(l.price, m_services.currencies().find(r.currency))));
         }
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -221,11 +221,11 @@ void ReturnDialog::post()
         }
         const Currency currency = m_services.currencies().find(r.currency);
         if (!parseMoney(m_credit->text(), currency, &in.credit) || in.credit < 0) {
-            ui::setMessage(m_message, T("returnsui.enter_credit_as_amount_in").arg(currency.code));
+            ui::setMessage(m_message, T("returnsui.enter_credit_as_amount_in").arg(currency.name));
             return;
         }
         if (!ui::confirm(this, T("returnsui.post_this_return_to_stock")
-                                   .arg(r.supplierName, formatMoney(in.credit, currency, MoneyLabel::Code))))
+                                   .arg(r.supplierName, formatMoney(in.credit, currency))))
             return;
         m_returnId = m_services.receipts().postReturn(in);
     } catch (const Error &e) {

@@ -296,7 +296,7 @@ void OrderDialog::updateTotal()
         }
     }
     m_loading = false;
-    m_total->setText(complete ? T("ordersui.total").arg(formatMoney(total, currency, MoneyLabel::Code))
+    m_total->setText(complete ? T("ordersui.total").arg(formatMoney(total, currency))
                               : T("ordersui.some_lines_need_number_of"));
 }
 
@@ -323,7 +323,7 @@ void OrderDialog::save()
             }
             const QString priceText = m_lines->item(row, ColPrice)->text();
             if (!priceText.trimmed().isEmpty() && !parseMoney(priceText, currency, &line.price)) {
-                ui::setMessage(m_message, T("ordersui.price_of_isn_t_amount").arg(name, currency.code));
+                ui::setMessage(m_message, T("ordersui.price_of_isn_t_amount").arg(name, currency.name));
                 return;
             }
             order.lines << line;
@@ -421,7 +421,7 @@ void OrdersTab::refresh()
                                << ui::cell(toDateText(o.orderDate))
                                << ui::cell(o.expectedDate.isValid() ? toDateText(o.expectedDate) : QString())
                                << ui::cell(OrderService::statusText(o.status))
-                               << ui::cell(formatMoney(o.total(), currency, MoneyLabel::Code), true));
+                               << ui::cell(formatMoney(o.total(), currency), true));
         }
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());

@@ -104,16 +104,24 @@ DishDialog::DishDialog(Services &services, qint64 id, QWidget *parent)
     form->addRow(T("recipespage.category"), m_category);
     m_price = new QLineEdit(id == 0 ? QString() : formatAmount(d.price, home));
     m_price->setObjectName(QStringLiteral("price"));
+    // A price in each of the three currencies, set separately.
     QHBoxLayout *priceRow = new QHBoxLayout;
+    priceRow->addWidget(ui::currencyLabel(0, home.name));
     priceRow->addWidget(m_price, 1);
-    priceRow->addWidget(ui::plainLabel(home.code));
+    const qint64 prices[3] = { d.price, d.priceB, d.priceC };
+    static const char *const priceNames[3] = { "price", "priceB", "priceC" };
     m_priceB = nullptr;
-    const Currency second = services.currencies().second();
-    if (second.isValid()) {
-        m_priceB = new QLineEdit(id == 0 ? QString() : formatAmount(d.priceB, second));
-        m_priceB->setObjectName(QStringLiteral("priceB"));
-        priceRow->addWidget(m_priceB, 1);
-        priceRow->addWidget(ui::plainLabel(second.code));
+    m_priceC = nullptr;
+    for (int i = 1; i < 3; ++i) {
+        const Currency c = services.currencies().atPlace(i);
+        if (!c.isValid())
+            continue;
+        QLineEdit *edit = new QLineEdit(id == 0 ? QString() : formatAmount(prices[i], c));
+        edit->setObjectName(QLatin1String(priceNames[i]));
+        priceRow->addSpacing(10);
+        priceRow->addWidget(ui::currencyLabel(i, c.name));
+        priceRow->addWidget(edit, 1);
+        (i == 1 ? m_priceB : m_priceC) = edit;
     }
     form->addRow(T("recipespage.selling_price"), priceRow);
     m_notes = notesBox(d.notes);
@@ -195,10 +203,15 @@ void DishDialog::save()
         d.id = m_id;
         d.name = m_name->text();
         d.categoryId = m_category->currentData().toLongLong();
-        const Currency second = m_services.currencies().second();
-        if (m_priceB && !parseMoney(m_priceB->text(), second, &d.priceB)) {
-            ui::setMessage(m_message, T("recipespage.enter_price_b").arg(second.code));
-            return;
+        QLineEdit *const others[3] = { nullptr, m_priceB, m_priceC };
+        qint64 *const values[3] = { nullptr, &d.priceB, &d.priceC };
+        for (int i = 1; i < 3; ++i) {
+            const Currency c = m_services.currencies().atPlace(i);
+            if (others[i] && !parseMoney(others[i]->text(), c, values[i])) {
+                ui::setMessage(m_message, T("recipespage.enter_price_b").arg(c.name));
+                others[i]->setFocus();
+                return;
+            }
         }
         if (!parseMoney(m_price->text(), m_services.currencies().home(), &d.price)) {
             ui::setMessage(m_message, T("recipespage.enter_selling_price_such_as"));

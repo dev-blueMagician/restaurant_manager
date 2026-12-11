@@ -381,7 +381,9 @@ bool CurrencyService::rateOn(const QString &code, const QDate &date, ExchangeRat
 
 QString CurrencyService::describeRate(const QString &code, qint64 rate) const
 {
-    return T("currencies.1").arg(code, formatRate(rate), home().code);
+    // By name, as the currencies are shown: "1 外货1 = 32.45 内货".
+    const Currency c = find(code);
+    return T("currencies.1").arg(c.isValid() ? c.name : code, formatRate(rate), home().name);
 }
 
 // --- The second currency ---

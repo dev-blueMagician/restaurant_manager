@@ -1,15 +1,13 @@
 #ifndef RM_CURRENCIESTAB_H
 #define RM_CURRENCIESTAB_H
 
-#include <QDialog>
 #include <QWidget>
 
-class QComboBox;
 class QDateEdit;
+class QGroupBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
-class QSpinBox;
 class QStandardItemModel;
 class QTableView;
 
@@ -17,29 +15,8 @@ namespace rm {
 
 class Services;
 
-// Adds a currency, or edits one (FR-C1, FR-C2).
-class CurrencyDialog : public QDialog
-{
-    Q_OBJECT
-
-public:
-    // An empty code adds a new currency.
-    CurrencyDialog(Services &services, const QString &code, QWidget *parent = nullptr);
-
-private slots:
-    void save();
-
-private:
-    Services &m_services;
-    QString m_code;
-    QLineEdit *m_codeEdit;
-    QLineEdit *m_name;
-    QLineEdit *m_symbol;
-    QSpinBox *m_decimals;
-    QLabel *m_message;
-};
-
-// Settings > Currencies: the currencies and their exchange rates (section 4).
+// Settings > Currencies (2026-12-10): the three fixed currencies, 内货, 外货1 and 外货2, with only their names and
+// symbols, and the exchange rates of the two foreign ones.
 class CurrenciesTab : public QWidget
 {
     Q_OBJECT
@@ -49,32 +26,32 @@ public:
 
 public slots:
     void refresh();
-
-private slots:
-    void addCurrency();
-    void editCurrency();
-    void toggleActive();
-    void showRates();
-    void saveRate();
-    void deleteRate();
-    void saveSecond();
+    // Saves the names and symbols.
+    void save();
 
 private:
-    QString selectedCode() const;
+    // The rates of the second (1) or third (2) currency.
+    struct RatesPanel
+    {
+        QGroupBox *box = nullptr;
+        QLabel *hint = nullptr;
+        QTableView *table = nullptr;
+        QStandardItemModel *model = nullptr;
+        QDateEdit *date = nullptr;
+        QLineEdit *rate = nullptr;
+        QPushButton *saveRate = nullptr;
+        QPushButton *deleteRate = nullptr;
+    };
+
+    QWidget *buildRates(int place);
+    void showRates(int place);
+    void saveRate(int place);
+    void deleteRate(int place);
 
     Services &m_services;
-    QTableView *m_currencies;
-    QStandardItemModel *m_currencyModel;
-    QPushButton *m_toggle;
-    QLabel *m_ratesTitle;
-    QTableView *m_rates;
-    QStandardItemModel *m_rateModel;
-    QDateEdit *m_rateDate;
-    QLineEdit *m_rate;
-    QPushButton *m_saveRate;
-    QComboBox *m_second;
-    QLabel *m_secondInfo;
-    QPushButton *m_deleteRate;
+    QLineEdit *m_name[3];
+    QLineEdit *m_symbol[3];
+    RatesPanel m_rates[3]; // [1] and [2]
     QLabel *m_message;
 };
 

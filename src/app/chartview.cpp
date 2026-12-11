@@ -41,6 +41,9 @@ QString axisLabel(qint64 value, const ReportChart &chart)
     QString text = formatScaled(whole, 0, 0);
     if (chart.unit == QLatin1String("%"))
         return text + QLatin1Char('%');
+    // A Chinese symbol, such as 元, follows the amount, as formatMoney() writes it.
+    if (!chart.unit.isEmpty() && chart.unit.at(0).unicode() >= 0x2E80)
+        return text + chart.unit;
     return chart.unit.isEmpty() ? text : chart.unit + QLatin1Char(' ') + text;
 }
 

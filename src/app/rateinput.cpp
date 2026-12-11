@@ -60,12 +60,13 @@ void RateInput::update(const QString &code, const QDate &date)
             if (m_services.currencies().rateOn(code, date, &found)) {
                 m_rate->setText(formatRate(found.rate));
                 m_info->setText(T("rateinput.1_from_rate_list_for")
-                                    .arg(code, formatRate(found.rate), home.code, toDateText(found.date)));
+                                    .arg(m_services.currencies().find(code).name, formatRate(found.rate), home.name,
+                                         toDateText(found.date)));
                 m_save->setChecked(false);
             } else {
                 m_rate->clear();
                 m_info->setText(T("rateinput.there_is_no_rate_on")
-                                    .arg(code, toDateText(date), home.code));
+                                    .arg(m_services.currencies().find(code).name, toDateText(date), home.name));
                 m_save->setChecked(true);
             }
         }
@@ -84,10 +85,11 @@ bool RateInput::read(qint64 *rate, QString *error) const
     if (!parseRate(m_rate->text(), rate)) {
         QString home;
         try {
-            home = m_services.currencies().home().code;
+            home = m_services.currencies().home().name;
+            *error = T("rateinput.enter_exchange_rate_how_many").arg(home, m_services.currencies().find(m_code).name);
         } catch (const Error &) {
+            *error = T("rateinput.enter_exchange_rate_how_many").arg(home, m_code);
         }
-        *error = T("rateinput.enter_exchange_rate_how_many").arg(home, m_code);
         return false;
     }
     return true;

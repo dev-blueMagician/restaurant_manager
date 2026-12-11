@@ -1,7 +1,7 @@
 Restaurant Manager 2.0
 ======================
 
-Back-office software for one restaurant on one Windows PC: bills in two currencies, customers who pay later,
+Back-office software for one restaurant on one Windows PC: bills in three currencies, customers who pay later,
 rooms and tables, ingredients and stock, suppliers and purchasing, recipes and costing, payables and expenses,
 and reports. Admins see everything; clerks enter bills and take customer payments. It works without the
 internet.
@@ -22,12 +22,12 @@ The first start
 ---------------
 1. Activation. The program shows this PC's machine code. Send it to your supplier, who sends back a licence key.
    Paste the key in and press Activate. The key works on this PC only.
-2. Set-up. Enter the restaurant's name, choose the main currency (the one your accounts are in) and choose a
-   username and password for the first admin. There is no default password; keep yours safe.
-   The main currency can't be changed once money has been recorded.
+2. Set-up. Enter the restaurant's name, and choose a username and password for the first admin. There is no
+   default password; keep yours safe. There are always three currencies: 内货 (元, the one your accounts are
+   in), 外货1 ($) and 外货2 (RMB), shown in blue, red and green.
 3. Then, as the admin:
-   - Settings > Currencies: choose the second currency customers may pay in, such as Chinese yuan, and enter
-     its exchange rate. Enter a new rate whenever it changes.
+   - Settings > Currencies: change the names or symbols of the three currencies if you like, and enter the
+     exchange rates of 外货1 and 外货2. Enter a new rate whenever it changes.
    - Settings > Rooms and tables: add your dining rooms and their tables.
    - Recipes & menu: add your dishes, with a price in each currency.
    - Settings > Users: add a clerk account for each person who enters bills.
@@ -99,7 +99,7 @@ To look around before entering your own data, use a separate, empty data folder:
 2. Activate if asked, and complete the set-up with any name and password.
 3. Go to Settings > Backup and press "Load demo data".
 
-The demo has two months of suppliers, deliveries, bills in two currencies, customers and their payments, rooms
+The demo has two months of suppliers, deliveries, bills in three currencies, customers and their payments, rooms
 and tables, a stock count, supplier payments and expenses. It also has a clerk: sign out, then sign in as
 "clerk" with the password "noodles 2026" to see what a clerk sees. Started normally (without
 RESTAURANT_DATA_DIR), the program uses your real data folder, which the demo never touches.

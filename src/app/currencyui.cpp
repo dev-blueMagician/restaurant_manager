@@ -153,7 +153,7 @@ int moneyPlace(const QString &amount, const CurrencyService &currencies)
     return -1;
 }
 
-void setMoneyText(QLabel *label, const QString &text, const CurrencyService &currencies)
+void setMoneyText(QLabel *label, const QString &text, const CurrencyService &currencies, bool stacked)
 {
     label->setProperty(kPlainMoney, text);
     QStringList parts;
@@ -171,8 +171,9 @@ void setMoneyText(QLabel *label, const QString &text, const CurrencyService &cur
                      : escaped);
     }
     label->setTextFormat(Qt::RichText);
-    label->setText(html.join(QStringLiteral("<span style=\"color:%1\"> | </span>")
-                                 .arg(themeColor(QStringLiteral("muted")).name())));
+    label->setText(stacked ? html.join(QStringLiteral("<br>"))
+                           : html.join(QStringLiteral("<span style=\"color:%1\"> | </span>")
+                                           .arg(themeColor(QStringLiteral("muted")).name())));
 }
 
 QString moneyText(const QLabel *label)

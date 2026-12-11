@@ -151,8 +151,9 @@ The folder is made if it doesn't exist. Delete it to start again from scratch.
 1. **Activation.** The app shows this PC's *machine code*, for example `1GHB9-2GWCQ-EZYSS-S8QQD`. Make a *licence
    key* for it with the key generator ([section 6.2](#62-making-a-licence-key)), paste it in, and press
    **Activate**. The key is saved, and the app won't ask again on this PC.
-2. **Set-up.** Enter the restaurant's name, choose the main currency, and choose the first admin's username and
-   password.
+2. **Set-up.** Enter the restaurant's name, and choose the first admin's username and password. There is no
+   currency to choose: the app always has 内货 (元), 外货1 ($) and 外货2 (RMB). Their names and symbols can be
+   changed later in **Settings > Currencies**, where the exchange rates of 外货1 and 外货2 are entered too.
 3. You are signed in.
 
 ### 5.3 Demo data
@@ -161,7 +162,8 @@ To look around with example data, go to **Settings > Backup** and press **Load d
 empty database. It takes a few seconds and adds:
 
 - two months of suppliers, deliveries, bills, customer payments, stock counts, supplier payments and expenses
-- a second currency, Chinese yuan, with a price for each dish in it
+- exchange rates for 外货1 (US dollars) and 外货2 (Chinese yuan), a price for each dish in all three currencies,
+  and bills and customer payments in each of them
 - three rooms with their tables, and four customers who eat on account
 - a clerk, to see what a clerk sees: username **clerk**, password **noodles 2026**. This is a made-up password
   for trying the app; never use demo data for a real restaurant.

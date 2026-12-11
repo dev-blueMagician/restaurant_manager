@@ -303,17 +303,17 @@ void PaymentDialog::updateSummary()
     }
     QStringList parts;
     if (m_deliveries->rowCount() == 0)
-        parts << T("financepage.nothing_is_owed_to_this").arg(currency.code);
-    parts << T("financepage.paid_against_deliveries").arg(formatMoney(allocated, currency, MoneyLabel::Code));
+        parts << T("financepage.nothing_is_owed_to_this").arg(currency.name);
+    parts << T("financepage.paid_against_deliveries").arg(formatMoney(allocated, currency));
     if (amount - allocated > 0)
-        parts << T("financepage.left_as_credit_with_supplier").arg(formatMoney(amount - allocated, currency, MoneyLabel::Code));
+        parts << T("financepage.left_as_credit_with_supplier").arg(formatMoney(amount - allocated, currency));
     else if (amount - allocated < 0)
-        parts << T("financepage.that_is_more_than_payment").arg(formatMoney(allocated - amount, currency, MoneyLabel::Code));
+        parts << T("financepage.that_is_more_than_payment").arg(formatMoney(allocated - amount, currency));
     try {
         const qint64 credit =
             m_services.payments().availableCredit(m_supplier->currentData().toLongLong(), currency.code);
         if (credit > 0)
-            parts << T("financepage.credit_already_held").arg(formatMoney(credit, currency, MoneyLabel::Code));
+            parts << T("financepage.credit_already_held").arg(formatMoney(credit, currency));
     } catch (const Error &) {
     }
     if (!valid)
@@ -563,10 +563,10 @@ void PayablesTab::refresh()
             QList<QStandardItem *> row;
             row << ui::cell(p.number, false, p.receiptId) << ui::cell(p.supplierName) << ui::cell(p.invoiceNumber)
                 << ui::cell(toDateText(p.invoiceDate)) << ui::cell(toDateText(p.dueDate))
-                << ui::cell(formatMoney(p.total, currency, MoneyLabel::Code), true)
+                << ui::cell(formatMoney(p.total, currency), true)
                 << ui::cell(p.credited != 0 ? formatAmount(p.credited, currency) : QString(), true)
                 << ui::cell(p.paid != 0 ? formatAmount(p.paid, currency) : QString(), true)
-                << ui::cell(formatMoney(p.outstanding, currency, MoneyLabel::Code), true)
+                << ui::cell(formatMoney(p.outstanding, currency), true)
                 << ui::cell(dueText(p, today));
             if (p.daysOverdue(today) > 0) {
                 ++overdue;
@@ -584,7 +584,7 @@ void PayablesTab::refresh()
                                       << ui::cell(formatAmount(b.owed, currency), true)
                                       << ui::cell(b.overdue != 0 ? formatAmount(b.overdue, currency) : QString(), true)
                                       << ui::cell(b.credit != 0 ? formatAmount(b.credit, currency) : QString(), true)
-                                      << ui::cell(formatMoney(b.balance(), currency, MoneyLabel::Code), true));
+                                      << ui::cell(formatMoney(b.balance(), currency), true));
         }
         m_summary->setText(m_model->rowCount() == 0
                                ? T("financepage.nothing_is_owed")
@@ -631,7 +631,7 @@ void PayablesTab::useCredit()
             ui::setMessage(m_message, T("financepage.holds_no_credit_in").arg(p.supplierName, p.currency));
         else
             ui::setMessage(m_message, T("financepage.of_credit_used_against")
-                                          .arg(formatMoney(used, currency, MoneyLabel::Code), p.number),
+                                          .arg(formatMoney(used, currency), p.number),
                            false);
     } catch (const Error &e) {
         ui::setMessage(m_message, e.message());
@@ -773,7 +773,7 @@ void PaymentsTab::showDetails()
         QString text = parts.isEmpty() ? T("financepage.paid_no_delivery").arg(p.number())
                                        : T("financepage.paid_2").arg(p.number(), parts.join(QStringLiteral("; ")));
         if (!p.voided && p.unallocated() > 0)
-            text += QLatin1Char(' ') + T("financepage.is_held_as_credit").arg(formatMoney(p.unallocated(), currency, MoneyLabel::Code));
+            text += QLatin1Char(' ') + T("financepage.is_held_as_credit").arg(formatMoney(p.unallocated(), currency));
         if (!p.note.isEmpty())
             text += QLatin1Char(' ') + T("financepage.note_2").arg(p.note);
         m_details->setText(text);
@@ -1065,9 +1065,9 @@ void StatementTab::showStatement()
         const Statement s = m_services.payments().statement(supplierId, m_from->date(), m_to->date());
         QStringList opening, closing;
         for (auto it = s.opening.constBegin(); it != s.opening.constEnd(); ++it)
-            opening << formatMoney(it.value(), m_services.currencies().find(it.key()), MoneyLabel::Code);
+            opening << formatMoney(it.value(), m_services.currencies().find(it.key()));
         for (auto it = s.closing.constBegin(); it != s.closing.constEnd(); ++it)
-            closing << formatMoney(it.value(), m_services.currencies().find(it.key()), MoneyLabel::Code);
+            closing << formatMoney(it.value(), m_services.currencies().find(it.key()));
         for (const StatementLine &line : s.lines) {
             const Currency currency = m_services.currencies().find(line.currency);
             QString details;
